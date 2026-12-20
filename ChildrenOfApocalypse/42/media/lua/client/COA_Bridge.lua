@@ -54,13 +54,18 @@ Events.OnGameStart.Add(function()
   })
   -- The child's life goes out as events too.
   COA.Child.service.events = { emit = function(_, type, data) B.emit(type, data) end }
-  B.emit("hello", { game_session = session, child = COA.Child.status() })
+  B.session, B.helloSent = session, false
   log("bridge ready, session " .. tostring(session))
 end)
 
 local lastError
 Events.OnTick.Add(function()
   if not B.bridge then return end
+  -- hello on the first tick, not at game start: by now the child's body is
+  -- back from the save, so the status is right.
+  if not B.helloSent then
+    B.helloSent = B.bridge:emit("hello", { game_session = B.session, child = COA.Child.status() })
+  end
   local ok, err = pcall(function() B.bridge:tick() end)
   if not ok and tostring(err) ~= lastError then
     lastError = tostring(err)
