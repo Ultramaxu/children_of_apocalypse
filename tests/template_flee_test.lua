@@ -27,13 +27,13 @@ local function cautious(template)
   return c
 end
 
-local FLEE_FROM_4 = { kind = "flee", x = 4, y = 0, z = 0, anchorX = 2, anchorY = 0, radius = 10 }
+local FLEE_FROM_4 = { kind = "flee", x = 4, y = 0, z = 0, anchorX = 2, anchorY = 0, radius = 10, safe = CFG.fleeSafeDistance }
 
 describe("cautious_smart: fleeing zombies", function()
-  it("sprints away, standing, from a zombie within 4 tiles", function()
+  it("gets away at a run, standing, from a zombie within 4 tiles", function()
     local i = cautious():decide(world({ zombies = { zombie(4.5, 0.5) } }))
     eq(i.move, FLEE_FROM_4, "move")
-    eq(i.gait, "sprint", "gait")
+    eq(i.gait, CFG.evadeGait, "gait")
     eq(i.posture, "stand", "posture")
   end)
 
@@ -57,7 +57,7 @@ describe("cautious_smart: fleeing zombies", function()
     c:decide(world({ now = 0, zombies = { zombie(4.5, 0.5) } }))
     local i = c:decide(world({ now = 500, walking = true, zombies = { zombie(4.5, 0.5) } }))
     eq(i.move, nil, "move")
-    eq(i.gait, "sprint", "gait")
+    eq(i.gait, CFG.evadeGait, "gait")
   end)
 
   it("re-aims every second while the zombie is still close", function()
@@ -74,7 +74,7 @@ describe("cautious_smart: fleeing zombies", function()
     local between = 0.5 + (CFG.fleeDistance + CFG.fleeSafeDistance) / 2
     local i = c:decide(world({ now = 2000, walking = true, zombies = { zombie(between, 0.5) } }))
     eq(i.move, nil, "move")
-    eq(i.gait, "sprint", "gait")
+    eq(i.gait, CFG.evadeGait, "gait")
   end)
 
   it("staying, goes back to hiding once the zombie is beyond the safe distance", function()

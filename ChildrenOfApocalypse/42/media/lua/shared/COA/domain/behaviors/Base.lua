@@ -73,6 +73,7 @@ Base.LINES = {
   playerHurt = { "Are you okay?!", "You're bleeding!" },
   childHurt = { "Ow! It hurts!", "Ow..." },
   playerBack = { "You came back!", "You were gone so long." },
+  fightOver = { "Is it over?", "Are they gone?" },  -- safe again after zombies, no mind to say more
   caught = { "I wasn't doing anything!", "Uh... it's not what it looks like.", "Just five more minutes?" },
 }
 

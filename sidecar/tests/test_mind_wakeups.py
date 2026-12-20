@@ -88,3 +88,19 @@ def test_after_spending_it_tells_the_game_where_the_budget_stands():
     assert status.args["calls_today"] == 1 and status.args["calls_per_day"] == LIMITS.calls_per_day
     assert abs(status.args["cost_session_usd"] - 0.001) < 1e-9
     assert m.drain() == [], "once per change"
+
+
+def test_safe_again_after_zombies_wakes_him_and_he_may_stay_quiet():
+    llm = FakeLLM(([], "", "done"))
+    assert mind(llm).handle(wake("encounter_over", {"seconds": 12, "zombies": 3})) == []
+    text = talks(llm)[0].turns[-1].text
+    assert "<event>" in text and "12" in text and "3" in text
+
+
+def test_safe_again_over_the_budget_maybe_a_line_of_his_own():
+    llm = FakeLLM(SAYS, SAYS)
+    m = mind(llm)
+    m.handle(wake("player_hurt", hours=10.0))
+    m.handle(wake("child_hurt", hours=10.1))
+    assert m.handle(wake("encounter_over", {"seconds": 5, "zombies": 1}, hours=10.2)) == [
+        Command("say_line", {"key": "fightOver", "vars": {}})]

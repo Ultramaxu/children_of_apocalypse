@@ -39,6 +39,7 @@ Game (Java BridgeServer)                    Sidecar (Python)
 | `player_hurt` | `{}`: the player lost 5+ health (at most once a minute) |
 | `child_hurt` | `{ by? }`: he lost 5+ health (`by`: `"zombie"` or `"other"`; at most once a minute) |
 | `player_back` | `{ hours }`: the player came back within 10 tiles after 2+ game hours farther than 40 |
+| `encounter_over` | `{ seconds, zombies }`: safe again after zombies (a fight or a flee): how long, how many around him at most. The mind may say something, or not; like the wakeups, only while a mind is online, else he may say a line |
 | `broke_rule` | `{ id, rule, activity, caught = true }`: the player saw him break a house rule (`activity` `sleep`: up past bedtime). Like the wakeups: only while a mind is online, else he says a line |
 
 The last four wake the mind (`COA/domain/Wakeups.lua`; the numbers are his

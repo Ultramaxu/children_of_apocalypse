@@ -203,3 +203,19 @@ def test_the_same_save_again_keeps_the_conversation():
 def test_comments_in_the_persona_are_for_people_not_the_model():
     from coa_sidecar.minds import render_persona
     assert render_persona("<!-- {town}: the town -->\nIn {town}.", {"town": "Rosewood"}).strip() == "In Rosewood."
+
+
+def test_he_may_say_nothing_at_all():
+    llm = FakeLLM(([], "", "done"))
+    assert mind(llm).handle(said("Okay, bye.")) == []
+
+
+def test_a_stage_direction_in_plain_text_is_not_said():
+    for text in ("*nods*", "(says nothing)", "[stays quiet]", "  *shrugs*  "):
+        llm = FakeLLM(([], text, "done"))
+        assert mind(llm).handle(said("Okay, bye.")) == [], text
+
+
+def test_the_rules_say_he_need_not_answer():
+    from coa_sidecar.minds import RULES
+    assert "need not answer" in RULES

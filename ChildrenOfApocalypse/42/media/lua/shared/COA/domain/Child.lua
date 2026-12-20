@@ -40,8 +40,9 @@
 --             | { kind = "approach", x, y, z [, attempt] } -- walk next to that tile
 --             | { kind = "goto", x, y, z [, attempt] }     -- walk to that tile
 --             | { kind = "climbWindow", x, y, z, north }  -- climb through that window
---             | { kind = "flee", x, y, z, anchorX, anchorY, radius } -- away from
---                 the zombie at (x, y, z), staying within radius of the anchor
+--             | { kind = "flee", x, y, z, anchorX, anchorY, radius, safe? } -- away
+--                 from the zombie at (x, y, z), staying within radius of the anchor:
+--                 the spot nearest the anchor at least safe tiles from it
 --             | { kind = "hide", x, y, z, radius [, avoid] }   -- a hiding spot near the
 --                 point: by a wall or some cover if possible, facing out of it
 --             | { kind = "wander", x, y, z, radius [, avoid] } -- some free spot near it

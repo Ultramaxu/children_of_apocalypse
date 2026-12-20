@@ -61,11 +61,12 @@ local function behind(w)
   return { x = w.child.x + (w.child.x - w.player.x), y = w.child.y + (w.child.y - w.player.y) }
 end
 
--- Sprint away from the zombie that came close (re-aiming every fleeRepathMs),
+-- Get away from the zombie that came close (at evadeGait, re-aiming every
+-- fleeRepathMs, to a spot out of its reach near the player); with evadeCries,
 -- crying out as he sets off (at most every scaredCooldownMs).
 function Following:sprintAway(c, w, intent, st)
-  intent.gait, intent.posture = "sprint", "stand"
-  if not st.cried then
+  intent.gait, intent.posture = c.cfg.evadeGait, "stand"
+  if not st.cried and c.cfg.evadeCries then
     st.cried = true
     if not c.scaredAt or w.now - c.scaredAt >= c.cfg.scaredCooldownMs then
       c.scaredAt = w.now
@@ -76,26 +77,29 @@ function Following:sprintAway(c, w, intent, st)
     st.repathAt = w.now + c.cfg.fleeRepathMs
     local zz = Geo.nearestZombie(w)
     intent.move = { kind = "flee", x = math.floor(zz.x), y = math.floor(zz.y), z = math.floor(zz.z),
-                    anchorX = math.floor(w.player.x), anchorY = math.floor(w.player.y), radius = c.cfg.fleeRadius }
+                    anchorX = math.floor(w.player.x), anchorY = math.floor(w.player.y), radius = c.cfg.fleeRadius,
+                    safe = c.cfg.fleeSafeDistance }
   end
   return BT.RUNNING
 end
 
--- A zombie targets him: call for help (once a spell), then sprint elsewhere
--- if it is within escapeSprintDistance, else take cover where he is.
+-- A zombie targets him: with evadeCries, call for help (once a spell); then
+-- get away elsewhere if it is within escapeSprintDistance, else take cover
+-- where he is.
 function Following:escape(c, w, intent, st)
   local zz, d = targetingZombie(w)
   if not c.fight.helped then
-    intent.say = Lines.pick(c, "help")
+    if c.cfg.evadeCries then intent.say = Lines.pick(c, "help") end
     c.fight.helped = true
   end
   st.mode = st.mode or (d <= c.cfg.escapeSprintDistance and "sprint" or "cover")
   if st.mode == "sprint" then
-    intent.gait, intent.posture = "sprint", "stand"
+    intent.gait, intent.posture = c.cfg.evadeGait, "stand"
     if w.now >= (st.repathAt or 0) then
       st.repathAt = w.now + c.cfg.fleeRepathMs
       intent.move = { kind = "flee", x = math.floor(zz.x), y = math.floor(zz.y), z = math.floor(zz.z),
-                      anchorX = math.floor(w.player.x), anchorY = math.floor(w.player.y), radius = c.cfg.fleeRadius }
+                      anchorX = math.floor(w.player.x), anchorY = math.floor(w.player.y), radius = c.cfg.fleeRadius,
+                      safe = c.cfg.fleeSafeDistance }
     end
   else
     intent.posture = "crouch"
@@ -123,16 +127,23 @@ function Following:watch(c, w, intent, st)
   return BT.RUNNING
 end
 
--- No zombies left around the player: wait, ask, and the episode is over (the
+-- No zombies left around the player: wait, and the episode is over (the
 -- action fails, so his orders run this tick).
 function Following:fightOver(c, w, intent, st)
   intent.posture = "crouch"
   intent.face = { x = w.player.x, y = w.player.y }
   st.since = st.since or w.now
   if w.now - st.since < c.cfg.fightOverWaitMs then return BT.RUNNING end
-  intent.say = Lines.pick(c, "fightOver")
+  self:encounterOver(c, c.fight.startedAt, w.now, c.fight.most)
   c.fight = nil
   return BT.FAILURE
+end
+
+-- Safe again: news for the game (the mind may say something about it; with
+-- none online, he may remark on it himself: remark, rolled here).
+function Following:encounterOver(c, startedAt, now, most)
+  self:news(c, "encounter_over", { seconds = math.floor((now - (startedAt or now)) / 1000 + 0.5),
+                                   zombies = most or 0, remark = c.random() < c.cfg.encounterLineChance })
 end
 
 function Following:fightTree()

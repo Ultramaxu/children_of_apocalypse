@@ -18,7 +18,9 @@
 --           entered_avoid_area { name }, and the wakeups (COA/domain/Wakeups:
 --           zombies_many, player_hurt, child_hurt, player_back; sent only
 --           while a mind is online), broke_rule { id, rule, activity, caught }
---           (seen breaking a house rule; with no mind online he says a line)
+--           (seen breaking a house rule; with no mind online he says a line),
+--           encounter_over { seconds, zombies } (safe again after zombies; with
+--           no mind online he may remark on it himself)
 --   mind:  online() -> bool  (optional) is a mind there to react? If not, he
 --          reacts with a line of his own
 --   log:   function(message)
@@ -152,6 +154,12 @@ function ChildService:passNews(snap)
         self.events:emit("broke_rule", n.data)
       else
         self:sayLine("caught")
+      end
+    elseif n.type == "encounter_over" then
+      if self.mind.online() then
+        self.events:emit("encounter_over", { seconds = n.data.seconds, zombies = n.data.zombies })
+      elseif n.data.remark then
+        self:sayLine("fightOver")
       end
     elseif n.type == "rule_secret" then
       table.insert(self.secretList, { rule = n.data.rule, activity = n.data.activity, hour = snap.hour })

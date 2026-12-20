@@ -30,8 +30,8 @@ end
 
 local function z(x, targets, y) return { id = "z" .. x, x = x, y = y or 0.5, z = 0, seen = true, targetsChild = targets or false } end
 
-local function child(order, random)
-  local c = Child.new({ template = CS, random = random or function() return 0.5 end })
+local function child(order, random, config)
+  local c = Child.new({ template = CS, config = config, random = random or function() return 0.5 end })
   c:order(order or { kind = "follow" })
   return c
 end
@@ -47,7 +47,6 @@ describe("cautious_smart edges: a fight while following", function()
     local i = c:decide(world(T0, { zombies = { z(0.5 + CFG.fleeDistance) } }))
     eq(i.move.kind, "flee")
     truthy(c.fight, "a fight episode, not a plain flee")
-    truthy(oneOf(i.say, "scared"))
   end)
 
   it("a zombie at exactly fightRadius from the player keeps it going; past it, it is over", function()
@@ -70,17 +69,17 @@ describe("cautious_smart edges: a fight while following", function()
     eq(c:decide(world(back, { zombies = near, py = 4.5 })).face, { x = -9.5, y = -3.5 })
   end)
 
-  it("cries out once as he sprints off, however long he sprints", function()
-    local c = child()
+  it("with evadeCries, cries out once as he gets away, however long it takes", function()
+    local c = child(nil, nil, { evadeCries = true })
     truthy(oneOf(c:decide(world(T0, { zombies = { z(3.5) } })).say, "scared"))
     for t = T0 + 1000, T0 + 2 * CFG.scaredCooldownMs, 1000 do
       eq(c:decide(world(t, { zombies = { z(3.5) } })).say, nil, "at " .. t)
     end
   end)
 
-  it("cries out again at exactly scaredCooldownMs, not before", function()
+  it("with evadeCries, cries out again at exactly scaredCooldownMs, not before", function()
     local function secondCry(after)
-      local c = child()
+      local c = child(nil, nil, { evadeCries = true })
       c:decide(world(T0, { zombies = { z(3.5) } }))
       c:decide(world(T0 + 1, { zombies = { z(9.5) } }))                     -- watching
       return c:decide(world(T0 + after, { zombies = { z(2.5) } })).say
@@ -113,7 +112,7 @@ describe("cautious_smart edges: a fight while following", function()
   end)
 
   it("an escape cut short by a zombie within reach: targeted again, he calls for help again", function()
-    local c = child()
+    local c = child(nil, nil, { evadeCries = true })
     local far = 0.5 + CFG.escapeSprintDistance + 1
     c:decide(world(T0, { zombies = { z(3.5) } }))
     c:decide(world(T0 + 1000, { zombies = { z(far, true) } }))               -- help
@@ -128,7 +127,7 @@ describe("cautious_smart edges: fleeing (not following)", function()
   it("starts at exactly fleeDistance, ends at exactly fleeSafeDistance", function()
     local c = child(STAY)
     eq(c:decide(world(T0, { zombies = { z(0.5 + CFG.fleeDistance) } })).move.kind, "flee")
-    eq(c:decide(world(T0 + 1, { zombies = { z(0.5 + CFG.fleeSafeDistance - 0.01) } })).gait, "sprint", "still fleeing")
+    eq(c:decide(world(T0 + 1, { zombies = { z(0.5 + CFG.fleeSafeDistance - 0.01) } })).gait, CFG.evadeGait, "still fleeing")
     eq(c:decide(world(T0 + 2, { zombies = { z(0.5 + CFG.fleeSafeDistance) } })).gait, "walk", "safe")
   end)
 
@@ -297,5 +296,18 @@ describe("cautious_smart edges: staying", function()
     local tiny = Places.withAvoid(Places.empty(), { name = "the shed", x = 4, y = 6, z = 0, radius = 1 })
     local out = { node(4.5, 6.5), node(6.5, 6.5), node(6.5, 7.5) }
     eq(wanderingFrom(4.5, tiny):decide(sw(CFG.activityMinMs + 100, { path = out, places = tiny })).move, nil)
+  end)
+end)
+
+describe("cautious_smart edges: safe again after fleeing", function()
+  it("the encounter is over: how long, how many, whether he remarks on it without a mind", function()
+    local c = child({ kind = "stay", x = 0, y = 0, z = 0 }, function() return 0.1 end)
+    c:decide(world(T0, { zombies = { z(3.5), z(30.5) } }))
+    c:decide(world(T0 + 2500, { zombies = { z(4.5) } }))  -- 2.5 s of fleeing: rounds to 3
+    c:takeNews()
+    c:decide(world(T0 + 4000, { zombies = { z(0.5 + CFG.fleeSafeDistance) } }))
+    local over = {}
+    for _, n in ipairs(c:takeNews()) do if n.type == "encounter_over" then over[#over + 1] = n.data end end
+    eq(over, { { seconds = 3, zombies = 2, remark = 0.1 < CFG.encounterLineChance } })
   end)
 end)

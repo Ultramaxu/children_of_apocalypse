@@ -89,3 +89,25 @@ describe("ChildService: without a mind port", function()
     eq(#p.body.said, 1)
   end)
 end)
+
+describe("ChildService: safe again after an encounter", function()
+  local OVER = { type = "encounter_over", data = { seconds = 12, zombies = 3, remark = true } }
+
+  it("tells the mind how it went (it may say something)", function()
+    local s, p = setup({ online = true })
+    s.child.news = { OVER }
+    s:passNews(p.snap)
+    eq(p.events.list, { { type = "encounter_over", data = { seconds = 12, zombies = 3 } } })
+    eq(p.body.said, {})
+  end)
+
+  it("with no mind online, he remarks on it himself when the dice said so", function()
+    local s, p = setup({ online = false })
+    s.child.news = { OVER }
+    s:passNews(p.snap)
+    eq(#p.body.said, 1)
+    s.child.news = { { type = "encounter_over", data = { seconds = 12, zombies = 3, remark = false } } }
+    s:passNews(p.snap)
+    eq(#p.body.said, 1, "not this time")
+  end)
+end)

@@ -30,7 +30,10 @@ Bridge.DEFAULTS = {
   heartbeatMs = 10000,  -- a heartbeat this often
   staleMs = 10000,      -- a command that waited longer is dropped
   commandsPerTick = 10, -- at most this many commands applied per tick
+  pauseGapMs = 1000,    -- no tick for longer than this: the game was paused
 }
+
+Bridge.MAX_PAUSES = 20  -- pauses remembered, to tell a command's waiting time
 
 function Bridge.new(ports, opts)
   local b = setmetatable({}, Bridge)
@@ -44,6 +47,9 @@ function Bridge.new(ports, opts)
   b.session = nil       -- the sidecar session of the last command
   b.lastCommandId = 0   -- ...and its last applied id
   b.nextHeartbeatAt = nil
+  b.pauses = {}         -- { { from, to }, ... }: when the game was paused (or not ticking)
+  b.pausedSince = nil
+  b.lastTickAt = nil
   return b
 end
 
@@ -65,7 +71,23 @@ function Bridge:fail(replyTo, err)
   self.log("command failed: " .. tostring(err))
 end
 
--- One command, as JSON text, that waited ageMs.
+function Bridge:notePause(from, to)
+  table.insert(self.pauses, { from = from, to = to })
+  while #self.pauses > Bridge.MAX_PAUSES do table.remove(self.pauses, 1) end
+end
+
+-- How long the game was paused between from and to (ms).
+function Bridge:pausedDuring(from, to)
+  local total = 0
+  for _, p in ipairs(self.pauses) do
+    total = total + math.max(0, math.min(p.to, to) - math.max(p.from, from))
+  end
+  return total
+end
+
+-- One command, as JSON text, that waited ageMs. Time the game was paused
+-- does not count: a reply that came while the player was in the menu (Esc)
+-- is not stale.
 function Bridge:handle(json, ageMs)
   local cmd, err = Json.decode(json)
   if type(cmd) ~= "table" then return self:fail(nil, "not a command: " .. tostring(err)) end
@@ -77,7 +99,9 @@ function Bridge:handle(json, ageMs)
   end
   if cmd.id <= self.lastCommandId then return end    -- applied already
   self.lastCommandId = cmd.id
-  if (ageMs or 0) > self.cfg.staleMs then
+  local now = self.clock.now()
+  local waited = (ageMs or 0) - self:pausedDuring(now - (ageMs or 0), now)
+  if waited > self.cfg.staleMs then
     self:emit("command_dropped", { reply_to = cmd.id, reason = "stale" })
     return
   end
@@ -92,9 +116,21 @@ function Bridge:handle(json, ageMs)
 end
 
 -- Every tick: the heartbeat, then waiting commands (none while paused).
+-- Pauses are noted: seen as paused, or as a long gap between ticks.
 function Bridge:tick()
-  if self.clock.paused() then return end
   local now = self.clock.now()
+  if self.lastTickAt and not self.pausedSince and now - self.lastTickAt > self.cfg.pauseGapMs then
+    self:notePause(self.lastTickAt, now)
+  end
+  self.lastTickAt = now
+  if self.clock.paused() then
+    self.pausedSince = self.pausedSince or now
+    return
+  end
+  if self.pausedSince then
+    self:notePause(self.pausedSince, now)
+    self.pausedSince = nil
+  end
   if not self.nextHeartbeatAt or now >= self.nextHeartbeatAt then
     self.nextHeartbeatAt = now + self.cfg.heartbeatMs
     self:emit("heartbeat", self.status())

@@ -157,7 +157,11 @@ How to act:
   player's map notes), with distance and direction from the player. To set
   a home or an area to avoid, pick the known place the player means. If
   their words fit none, or several, ask which (in your own words).
-- An <event> is something that just happened. React in character, briefly.
+- An <event> is something that just happened. React in character, briefly,
+  or not at all if it doesn't call for it.
+- You need not answer every line. When the player closes the talk ("ok",
+  "bye", "thanks") or nothing calls for an answer, you may stay quiet: call
+  no tool and write nothing.
 - House rules: when the player lays down a rule for life at home (what you
   may do, when, in which room, your bedtime), you may agree, bargain or
   refuse, in character. Only if you agree, call set_house_rule; when they
@@ -218,6 +222,11 @@ WAKEUPS: dict[str, Wakeup] = {
         lambda d, player: f"{player} has just caught you breaking a house rule (\"{d.get('rule', 'a rule')}\"): "
                           f"you were {DOING_WORDS.get(d.get('activity'), 'doing it')}.",
         "caught"),
+    "encounter_over": Wakeup(
+        lambda d, player: f"The zombies are gone and you are safe again (it lasted about {d.get('seconds', '?')} "
+                          f"seconds, {d.get('zombies', 'some')} zombie(s) around you at most). Say something about "
+                          "it if you feel like it, or nothing.",
+        "fightOver"),
     "player_back": Wakeup(
         lambda d, player: f"{player} has just come back to you, after about {d.get('hours', 'a few')} "
                           "hours away.",
@@ -231,6 +240,11 @@ PERSONA_DEFAULTS = {
     "player_first_name": "the adult",
     "player_name": "the adult",
 }
+
+
+def is_stage_direction(text: str) -> bool:
+    """Plain text like "*nods*" or "(says nothing)": an action, not words to say."""
+    return text[0] + text[-1] in ("**", "()", "[]")
 
 
 def render_persona(template: str, context: dict) -> str:
@@ -519,8 +533,9 @@ class TalkingMind:
             if command is not None:
                 commands.append(command)
             self.pending.append(ToolResult(call.id, result, is_error=is_error))
-        if not any(c.action == "say" for c in commands) and reply.text.strip():
-            commands.insert(0, Command("say", {"text": reply.text.strip()}))
+        text = reply.text.strip()
+        if not any(c.action == "say" for c in commands) and text and not is_stage_direction(text):
+            commands.insert(0, Command("say", {"text": text}))
         for c in commands:
             if c.action == "say" and c.args.get("text"):
                 self.memory.transcript.append(Line(self.child_label(), c.args["text"], self.hours, self.when))

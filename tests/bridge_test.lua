@@ -181,3 +181,80 @@ describe("bridge: edges", function()
     eq(applied, { "follow" })
   end)
 end)
+
+describe("bridge: pauses do not make a command stale", function()
+  -- A reply arrives at 0.5 s; the player pauses (Esc) from 1 s to 13 s.
+  it("time the game was paused does not count, ticks or no ticks", function()
+    local bridge, transport, clock, applied = setup({ staleMs = 10000 })
+    clock.ms = 0; bridge:tick()
+    clock.ms = 1000; clock.paused = true; bridge:tick()
+    clock.ms = 7000; bridge:tick()
+    clock.ms = 13000; clock.paused = false
+    transport:give({ session = "s1", id = 1, action = "follow" }, 12500)
+    bridge:tick()
+    eq(applied, { "follow" })
+  end)
+
+  it("the game not ticking at all counts as a pause too", function()
+    local bridge, transport, clock, applied = setup({ staleMs = 10000 })
+    clock.ms = 0; bridge:tick()
+    clock.ms = 13000
+    transport:give({ session = "s1", id = 1, action = "follow" }, 12500)
+    bridge:tick()
+    eq(applied, { "follow" })
+  end)
+
+  it("waiting while the game runs still makes it stale", function()
+    local bridge, transport, clock, applied = setup({ staleMs = 10000 })
+    for t = 0, 13000, 500 do clock.ms = t; bridge:tick() end
+    transport:give({ session = "s1", id = 1, action = "follow" }, 12500)
+    bridge:tick()
+    eq(applied, {})
+  end)
+
+  it("only the part of a pause after the command came counts", function()
+    local bridge, transport, clock, applied = setup({ staleMs = 10000 })
+    clock.ms = 0; clock.paused = true; bridge:tick()
+    clock.ms = 5000; clock.paused = false; bridge:tick()       -- paused 0 to 5 s
+    for t = 5500, 16000, 500 do clock.ms = t; bridge:tick() end
+    transport:give({ session = "s1", id = 1, action = "follow" }, 12000) -- came at 4 s: 1 s of pause
+    bridge:tick()
+    eq(applied, {}, "11 s of running time")
+  end)
+end)
+
+describe("bridge: pauses, exactly", function()
+  it("a gap of exactly pauseGapMs between ticks is not a pause", function()
+    local bridge, transport, clock, applied = setup({ staleMs = 10000, pauseGapMs = 1000 })
+    for t = 0, 12000, 1000 do clock.ms = t; bridge:tick() end
+    transport:give({ session = "s1", id = 1, action = "follow" }, 10500)
+    bridge:tick()
+    eq(applied, {})
+  end)
+
+  it("paused while the game still ticks often", function()
+    local bridge, transport, clock, applied = setup({ staleMs = 10000 })
+    clock.ms = 0; bridge:tick()
+    clock.paused = true
+    for t = 500, 12500, 500 do clock.ms = t; bridge:tick() end
+    clock.ms = 13000; clock.paused = false
+    transport:give({ session = "s1", id = 1, action = "follow" }, 12500)
+    bridge:tick()
+    eq(applied, { "follow" })
+  end)
+
+  it("counts only what overlaps, and nothing for pauses outside the wait", function()
+    local bridge = setup()
+    bridge:notePause(1000, 2000)
+    bridge:notePause(5000, 9000)
+    eq(bridge:pausedDuring(3000, 4000), 0)
+    eq(bridge:pausedDuring(1500, 6000), 500 + 1000)
+  end)
+
+  it("remembers the last MAX_PAUSES pauses", function()
+    local bridge = setup()
+    for i = 1, COA.App.Bridge.MAX_PAUSES + 1 do bridge:notePause(i * 10, i * 10 + 5) end
+    eq(#bridge.pauses, COA.App.Bridge.MAX_PAUSES)
+    eq(bridge.pauses[1].from, 20, "the oldest dropped")
+  end)
+end)

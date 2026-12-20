@@ -43,3 +43,10 @@ COA/domain/behaviors/cautious_smart/HomeLife.lua | if #list > 0 then | '>' -> '>
 COA/domain/behaviors/cautious_smart/HomeLife.lua | local d = Geo.dist(b.x, b.y, w.child.x, w.child.y) + (b.z == math.floor(w.child.z) and 0 or 1000) | '0' -> '1'  # every bed on his floor gains the same
 COA/domain/behaviors/cautious_smart/HomeLife.lua | local d = Geo.dist(b.x, b.y, w.child.x, w.child.y) + (b.z == math.floor(w.child.z) and 0 or 1000) | '1000' -> '1001'  # still far more than any house
 COA/domain/behaviors/cautious_smart/HomeLife.lua | if not bestD or d < bestD then best, bestD = b, d end | '<' -> '<='  # ties: either bed
+# A command with no age: 0 or 1 ms, never stale.
+COA/app/Bridge.lua | local waited = (ageMs or 0) - self:pausedDuring(now - (ageMs or 0), now) | '0' -> '1'  # 1 ms is never stale
+# Encounters start with a zombie in sight: the count is at least 1 either way.
+COA/domain/behaviors/CautiousSmart.lua | c.fight = { startedAt = w.now, most = 0 } | '0' -> '1'  # a fight starts with a zombie within reach
+COA/domain/behaviors/CautiousSmart.lua | if c.fight then c.fight.most = math.max(c.fight.most or 0, #(w.zombies or {})) end | '0' -> '1'  # most is always set when the fight starts
+COA/domain/behaviors/cautious_smart/Following.lua | zombies = most or 0, remark = c.random() < c.cfg.encounterLineChance }) | '0' -> '1'  # most is always given
+COA/domain/behaviors/cautious_smart/Reflexes.lua | c.fleeing = c.fleeing or { repathAt = 0, startedAt = w.now, most = 0 } | '0' -> '1'  # fleeing starts with a zombie within reach

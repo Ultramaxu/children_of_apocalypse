@@ -191,24 +191,35 @@ local DIRECTIONS = {
   { 0, -1 }, { 0.38, -0.92 }, { 0.71, -0.71 }, { 0.92, -0.38 },
 }
 
--- Where to flee: of the free squares within radius of the anchor, the one
--- farthest from the zombie (sampled in rings around the child).
+-- Where to flee: free squares within radius of the anchor, sampled in rings
+-- around him and around the anchor. Of those at least m.safe from the zombie,
+-- the one nearest the anchor (he keeps near the player); if none is that far,
+-- the one farthest from the zombie. Untested in the game.
 function PZBody:fleeSquare(m)
   local npc, cell = self.body, getCell()
-  local cx, cy, z = npc:getX(), npc:getY(), math.floor(npc:getZ())
-  local best, bestScore
-  for _, r in ipairs({ 4, 6, 8, 10 }) do
-    for _, dir in ipairs(DIRECTIONS) do
-      local x, y = math.floor(cx + r * dir[1]), math.floor(cy + r * dir[2])
-      local inReach = (x - m.anchorX) ^ 2 + (y - m.anchorY) ^ 2 <= m.radius ^ 2
-      local sq = inReach and cell:getGridSquare(x, y, z)
-      if sq and sq:isFree(false) then
-        local score = (x - m.x) ^ 2 + (y - m.y) ^ 2
-        if not bestScore or score > bestScore then best, bestScore = sq, score end
+  local z = math.floor(npc:getZ())
+  local safe2 = (m.safe or 0) ^ 2
+  local bestSafe, bestSafeD, bestFar, bestFarD
+  local function consider(x, y)
+    if (x - m.anchorX) ^ 2 + (y - m.anchorY) ^ 2 > m.radius ^ 2 then return end
+    local sq = cell:getGridSquare(x, y, z)
+    if not sq or not sq:isFree(false) then return end
+    local fromZombie = (x - m.x) ^ 2 + (y - m.y) ^ 2
+    if m.safe and fromZombie >= safe2 then
+      local fromAnchor = (x - m.anchorX) ^ 2 + (y - m.anchorY) ^ 2
+      if not bestSafeD or fromAnchor < bestSafeD then bestSafe, bestSafeD = sq, fromAnchor end
+    elseif not bestFarD or fromZombie > bestFarD then
+      bestFar, bestFarD = sq, fromZombie
+    end
+  end
+  for _, centre in ipairs({ { npc:getX(), npc:getY() }, { m.anchorX + 0.5, m.anchorY + 0.5 } }) do
+    for _, r in ipairs({ 2, 4, 6, 8, 10 }) do
+      for _, dir in ipairs(DIRECTIONS) do
+        consider(math.floor(centre[1] + r * dir[1]), math.floor(centre[2] + r * dir[2]))
       end
     end
   end
-  return best
+  return bestSafe or bestFar
 end
 
 -- Free squares within radius of (x, y, z), on that floor, except the tiles

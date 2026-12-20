@@ -28,10 +28,14 @@ A cautious and smart child.
 
 ### Always
 
-- **Avoids zombies.** If a zombie gets too close (4 tiles, same floor) he
-  stands up and sprints away, but stays within 10 tiles of the player
-  (following) or of his anchor (staying, home). Once the zombie is 6+ tiles
-  away he goes back to what he was doing.
+- **Avoids zombies.** If a zombie gets too close (`fleeDistance`, same floor)
+  he stands up and gets away at a run (`evadeGait`), quietly (`evadeCries`
+  off), to the spot nearest the player (following) or his anchor (staying,
+  home) that is out of its reach (`fleeSafeDistance`), within 10 tiles of
+  them. Once the zombie is that far he goes back to what he was doing.
+  **Safe again**, the mind hears how it went (`encounter_over`) and may say
+  something about it, or not; with no mind online he remarks on it himself
+  half the time (`encounterLineChance`).
 - **Follows the player's lead on crouching** (while following): the player
   crouches, he crouches; the player stands, he stands. Panicked (80+) while
   the player crouches, every 5 seconds there is a 5% chance he does not follow
@@ -47,13 +51,14 @@ A cautious and smart child.
 
 - **Following**: follows the player as in Phase 1. A zombie within 4 tiles
   starts a **fight episode** instead of a simple flee:
-  - a zombie within 4 tiles: he sprints away, standing;
-  - a zombie targets him: he calls for help ("Help!", once), then sprints
+  - a zombie within reach: he gets away, standing (as above);
+  - a zombie targets him: (with `evadeCries`, "Help!", once) he gets away
     elsewhere if it is within 6 tiles, or takes cover where he is;
   - zombies still within 8 tiles of the player: he watches the fight from
     where he is, crouched, facing the player, looking behind him for 2 s
     every 8 s;
-  - none left: he waits 3 s, asks "Is it over?", and follows again.
+  - none left: he waits 3 s, the encounter is over (safe again, above), and
+    he follows again.
   The phases are re-checked every tick in that order. Staying and hiding
   keep the simple flee (and go back to their spot).
 - **Stay here**: stays within a small radius (3 tiles) of the point, in hiding

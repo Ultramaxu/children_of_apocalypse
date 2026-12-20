@@ -49,6 +49,9 @@ local CautiousSmart = Base:extend({
     panicThreshold = 80,      -- windows: at 80+ he does not check them
     crouchSlipChance = 0.05,  -- panicked, the player crouching: chance he does not follow...
     crouchRollMs = 5000,      -- ...rolled again every 5 s
+    evadeGait = "run",        -- getting away from zombies: "walk" | "run" | "sprint" (hurt-flight always sprints)
+    evadeCries = false,       -- ...crying out ("scared", "help") as he goes
+    encounterLineChance = 0.5,-- safe again with no mind online: chance he remarks on it himself
     fleeDistance = 6,         -- a zombie this close (tiles) sends him off...
     fleeSafeDistance = 10,    -- ...until it is this far
     fleeRadius = 10,          -- ...staying within this many tiles of his anchor
@@ -121,7 +124,7 @@ function CautiousSmart:buildTree()
     BT.guard("a zombie close?", function(c, w) return me:inDanger(c, w) end,
       BT.action("flee",
         function(c, w, intent) me:flee(c, w, intent); return BT.RUNNING end,
-        function(c) c.fleeing = nil end)),
+        function(c) me:fleeOver(c) end)),
     self:ordersNode(),
   })
 end
@@ -158,7 +161,10 @@ end
 -- zombie within reach starts a fight episode.
 function CautiousSmart:beforeTree(c, w)
   c.homeActivity = nil -- home life sets it, each tick it runs
-  if c.ord.kind == "follow" and not c.fight and self:closeZombie(c, w) then c.fight = {} end
+  if c.ord.kind == "follow" and not c.fight and self:closeZombie(c, w) then
+    c.fight = { startedAt = w.now, most = 0 }
+  end
+  if c.fight then c.fight.most = math.max(c.fight.most or 0, #(w.zombies or {})) end
   self:maybeRunHome(c, w)
   for _, h in ipairs(w.child.hurt or {}) do
     if h.source == "zombie" then

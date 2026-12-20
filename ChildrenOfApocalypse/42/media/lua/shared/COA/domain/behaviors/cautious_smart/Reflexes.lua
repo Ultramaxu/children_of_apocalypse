@@ -39,18 +39,29 @@ function Reflexes:inDanger(c, w)
   return d <= c.cfg.fleeDistance
 end
 
--- Stand up and sprint away, re-aiming every fleeRepathMs while it is close.
+-- Stand up and get away (at evadeGait), re-aiming every fleeRepathMs while it
+-- is close, to a spot out of its reach (fleeSafeDistance) near his anchor.
 function Reflexes:flee(c, w, intent)
   local cfg = c.cfg
   local z, d = Geo.nearestZombie(w)
-  c.fleeing = c.fleeing or { repathAt = 0 }
-  intent.gait, intent.posture = "sprint", "stand"
+  c.fleeing = c.fleeing or { repathAt = 0, startedAt = w.now, most = 0 }
+  c.fleeing.lastNow = w.now
+  c.fleeing.most = math.max(c.fleeing.most, #(w.zombies or {}))
+  intent.gait, intent.posture = cfg.evadeGait, "stand"
   if d <= cfg.fleeDistance and w.now >= c.fleeing.repathAt then
     c.fleeing.repathAt = w.now + cfg.fleeRepathMs
     local a = anchor(c, w)
     intent.move = { kind = "flee", x = math.floor(z.x), y = math.floor(z.y), z = math.floor(z.z),
-                    anchorX = math.floor(a.x), anchorY = math.floor(a.y), radius = cfg.fleeRadius }
+                    anchorX = math.floor(a.x), anchorY = math.floor(a.y), radius = cfg.fleeRadius,
+                    safe = cfg.fleeSafeDistance }
   end
+end
+
+-- Fleeing over (safe, or something more urgent took over): the encounter is over.
+function Reflexes:fleeOver(c)
+  local f = c.fleeing
+  c.fleeing = nil
+  if f then self:encounterOver(c, f.startedAt, f.lastNow, f.most) end
 end
 
 -- Hurt-flight ------------------------------------------------------------------
