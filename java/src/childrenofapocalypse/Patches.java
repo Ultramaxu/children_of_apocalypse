@@ -63,4 +63,76 @@ public class Patches {
             }
         }
     }
+
+    /*
+     * Input handlers that IsoPlayer.updateInternal2 calls without an isNpc()
+     * check. They read the keyboard, mouse or gamepad of "player 0", which is
+     * also our NPCs' playerIndex: the NPC crouched when the player did. NPCs
+     * skip them. (UpdateInputState, the main input read, is already skipped
+     * for NPCs by vanilla.)
+     */
+
+    /** True when the advice should skip the method: self is one of our NPCs. */
+    public static boolean skipForNpc(Object self, String where) {
+        try {
+            return Npcs.isOurs(self);
+        } catch (Throwable t) {
+            adviceError(where, t);
+            return false;
+        }
+    }
+
+    /** NPCs ignore the crouch toggle (updateSneakKey). */
+    @Patch(className = "zombie.characters.IsoPlayer", methodName = "updateSneakKey")
+    public static class SkipSneakKey {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter(@Patch.This Object self) {
+            return Patches.skipForNpc(self, "SkipSneakKey");
+        }
+    }
+
+    /** NPCs ignore the interact key (updateUseKey). */
+    @Patch(className = "zombie.characters.IsoPlayer", methodName = "updateUseKey")
+    public static class SkipUseKey {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter(@Patch.This Object self) {
+            return Patches.skipForNpc(self, "SkipUseKey");
+        }
+    }
+
+    /** NPCs ignore a debug key (updateGodModeKey). */
+    @Patch(className = "zombie.characters.IsoPlayer", methodName = "updateGodModeKey")
+    public static class SkipGodModeKey {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter(@Patch.This Object self) {
+            return Patches.skipForNpc(self, "SkipGodModeKey");
+        }
+    }
+
+    /** NPCs ignore a debug key (updateEnableModelsKey). */
+    @Patch(className = "zombie.characters.IsoPlayer", methodName = "updateEnableModelsKey")
+    public static class SkipEnableModelsKey {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter(@Patch.This Object self) {
+            return Patches.skipForNpc(self, "SkipEnableModelsKey");
+        }
+    }
+
+    /** NPCs ignore a debug key (updateChangeCharacterKey). */
+    @Patch(className = "zombie.characters.IsoPlayer", methodName = "updateChangeCharacterKey")
+    public static class SkipChangeCharacterKey {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter(@Patch.This Object self) {
+            return Patches.skipForNpc(self, "SkipChangeCharacterKey");
+        }
+    }
+
+    /** NPCs ignore the mouse cursor (updateCursorVisibility). */
+    @Patch(className = "zombie.characters.IsoPlayer", methodName = "updateCursorVisibility")
+    public static class SkipCursorVisibility {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter(@Patch.This Object self) {
+            return Patches.skipForNpc(self, "SkipCursorVisibility");
+        }
+    }
 }

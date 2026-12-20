@@ -74,7 +74,8 @@ real presence in the world that survives saving and loading.
 - [ ] Pathfinding: doors, windows, stairs, getting unstuck *(doors, fences
       and stairs work; windows and getting unstuck not tested)*
 - [ ] Action primitives that Lua exposes: `follow`, `stay`, `go_to(x,y,z)`,
-      `sit`, `hide`, `say(text)` (a speech bubble)
+      `sit`, `hide`, `say(text)` (a speech bubble) *(all in `COA.Body`;
+      follow, stay and goTo tested, sit, hide and say to test)*
 - [x] Death and loss handled cleanly: no ghost bodies, no duplicates after
       reload. He dies the vanilla way (bitten, he rises as a zombie), stays
       dead after a reload, and NPCs never leak into another save

@@ -20,6 +20,10 @@ local BUTTONS = {
       mark = { math.floor(p:getX()), math.floor(p:getY()), math.floor(p:getZ()) }
     end },
   { "Go to mark",             function() if mark then COA.Body.goTo(mark[1], mark[2], mark[3]) end end },
+  { "Sit",                    function() COA.Body.sit() end },
+  { "Hide (crouch)",          function() COA.Body.hide() end },
+  { "Stand up",               function() COA.Body.standUp() end },
+  { "Say hello",              function() COA.Body.say("Hi! I'm right here.") end },
   { "Despawn",                function() COA.Body.despawn() end },
 }
 

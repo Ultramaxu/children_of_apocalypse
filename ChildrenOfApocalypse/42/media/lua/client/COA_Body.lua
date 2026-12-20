@@ -16,6 +16,7 @@ COA = COA or {}
 local B = {
   npc = nil,          -- the IsoPlayer, while he exists in the world
   mode = "none",      -- none | follow | stay | goto | dead
+  posture = "stand",  -- stand | sit | hide (while not walking)
   goal = nil,         -- {x, y, z} of the current walk
   result = "-",       -- how the last walk went
   lastError = nil,
@@ -102,6 +103,33 @@ local function freeSquareNear(sq)
   return best
 end
 
+-- Posture: how he holds himself while not walking. "stand", "sit" (on the
+-- ground) or "hide" (crouched). Kept in ModData so it survives a reload.
+
+local function isSitting()
+  return B.npc:isSitOnGround() or B.npc:isCurrentState(PlayerSitOnGroundState.instance())
+end
+
+local function applyPosture(posture)
+  local npc = B.npc
+  if posture == "sit" then
+    npc:setSneaking(false)
+    if not isSitting() then npc:reportEvent("EventSitOnGround") end
+  elseif posture == "hide" then
+    if isSitting() then npc:setVariable("forceGetUp", true) end
+    npc:setSneaking(true)
+  else
+    if isSitting() then npc:setVariable("forceGetUp", true) end
+    npc:setSneaking(false)
+  end
+end
+
+local function setPosture(posture)
+  B.posture = posture
+  modData().posture = posture
+  try("posture " .. posture, function() applyPosture(posture) end)
+end
+
 -- Actions -----------------------------------------------------------------
 
 function B.exists() return B.npc ~= nil and not B.npc:isDead() end
@@ -118,12 +146,14 @@ function B.spawn()
     B.npc = npc
     B.lastError = nil
     setMode("follow")
+    setPosture("stand")
     log(string.format("spawned %s at %d,%d,%d", tostring(npc), sq:getX(), sq:getY(), sq:getZ()))
   end)
 end
 
 function B.follow()
   if not B.exists() then return end
+  setPosture("stand")
   setMode("follow")
   B.repathAt = 0
   log("following")
@@ -136,10 +166,43 @@ function B.stay()
   log("staying")
 end
 
+-- Sit on the ground where he is (and stay).
+function B.sit()
+  if not B.exists() then return end
+  try("sit", stopWalking)
+  setMode("stay")
+  setPosture("sit")
+  log("sitting")
+end
+
+-- Crouch where he is (and stay). Later: look for cover first.
+function B.hide()
+  if not B.exists() then return end
+  try("hide", stopWalking)
+  setMode("stay")
+  setPosture("hide")
+  log("hiding")
+end
+
+-- Stand up, if sitting or crouched, and stay.
+function B.standUp()
+  if not B.exists() then return end
+  setPosture("stand")
+  log("standing")
+end
+
+-- A speech bubble over his head.
+function B.say(text)
+  if not B.exists() then return end
+  try("say", function() B.npc:Say(tostring(text)) end)
+  log("says: " .. tostring(text))
+end
+
 function B.goTo(x, y, z)
   if not B.exists() then return end
   local sq = getCell():getGridSquare(x, y, z)
   if not sq then log("goTo: square not loaded"); return end
+  setPosture("stand")
   try("goTo", function() walkTo(sq) end)
   setMode("goto")
   log(string.format("going to %d,%d,%d", x, y, z))
@@ -213,7 +276,7 @@ function B.statusLines()
   else
     local dist = distToPlayer()
     lines[#lines + 1] = string.format("pos %.1f, %.1f, %d   dist %.1f", npc:getX(), npc:getY(), math.floor(npc:getZ()), dist)
-    lines[#lines + 1] = string.format("mode %s   walk %s   run %s", B.mode, tostring(B.result), tostring(B.running or false))
+    lines[#lines + 1] = string.format("mode %s   posture %s   walk %s   run %s", B.mode, B.posture, tostring(B.result), tostring(B.running or false))
     lines[#lines + 1] = string.format("health %.2f   state %s", npc:getHealth(), npc:getActionStateName())
     if B.goal then lines[#lines + 1] = string.format("goal %d, %d, %d", B.goal[1], B.goal[2], B.goal[3]) end
   end
@@ -234,7 +297,8 @@ local function adoptLoaded()
   B.npc = npc
   local saved = modData().mode
   B.mode = (saved == "goto" or saved == nil or saved == "none") and "stay" or saved
-  log("back from the save: " .. tostring(npc) .. ", mode " .. B.mode)
+  setPosture(B.mode == "follow" and "stand" or (modData().posture or "stand"))
+  log("back from the save: " .. tostring(npc) .. ", mode " .. B.mode .. ", posture " .. B.posture)
 end
 
 Events.OnGameStart.Add(function()
