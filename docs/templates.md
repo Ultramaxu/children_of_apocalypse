@@ -180,3 +180,10 @@ sequences (do this, then that), priorities (the first branch that applies
 wins), conditions, actions, and guards. The tree is evaluated from the top
 every tick, so a higher-priority branch interrupts a lower one (damage,
 a close zombie), and the interrupted branch is aborted to clean up.
+
+A big template is split in parts. `behaviors/CautiousSmart.lua` holds its
+settings, voice lines, tree and hooks; `behaviors/cautious_smart/` holds
+the parts (Reflexes, Following, Staying, HomeLife, Obedience), each a table
+of methods mixed into the template when it loads (a method defined twice is
+an error). A part reads the others' methods through `self`, so the order
+they load in does not matter.
