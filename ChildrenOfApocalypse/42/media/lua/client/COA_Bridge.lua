@@ -16,6 +16,7 @@ local HANDLERS = {
   stay = function() COA.Child.stay() end,
   hide = function() COA.Child.hide() end,
   ["goto"] = function(a) COA.Child.goTo(a.x, a.y, a.z) end,
+  set_name = function(a) COA.Child.setName(a.name) end,
 }
 
 local transport = {

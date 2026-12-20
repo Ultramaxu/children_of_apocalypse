@@ -24,6 +24,7 @@ local ORDERS = {
   { "Stay here", function() COA.Child.stay() end },
   { "Hide",      function() COA.Child.hide() end },
   { "Talk (T)",  function() if COATalkBox then COATalkBox.open() end end },
+  { "Chat log",  function() if COA.ChatLog then COA.ChatLog.toggle() end end },
 }
 
 local PAD, ROW_H, BAR_H, LABEL_W, BTN_H, GAP = 10, 22, 12, 60, 24, 4

@@ -129,3 +129,22 @@ def test_when_the_llm_fails_he_says_a_line_and_forgets_the_failed_turn():
     [command] = m.handle(said("Hi"))
     assert command.action == "say" and command.args["text"]
     assert m.turns == [], "the failed exchange is not kept"
+
+
+def test_tells_the_game_his_name_when_it_says_hello_with_a_child():
+    m = TalkingMind(FakeLLM(), persona="Your name is Theo.", name="Theo", log=lambda line: None)
+    with_child = event(1, "hello", {"child": {"present": True}})
+    without = event(1, "hello", {"child": {"present": False}})
+    assert m.handle(with_child) == [Command("set_name", {"name": "Theo"})]
+    assert m.handle(without) == []
+
+
+def test_tells_the_game_his_name_when_he_spawns():
+    m = TalkingMind(FakeLLM(), persona="Your name is Theo.", name="Theo", log=lambda line: None)
+    assert m.handle(event(1, "child_spawned")) == [Command("set_name", {"name": "Theo"})]
+
+
+def test_the_name_comes_from_the_persona():
+    from coa_sidecar.minds import name_from_persona
+    assert name_from_persona("# Who\n\nYour name is Theo. You are ten.") == "Theo"
+    assert name_from_persona("No name here.") is None

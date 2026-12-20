@@ -55,20 +55,40 @@ function COATalkBox.open()
   box.entry:ignoreFirstInput() -- the key that opened it is not typed
 end
 
+-- Like vanilla's chat: right after the box closes, Lua key events are held
+-- off for a few ticks, so the Enter or Esc that closed it does not reach the
+-- game (Esc would open the menu). They MUST be switched back on: doKeyPress
+-- (false) stops every Lua hotkey, the talk key included.
+local KEYS_OFF_TICKS = 20
+local keysOffFor = 0
+
+local function holdKeysBriefly()
+  doKeyPress(false)
+  keysOffFor = KEYS_OFF_TICKS
+end
+
+Events.OnTick.Add(function()
+  if keysOffFor > 0 then
+    keysOffFor = keysOffFor - 1
+    if keysOffFor == 0 then doKeyPress(true) end
+  end
+end)
+
 function COATalkBox.close()
   local box = COATalkBox.instance
-  if not box then return end
+  if not box or not box:isVisible() then return end
   box.entry:unfocus()
   box.entry:setText("")
   box:setVisible(false)
+  holdKeysBriefly()
 end
 
 function COATalkBox.send(text)
   text = tostring(text or ""):gsub("^%s+", ""):gsub("%s+$", "")
   COATalkBox.close()
-  doKeyPress(false) -- as vanilla's chat does after sending
   if text == "" then return end
   getPlayer():Say(text)
+  if COA.ChatLog then COA.ChatLog.add("You", text) end
   local status = COA.Child.status()
   if not status.present then return end
   if COA.Bridge and COA.Bridge.mindOnline() then

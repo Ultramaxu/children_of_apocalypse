@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass, field
 from typing import Any, Callable, Protocol
 
@@ -71,6 +72,12 @@ REFUSAL_LINE = "I... don't want to talk about that."
 DISTRACTED_LINE = "Huh? Sorry, I wasn't listening."  # the model could not be reached
 
 
+def name_from_persona(persona: str) -> str | None:
+    """The child's name, from the persona's "Your name is X." line."""
+    match = re.search(r"Your name is ([A-Z][\w'-]*)", persona)
+    return match.group(1) if match else None
+
+
 class TalkingMind:
     """The child's mind on an LLM (through the LLM port).
 
@@ -82,8 +89,9 @@ class TalkingMind:
     """
 
     def __init__(self, llm: LLM, persona: str, log: Callable[[str], None] = print,
-                 max_exchanges: int = 40):
+                 max_exchanges: int = 40, name: str | None = None):
         self.llm = llm
+        self.name = name or name_from_persona(persona)
         self.system = persona.strip() + "\n\n" + RULES
         self.log = log
         self.max_exchanges = max_exchanges
@@ -101,11 +109,19 @@ class TalkingMind:
             self.status = data
         elif kind == "hello":
             self.status = data.get("child") or {}
+            if self.status.get("present"):
+                return self.introduce()
         elif kind in ("child_died", "child_despawned", "child_spawned"):
             self.fresh_conversation()
+            if kind == "child_spawned":
+                return self.introduce()
         elif kind == "player_said":
             return self.reply(str(data.get("text", "")), data.get("state") or self.status)
         return []
+
+    def introduce(self) -> list[Command]:
+        """Tell the game his name (it shows it, and names the NPC)."""
+        return [Command("set_name", {"name": self.name})] if self.name else []
 
     def reply(self, text: str, state: dict) -> list[Command]:
         if len(self.turns) >= 2 * self.max_exchanges:

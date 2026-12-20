@@ -55,6 +55,7 @@ Game (Java BridgeServer)                    Sidecar (Python)
 | `say` | `{ text }` |
 | `follow`, `stay`, `hide` | `{}` |
 | `goto` | `{ x, y, z }` |
+| `set_name` | `{ name }`: his name (shown in the chat log, given to his body) |
 
 ## The mind online
 

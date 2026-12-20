@@ -55,6 +55,31 @@ function C.goTo(x, y, z) try("goTo", function() service:order({ kind = "goto", x
 function C.say(text) try("say", function() service:say(text) end) end
 function C.sayLine(key) try("sayLine", function() service:sayLine(key) end) end
 
+-- His name: the mind tells it (set_name); kept in the save's ModData and
+-- given to his body. "Child" until then.
+function C.name()
+  return ModData.getOrCreate("COA_Child").name or "Child"
+end
+
+function C.setName(name)
+  name = tostring(name or "")
+  if name == "" then return end
+  ModData.getOrCreate("COA_Child").name = name
+  local npc = body:npc()
+  if npc then
+    try("setName", function()
+      npc:getDescriptor():setForename(name)
+      npc:getDescriptor():setSurname("")
+    end)
+  end
+end
+
+-- Everything he says goes to the chat log, except the "..." he shows while
+-- the mind thinks.
+body.onSay = function(text)
+  if text ~= "..." and COA.ChatLog then COA.ChatLog.add(C.name(), text) end
+end
+
 -- Switch to the next template (debug).
 function C.nextTemplate()
   local current = service.template and service.template.name

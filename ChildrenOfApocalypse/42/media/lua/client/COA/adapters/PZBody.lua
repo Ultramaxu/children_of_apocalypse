@@ -379,8 +379,11 @@ function PZBody:apply(intent)
   if intent.say then self:say(intent.say) end
 end
 
+-- onSay(text), optional: told about everything he says (the chat log).
 function PZBody:say(text)
-  self.body:addLineChatElement(tostring(text), SPEECH_COLOR[1], SPEECH_COLOR[2], SPEECH_COLOR[3])
+  text = tostring(text)
+  self.body:addLineChatElement(text, SPEECH_COLOR[1], SPEECH_COLOR[2], SPEECH_COLOR[3])
+  if self.onSay then self.onSay(text) end
 end
 
 COA.Adapters.PZBody = PZBody
