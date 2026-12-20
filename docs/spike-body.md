@@ -91,6 +91,10 @@ doors, fences, pathfinding) with two small fixes, so A was not needed.
 
 ## Gotchas
 
+- Reloading a save does not reload Lua in `media/lua/shared/` (the domain and
+  app layers) or pick up new Lua files: restart the game for those. Changes to
+  existing `client/` files are picked up by loading the save again.
+
 - Java state outlives a game: back to the menu and into another save keeps
   the JVM. NPCs from the first save were still registered and got saved into
   the second. `NpcStore.loadAll` now starts from scratch, and `saveAll` only
