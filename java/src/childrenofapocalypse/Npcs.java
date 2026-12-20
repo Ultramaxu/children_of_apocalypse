@@ -6,6 +6,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import se.krka.kahlua.integration.annotations.LuaMethod;
 import zombie.ai.AIBrainPlayerControlVars;
 import zombie.characters.IsoPlayer;
+import zombie.characters.IsoZombie;
 import zombie.characters.component.AIComponent;
 import zombie.iso.fboRenderChunk.FBORenderCell;
 
@@ -92,6 +93,28 @@ public class Npcs {
         } catch (Throwable t) {
             renderFailed = true; // stop trying every frame
             LogOnce.error("NPC render (disabled)", t);
+        }
+    }
+
+    /** Zombies farther than this never get to spot an NPC (their view distance is shorter). */
+    private static final float SPOT_RANGE = 40f;
+
+    /**
+     * Our replacement for IsoPlayer.updateLOS on NPCs: only the part where
+     * nearby zombies get a chance to spot the character. Vanilla gates that on
+     * the grid's could-see data for playerIndex, which is the real player's
+     * view, so we test the zombie's line of sight to the NPC instead.
+     * IsoZombie.spotted (via TestZombieSpotPlayer) still applies the zombie's
+     * own rules: sight range, light, sneaking, chance.
+     */
+    public static void zombiesSpot(IsoPlayer npc) {
+        if (npc.isDead() || npc.isAsleep() || npc.getCurrentSquare() == null) return; // square: null when not in the world
+        float detection = npc.getDetectionRange();
+        for (IsoZombie zombie : npc.getCell().getZombieList()) {
+            if (zombie.isDead() || Math.abs(zombie.getZ() - npc.getZ()) >= 1f) continue;
+            float dist = zombie.DistTo(npc);
+            if (dist > SPOT_RANGE) continue;
+            if (dist < detection || zombie.CanSee(npc)) npc.TestZombieSpotPlayer(zombie);
         }
     }
 }

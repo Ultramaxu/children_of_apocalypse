@@ -59,7 +59,10 @@ attack flags onto the NPC every frame). B42 animals (`IsoAnimal`) are also
 - The NPC has `playerIndex` 0, the same as the real player. Found so far:
   `IsoPlayer.updateLOS` set every character's alpha for viewer 0 from the
   NPC's line of sight, which made the player invisible when the NPC could not
-  see them (another floor). Patched: NPCs skip `updateLOS`. Watch for more
+  see them (another floor). Patched: NPCs skip `updateLOS`. But `updateLOS`
+  is also where zombies spot a player (`TestZombieSpotPlayer`), so NPCs run
+  `Npcs.zombiesSpot` instead: zombies on the same floor within 40 tiles that
+  are close or have a clear line of sight get vanilla's spotting test. Watch for more
   per-player-index code (UI, input, sound, lighting).
 - Decided: he takes harm from every damage source, zombies included, so no
   `setZombiesDontAttack`.
