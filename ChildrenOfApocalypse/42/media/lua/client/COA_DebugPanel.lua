@@ -1,5 +1,5 @@
 -- COA_DebugPanel.lua
--- A small debug window over COA.Body (COA_Body.lua). Open it from the
+-- A small debug window over COA.Child (COA_Child.lua). Open it from the
 -- right-click menu in the world: "COA debug panel".
 
 require "ISUI/ISCollapsableWindow"
@@ -12,19 +12,19 @@ COADebugPanel = ISCollapsableWindow:derive("COADebugPanel")
 local mark = nil -- a spot for "Go to mark", set with "Mark this spot"
 
 local BUTTONS = {
-  { "Spawn child next to me", function() COA.Body.spawn() end },
-  { "Follow me",              function() COA.Body.follow() end },
-  { "Stay here",              function() COA.Body.stay() end },
+  { "Spawn child next to me", function() COA.Child.spawn() end },
+  { "Follow me",              function() COA.Child.follow() end },
+  { "Stay here",              function() COA.Child.stay() end },
   { "Mark this spot",         function()
       local p = getPlayer()
       mark = { math.floor(p:getX()), math.floor(p:getY()), math.floor(p:getZ()) }
     end },
-  { "Go to mark",             function() if mark then COA.Body.goTo(mark[1], mark[2], mark[3]) end end },
-  { "Sit",                    function() COA.Body.sit() end },
-  { "Hide (crouch)",          function() COA.Body.hide() end },
-  { "Stand up",               function() COA.Body.standUp() end },
-  { "Say hello",              function() COA.Body.say("Hi! I'm right here.") end },
-  { "Despawn",                function() COA.Body.despawn() end },
+  { "Go to mark",             function() if mark then COA.Child.goTo(mark[1], mark[2], mark[3]) end end },
+  { "Sit",                    function() COA.Child.sit() end },
+  { "Hide (crouch)",          function() COA.Child.hide() end },
+  { "Stand up",               function() COA.Child.standUp() end },
+  { "Say hello",              function() COA.Child.say("Hi! I'm right here.") end },
+  { "Despawn",                function() COA.Child.despawn() end },
 }
 
 local PAD, BTN_H, GAP, LINE_H, STATUS_LINES = 10, 24, 4, 18, 6
@@ -47,7 +47,7 @@ function COADebugPanel:render()
   ISCollapsableWindow.render(self)
   if self.isCollapsed then return end
   local y = self.statusY
-  local lines = COA.Body.statusLines()
+  local lines = COA.Child.statusLines()
   if mark then lines[#lines + 1] = string.format("mark %d, %d, %d", mark[1], mark[2], mark[3]) end
   for _, line in ipairs(lines) do
     local isError = line:sub(1, 5) == "ERROR"

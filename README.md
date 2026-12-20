@@ -34,6 +34,26 @@ Game (Lua mod)                        Sidecar (Python, on the same PC)
 - Rule: **nothing time-critical waits on the LLM.** The LLM decides what
   something means and what to say. Lua checks state on every tick.
 
+## Code structure (hexagonal, test-first)
+
+The child's logic is pure Lua that never calls the game, so it is written
+test-first and runs outside Project Zomboid:
+
+```
+media/lua/shared/COA/domain/   the child's decisions: orders + world snapshot -> intent
+media/lua/shared/COA/app/      ChildService: wires the domain to its ports
+media/lua/client/COA/adapters/ Project Zomboid side of the ports:
+                               PZWorld (reads the game into a snapshot),
+                               PZBody (carries out intents), PZStore (ModData)
+media/lua/client/COA_Child.lua wiring and game events; COA.Child is the API
+java/                          what Lua cannot reach (draw, save, input patches)
+tests/                         specs for domain and app, with fake ports
+```
+
+Run the tests with `lua5.1 tests/run.lua`. New behaviour starts as a failing
+spec in `tests/`, then the domain changes to pass it. Rules that depend on the
+world read it only through the snapshot (`PZWorld`), so they stay testable.
+
 ## Layout
 
 ```
@@ -74,8 +94,8 @@ real presence in the world that survives saving and loading.
 - [ ] Pathfinding: doors, windows, stairs, getting unstuck *(doors, fences
       and stairs work; windows and getting unstuck not tested)*
 - [ ] Action primitives that Lua exposes: `follow`, `stay`, `go_to(x,y,z)`,
-      `sit`, `hide`, `say(text)` (a speech bubble) *(all in `COA.Body`;
-      follow, stay and goTo tested, sit, hide and say to test)*
+      `sit`, `hide`, `say(text)` (a speech bubble) *(all in `COA.Child`;
+      follow, stay and goTo tested in game, sit, hide and say to test)*
 - [x] Death and loss handled cleanly: no ghost bodies, no duplicates after
       reload. He dies the vanilla way (bitten, he rises as a zombie), stays
       dead after a reload, and NPCs never leak into another save

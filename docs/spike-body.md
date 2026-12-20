@@ -24,7 +24,8 @@ attack flags onto the NPC every frame). B42 animals (`IsoAnimal`) are also
 - Dies the vanilla way: bitten, he died and rose as a zombie. Vanilla's
   `IsoPlayer.OnDeath` only runs the "you died" parts for local players.
 
-- Follows, runs when far behind, takes stairs (`COA_Body.lua`).
+- Follows, runs when far behind, takes stairs (now `COA/domain/Child.lua`
+  with the PZ adapters in `COA/adapters/`).
 
 - Survives save and load with position and injuries (`NpcStore.java`).
 

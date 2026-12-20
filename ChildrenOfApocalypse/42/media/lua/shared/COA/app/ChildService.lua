@@ -1,0 +1,102 @@
+-- COA/app/ChildService.lua
+-- Application service: connects the child's domain logic (COA/domain/Child)
+-- to its ports. Pure Lua like the domain; the game fills the ports with
+-- Project Zomboid adapters (COA_Child.lua), the tests with fakes.
+--
+-- Ports:
+--   world: snapshot()                          -> WorldPort snapshot (see Child.lua)
+--   body:  exists(), spawnNearPlayer(), adoptLoaded() -> bool, despawn(),
+--          release() (he died: let go of the body), apply(intent), say(text)
+--   store: loadOrders() -> orders | nil, saveOrders(orders)
+--   log:   function(message)
+
+require "COA/domain/Child"
+local Child = COA.Domain.Child -- by global: PZ's require may not return the module
+
+COA.App = COA.App or {}
+
+local ChildService = {}
+ChildService.__index = ChildService
+
+local function sameOrders(a, b)
+  for k, v in pairs(a) do if b[k] ~= v then return false end end
+  for k, v in pairs(b) do if a[k] ~= v then return false end end
+  return true
+end
+
+function ChildService.new(ports)
+  local s = setmetatable({}, ChildService)
+  s.world, s.body, s.store = ports.world, ports.body, ports.store
+  s.log = ports.log or function() end
+  s.child = Child.new()
+  return s
+end
+
+function ChildService:saveOrders()
+  local o = self.child:orders()
+  self.store:saveOrders(o)
+  self.savedOrders = o
+end
+
+function ChildService:forget()
+  self.child = Child.new()
+  self.store:saveOrders({ kind = "none" })
+  self.savedOrders = nil
+end
+
+function ChildService:spawn()
+  if self.body:exists() then self.log("already here"); return end
+  if not self.body:spawnNearPlayer() then return end
+  self.child = Child.new()
+  self:order({ kind = "follow" })
+end
+
+-- A body came back from the save: give it its saved orders.
+function ChildService:adoptLoaded()
+  if not self.body:adoptLoaded() then return false end
+  self.child = Child.new({ orders = self.store:loadOrders() })
+  self.savedOrders = self.child:orders()
+  self.log("back from the save, orders " .. tostring(self.savedOrders.kind))
+  return true
+end
+
+function ChildService:despawn()
+  if not self.body:exists() then return end
+  self.body:despawn()
+  self:forget()
+end
+
+function ChildService:order(o)
+  if not self.body:exists() then return end
+  self.child:order(o)
+  self:saveOrders()
+  self.log("orders: " .. tostring(o.kind))
+end
+
+function ChildService:say(text)
+  if not self.body:exists() then return end
+  self.body:say(text)
+end
+
+function ChildService:orders()
+  return self.child:orders()
+end
+
+function ChildService:tick()
+  if not self.body:exists() then return end
+  local snap = self.world:snapshot()
+  if snap.child.dead then
+    -- The game takes it from here: a corpse, and if infected, a zombie.
+    self.log("he died")
+    self.body:release()
+    self:forget()
+    return
+  end
+  self.lastIntent = self.child:decide(snap)
+  self.body:apply(self.lastIntent)
+  local now = self.child:orders()
+  if not self.savedOrders or not sameOrders(now, self.savedOrders) then self:saveOrders() end
+end
+
+COA.App.ChildService = ChildService
+return ChildService

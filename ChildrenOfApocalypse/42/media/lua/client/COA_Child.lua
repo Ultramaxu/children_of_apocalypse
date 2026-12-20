@@ -1,0 +1,103 @@
+-- COA_Child.lua
+-- Wiring: the child's application service (COA/app/ChildService) with the
+-- Project Zomboid adapters, hooked to game events. Decisions live in the
+-- domain (COA/domain/Child), PZ details in the adapters (COA/adapters/*).
+--
+-- COA.Child is the API for the debug panel, and later the mind:
+--   spawn() despawn() follow() stay() sit() hide() standUp() goTo(x, y, z) say(text)
+
+require "COA/app/ChildService"
+require "COA/adapters/PZBody"
+require "COA/adapters/PZWorld"
+require "COA/adapters/PZStore"
+
+COA = COA or {}
+
+local function log(msg) print("[COA-Child] " .. msg) end
+
+local body = COA.Adapters.PZBody.new(log)
+local service = COA.App.ChildService.new({
+  world = COA.Adapters.PZWorld.new(body),
+  body = body,
+  store = COA.Adapters.PZStore.new(),
+  log = log,
+})
+
+local C = { service = service, body = body, lastError = nil }
+COA.Child = C
+
+-- Run fn; if it throws, keep the error for the debug panel and the log.
+local function try(label, fn)
+  local ok, err = pcall(fn)
+  if not ok then
+    C.lastError = label .. ": " .. tostring(err)
+    log("ERROR " .. C.lastError)
+  end
+  return ok
+end
+
+function C.spawn() try("spawn", function() service:spawn() end) end
+function C.despawn() try("despawn", function() service:despawn() end) end
+function C.follow() try("follow", function() service:order({ kind = "follow" }) end) end
+function C.stay() try("stay", function() service:order({ kind = "stay" }) end) end
+function C.sit() try("sit", function() service:order({ kind = "sit" }) end) end
+function C.hide() try("hide", function() service:order({ kind = "hide" }) end) end
+function C.standUp() C.stay() end
+function C.goTo(x, y, z) try("goTo", function() service:order({ kind = "goto", x = x, y = y, z = z }) end) end
+function C.say(text) try("say", function() service:say(text) end) end
+
+-- Every tick: snapshot, decide, apply. A failing tick is reported once per
+-- distinct error and does not stop the next one.
+local lastTickError
+Events.OnTick.Add(function()
+  local ok, err = pcall(function() service:tick() end)
+  if not ok and tostring(err) ~= lastTickError then
+    lastTickError = tostring(err)
+    C.lastError = "tick: " .. lastTickError
+    log("ERROR " .. C.lastError)
+  end
+end)
+
+-- Status lines, for the debug panel.
+function C.statusLines()
+  local lines = {}
+  local npc = body:npc()
+  if not npc then
+    lines[1] = "No child. Click Spawn."
+  else
+    local p = getPlayer()
+    local dist = math.sqrt((npc:getX() - p:getX()) ^ 2 + (npc:getY() - p:getY()) ^ 2)
+    local i = service.lastIntent or {}
+    lines[#lines + 1] = string.format("pos %.1f, %.1f, %d   dist %.1f", npc:getX(), npc:getY(), math.floor(npc:getZ()), dist)
+    lines[#lines + 1] = string.format("orders %s   posture %s   gait %s",
+      tostring(service:orders().kind), tostring(i.posture), tostring(i.gait))
+    lines[#lines + 1] = string.format("health %.2f   state %s", npc:getHealth(), npc:getActionStateName())
+  end
+  if C.lastError then lines[#lines + 1] = "ERROR " .. C.lastError end
+  return lines
+end
+
+-- Save and load ---------------------------------------------------------------
+-- The body is saved by Java (NpcStore); the orders by PZStore in ModData.
+
+Events.OnSave.Add(function()
+  if coaNpcSaveAll then log("saved " .. tostring(coaNpcSaveAll()) .. " body(ies)") end
+end)
+
+Events.OnGameStart.Add(function()
+  if not coaNpcLoadAll then
+    log("Java half missing: the child cannot be loaded")
+    return
+  end
+  log("loaded " .. tostring(coaNpcLoadAll()) .. " body(ies), pending " .. tostring(coaNpcPendingCount()))
+  try("adopt", function() service:adoptLoaded() end)
+end)
+
+-- Bodies whose square was not loaded at game start: try again each second.
+local nextPendingCheck = 0
+Events.OnTick.Add(function()
+  if not coaNpcPendingCount or coaNpcPendingCount() == 0 then return end
+  if getTimestampMs() < nextPendingCheck then return end
+  nextPendingCheck = getTimestampMs() + 1000
+  if coaNpcPlacePending() > 0 then try("adopt", function() service:adoptLoaded() end) end
+end)

@@ -1,0 +1,144 @@
+-- Application spec: ChildService wires the domain to its ports. Tested with
+-- fake ports; in the game, PZ adapters fill them (COA_Child.lua).
+local ChildService = require "COA/app/ChildService"
+local describe, it, eq, truthy, falsy = T.describe, T.it, T.eq, T.truthy, T.falsy
+
+-- Fake ports ---------------------------------------------------------------
+
+local function fakeWorld(snap)
+  local w = { snap = snap }
+  function w:snapshot() return self.snap end
+  return w
+end
+
+local function snapshot(o)
+  o = o or {}
+  return {
+    now = o.now or 0,
+    player = { x = o.px or 10.5, y = 0.5, z = 0, sneaking = false },
+    child = { x = 0.5, y = 0.5, z = 0, walking = o.walking or false, dead = o.dead or false },
+  }
+end
+
+local function fakeBody(o)
+  o = o or {}
+  local b = { present = o.present or false, loaded = o.loaded or false, applied = {}, said = {}, calls = {} }
+  function b:exists() return self.present end
+  function b:spawnNearPlayer() table.insert(self.calls, "spawn"); self.present = true; return true end
+  function b:adoptLoaded()
+    table.insert(self.calls, "adopt")
+    if self.loaded then self.present = true end
+    return self.loaded
+  end
+  function b:despawn() table.insert(self.calls, "despawn"); self.present = false end
+  function b:release() table.insert(self.calls, "release"); self.present = false end
+  function b:apply(intent) table.insert(self.applied, intent) end
+  function b:say(text) table.insert(self.said, text) end
+  return b
+end
+
+local function fakeStore(saved)
+  local s = { orders = saved, saves = 0 }
+  function s:loadOrders() return self.orders end
+  function s:saveOrders(o) self.orders = o; self.saves = self.saves + 1 end
+  return s
+end
+
+local function service(o)
+  o = o or {}
+  local ports = {
+    world = o.world or fakeWorld(snapshot()),
+    body = o.body or fakeBody(),
+    store = o.store or fakeStore(),
+    log = function() end,
+  }
+  return ChildService.new(ports), ports
+end
+
+-- Spec -----------------------------------------------------------------------
+
+describe("ChildService", function()
+  it("does nothing on tick while there is no child", function()
+    local s, p = service()
+    s:tick()
+    eq(#p.body.applied, 0)
+  end)
+
+  it("spawns a child that follows the player", function()
+    local s, p = service()
+    s:spawn()
+    s:tick()
+    eq(p.body.calls[1], "spawn", "spawned")
+    eq(p.store.orders, { kind = "follow" }, "orders saved")
+    eq(p.body.applied[1].move, { kind = "approach", x = 10, y = 0, z = 0 }, "applied")
+  end)
+
+  it("does not spawn a second child", function()
+    local s, p = service({ body = fakeBody({ present = true }) })
+    s:spawn()
+    eq(#p.body.calls, 0)
+  end)
+
+  it("saves orders when told, and applies them on the next tick", function()
+    local s, p = service({ body = fakeBody({ present = true }) })
+    s:order({ kind = "sit" })
+    eq(p.store.orders, { kind = "sit" }, "saved")
+    s:tick()
+    eq(p.body.applied[1].posture, "sit", "applied")
+  end)
+
+  it("saves orders the domain changed by itself (goto ends in stay)", function()
+    local world = fakeWorld(snapshot({ now = 0 }))
+    local s, p = service({ world = world, body = fakeBody({ present = true }) })
+    s:order({ kind = "goto", x = 1, y = 2, z = 0 })
+    s:tick()
+    world.snap = snapshot({ now = 100, walking = true }); s:tick()
+    world.snap = snapshot({ now = 200, walking = false }); s:tick()
+    eq(p.store.orders, { kind = "stay" })
+  end)
+
+  it("adopts a body loaded from the save with the saved orders", function()
+    local s, p = service({ body = fakeBody({ loaded = true }), store = fakeStore({ kind = "hide" }) })
+    truthy(s:adoptLoaded(), "adopted")
+    s:tick()
+    eq(p.body.applied[1].posture, "crouch")
+  end)
+
+  it("reports false when there is no body to adopt", function()
+    local s = service()
+    falsy(s:adoptLoaded())
+  end)
+
+  it("lets go of the body when he dies, and forgets his orders", function()
+    local world = fakeWorld(snapshot())
+    local s, p = service({ world = world, body = fakeBody({ present = true }) })
+    s:order({ kind = "follow" })
+    world.snap = snapshot({ dead = true })
+    s:tick()
+    eq(p.body.calls[#p.body.calls], "release", "released")
+    eq(p.store.orders, { kind = "none" }, "orders")
+    falsy(p.body:exists(), "no body")
+  end)
+
+  it("despawns on request and forgets his orders", function()
+    local s, p = service({ body = fakeBody({ present = true }) })
+    s:order({ kind = "follow" })
+    s:despawn()
+    eq(p.body.calls[1], "despawn")
+    eq(p.store.orders, { kind = "none" })
+  end)
+
+  it("speaks through the body", function()
+    local s, p = service({ body = fakeBody({ present = true }) })
+    s:say("hi")
+    eq(p.body.said, { "hi" })
+  end)
+
+  it("ignores orders and speech while there is no child", function()
+    local s, p = service()
+    s:order({ kind = "follow" })
+    s:say("hi")
+    eq(p.store.saves, 0, "no save")
+    eq(#p.body.said, 0, "no speech")
+  end)
+end)
