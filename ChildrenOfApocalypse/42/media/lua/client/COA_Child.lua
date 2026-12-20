@@ -7,6 +7,7 @@
 --   spawn() despawn() follow() stay() sit() hide() standUp() goTo(x, y, z) say(text)
 
 require "COA/app/ChildService"
+require "COA/domain/Templates"
 require "COA/adapters/PZBody"
 require "COA/adapters/PZWorld"
 require "COA/adapters/PZStore"
@@ -16,12 +17,15 @@ COA = COA or {}
 local function log(msg) print("[COA-Child] " .. msg) end
 
 local body = COA.Adapters.PZBody.new(log)
+-- The child's personality (docs/templates.md).
+local TEMPLATE = COA.Domain.Templates.cautious_smart
+
 local service = COA.App.ChildService.new({
   world = COA.Adapters.PZWorld.new(body),
   body = body,
   store = COA.Adapters.PZStore.new(),
   log = log,
-})
+}, { template = TEMPLATE })
 
 local C = { service = service, body = body, lastError = nil }
 COA.Child = C
@@ -69,7 +73,7 @@ function C.statusLines()
     local dist = math.sqrt((npc:getX() - p:getX()) ^ 2 + (npc:getY() - p:getY()) ^ 2)
     local i = service.lastIntent or {}
     lines[#lines + 1] = string.format("pos %.1f, %.1f, %d   dist %.1f", npc:getX(), npc:getY(), math.floor(npc:getZ()), dist)
-    lines[#lines + 1] = string.format("orders %s   posture %s   gait %s",
+    lines[#lines + 1] = string.format("%s: orders %s   posture %s   gait %s", TEMPLATE.name,
       tostring(service:orders().kind), tostring(i.posture), tostring(i.gait))
     lines[#lines + 1] = string.format("health %.2f   state %s", npc:getHealth(), npc:getActionStateName())
   end

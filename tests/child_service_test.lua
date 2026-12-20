@@ -134,6 +134,22 @@ describe("ChildService", function()
     eq(p.body.said, { "hi" })
   end)
 
+  it("gives spawned and loaded children the service's template", function()
+    local Templates = require "COA/domain/Templates"
+    local body = fakeBody()
+    local s = ChildService.new({ world = fakeWorld(snapshot()), body = body, store = fakeStore() },
+                               { template = Templates.cautious_smart })
+    s:spawn()
+    s:tick()
+    eq(body.applied[1].posture, "crouch", "spawned child crouches")
+    local loaded = fakeBody({ loaded = true })
+    local s2 = ChildService.new({ world = fakeWorld(snapshot()), body = loaded, store = fakeStore({ kind = "stay" }) },
+                                { template = Templates.cautious_smart })
+    s2:adoptLoaded()
+    s2:tick()
+    eq(loaded.applied[1].posture, "crouch", "loaded child crouches")
+  end)
+
   it("ignores orders and speech while there is no child", function()
     local s, p = service()
     s:order({ kind = "follow" })

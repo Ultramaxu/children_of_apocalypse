@@ -49,6 +49,8 @@ Child.DEFAULTS = {
   windowMemoryMs = 15000,      -- follow through a window the player used this recently
   windowClimbTimeoutMs = 10000, -- not through by then: give up on that window
   panicThreshold = 50, -- panic at or above this counts as panicked
+  crouchSlipChance = 0, -- templates that crouch: chance, when panicked, he does not
+  crouchRollMs = 5000,  -- how often that chance is rolled again
 }
 
 Child.LINES = {
@@ -72,11 +74,17 @@ local function sameTile(a, b)
   return a ~= nil and b ~= nil and a.x == b.x and a.y == b.y and a.z == b.z
 end
 
--- opts: { config = {overrides of Child.DEFAULTS}, orders = saved orders }
+-- opts: { template = a COA/domain/Templates entry (default: plain),
+--         config = overrides of Child.DEFAULTS (on top of the template's),
+--         orders = saved orders,
+--         random = function() -> [0, 1) (default math.random; tests fix it) }
 function Child.new(opts)
   opts = opts or {}
   local c = setmetatable({}, Child)
+  c.template = opts.template or { name = "plain", config = {} }
+  c.random = opts.random or math.random
   c.cfg = copy(Child.DEFAULTS)
+  for k, v in pairs(c.template.config or {}) do c.cfg[k] = v end
   for k, v in pairs(opts.config or {}) do c.cfg[k] = v end
   c.postureRules = {}  -- added rules, newest first
   c.windowRules = {}   -- added rules, newest first
@@ -115,7 +123,7 @@ function Child:orders()
   return copy(self.ord)
 end
 
--- A posture rule: fn(world, orders) returns "stand" | "sit" | "crouch", or
+-- A posture rule: fn(world, orders, child) returns "stand" | "sit" | "crouch", or
 -- nil for no opinion. Rules added later are asked first, then the built-ins.
 function Child:addPostureRule(name, fn)
   table.insert(self.postureRules, 1, { name = name, fn = fn })
@@ -189,9 +197,24 @@ function Child:windowMove(w)
   return { kind = "climbWindow", x = win.x, y = win.y, z = win.z, north = win.north }, true
 end
 
+-- Templates that crouch: always, except that when panicked a roll every
+-- crouchRollMs may make him forget (crouchSlipChance).
+function Child:templateCrouch(w)
+  if not self.template.crouches then return nil end
+  if not self:isPanicked(w) then
+    self.slip = nil
+    return "crouch"
+  end
+  if not self.slip or w.now >= self.slip.endsAt then
+    self.slip = { standing = self.random() < self.cfg.crouchSlipChance, endsAt = w.now + self.cfg.crouchRollMs }
+  end
+  return self.slip.standing and "stand" or "crouch"
+end
+
 local BUILTIN_POSTURE_RULES = {
   { name = "sit when told to", fn = function(_, o) if o.kind == "sit" then return "sit" end end },
   { name = "crouch when told to hide", fn = function(_, o) if o.kind == "hide" then return "crouch" end end },
+  { name = "the template's crouching", fn = function(w, _, c) return c:templateCrouch(w) end },
   { name = "copy the player's crouch while following", fn = function(w, o)
       if o.kind == "follow" and w.player.sneaking then return "crouch" end
     end },
@@ -199,11 +222,11 @@ local BUILTIN_POSTURE_RULES = {
 
 function Child:posture(w)
   for _, rule in ipairs(self.postureRules) do
-    local p = rule.fn(w, self.ord)
+    local p = rule.fn(w, self.ord, self)
     if p then return p end
   end
   for _, rule in ipairs(BUILTIN_POSTURE_RULES) do
-    local p = rule.fn(w, self.ord)
+    local p = rule.fn(w, self.ord, self)
     if p then return p end
   end
   return "stand"

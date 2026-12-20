@@ -24,12 +24,20 @@ local function sameOrders(a, b)
   return true
 end
 
-function ChildService.new(ports)
+-- opts: { template = a COA/domain/Templates entry for every child it makes,
+--         random = function() -> [0, 1) }
+function ChildService.new(ports, opts)
+  opts = opts or {}
   local s = setmetatable({}, ChildService)
   s.world, s.body, s.store = ports.world, ports.body, ports.store
   s.log = ports.log or function() end
-  s.child = Child.new()
+  s.template, s.random = opts.template, opts.random
+  s.child = s:newChild()
   return s
+end
+
+function ChildService:newChild(orders)
+  return Child.new({ template = self.template, random = self.random, orders = orders })
 end
 
 function ChildService:saveOrders()
@@ -39,7 +47,7 @@ function ChildService:saveOrders()
 end
 
 function ChildService:forget()
-  self.child = Child.new()
+  self.child = self:newChild()
   self.store:saveOrders({ kind = "none" })
   self.savedOrders = nil
 end
@@ -47,14 +55,14 @@ end
 function ChildService:spawn()
   if self.body:exists() then self.log("already here"); return end
   if not self.body:spawnNearPlayer() then return end
-  self.child = Child.new()
+  self.child = self:newChild()
   self:order({ kind = "follow" })
 end
 
 -- A body came back from the save: give it its saved orders.
 function ChildService:adoptLoaded()
   if not self.body:adoptLoaded() then return false end
-  self.child = Child.new({ orders = self.store:loadOrders() })
+  self.child = self:newChild(self.store:loadOrders())
   self.savedOrders = self.child:orders()
   self.log("back from the save, orders " .. tostring(self.savedOrders.kind))
   return true

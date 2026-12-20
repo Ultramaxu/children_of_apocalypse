@@ -1,0 +1,53 @@
+# Behaviour templates (Phase 1.5)
+
+A template is a personality for the child: a set of settings and rules in the
+domain (`media/lua/shared/COA/domain/`). The child is created with one:
+`Child.new({ template = Templates.cautious_smart })`. Every rule is written
+test-first (`tests/`).
+
+The domain decides *when* and *what* (flee, hide, wander, sit), and the body
+adapter decides *where* (which square, by PZ geometry).
+
+## cautious_smart
+
+A cautious and smart child.
+
+### Always
+
+- **Avoids zombies.** If a zombie gets too close (4 tiles, same floor) he
+  stands up and sprints away, but stays within 10 tiles of the player
+  (following) or of his anchor (staying, home). Once the zombie is 6+ tiles
+  away he goes back to what he was doing.
+- **Crouches.** Unless his panic is 80+: then every 5 seconds there is a 5%
+  chance he does not crouch (until the next check).
+- **Windows.** Same as before, at a higher threshold: below panic 80 he only
+  uses a safe window (no broken glass); at 80+ he does not check.
+- **Quiet steps.** While the player crouches, he avoids tiles that make noise:
+  broken glass, trees and bushes. (The vanilla pathfinder takes no custom tile
+  costs, so this means not choosing them as places to go, and is not perfect.)
+
+### States (orders)
+
+- **Following**: follows the player as in Phase 1.
+- **Stay here**: stays within a small radius (3 tiles) of the point, in hiding
+  behaviour: if possible hugging a wall or some cover.
+- **This is our home**: walks freely around the home building, assuming it is
+  secure, but goes back to hiding when there is danger:
+  - a zombie within 10 tiles
+  - a zombie inside the home
+  - panic 50+
+  - a loud noise nearby
+
+  He stays hidden until things have been calm for a while.
+
+### Activities
+
+When he is not following, he picks an activity now and then (every 15 to 40
+seconds):
+
+- **wander to** a spot (within his radius when staying, anywhere in the home
+  at home)
+- **idle** (in hiding: by a wall)
+- **sit**
+
+Starting odds: wander 40%, idle 40%, sit 20%.
