@@ -5,7 +5,7 @@
 -- Zomboid, so it runs (and is tested) outside the game: lua5.1 tests/run.lua
 --
 -- Hexagonal layout:
---   in:  orders (follow, stay, sit, hide, goto) from the player or the mind,
+--   in:  orders (follow, stay, sit, hide, goto, home) from the player or the mind,
 --        and a world snapshot each tick (the WorldPort contract below)
 --   out: an intent (the BodyPort contract below) for the body adapter to carry out
 --
@@ -17,6 +17,7 @@
 --                hearing,                           -- tiles he hears through walls
 --                hurt = { { source }, ... },        -- damage this tick: "zombie" | "other"
 --                path = { { x, y, z }, ... } },     -- his current path (empty: none yet)
+--     places = { home, avoid },                       -- his places (COA/domain/Places)
 --     zombies = { { id, x, y, z, seen, targetsChild }, ... } } -- living zombies near
 --                                                    -- him; seen: in his line of sight;
 --                                                    -- targetsChild: it is after him

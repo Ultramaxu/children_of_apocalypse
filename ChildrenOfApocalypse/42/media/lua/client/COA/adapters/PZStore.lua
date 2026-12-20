@@ -7,6 +7,7 @@
 --   orders   = ChildOrders record    his orders
 --   mood     = ChildMood record      alert, hope, hardship
 --   identity = ChildIdentity record  this save's id, his name, the save's town
+--   places   = ChildPlaces record    his home and areas to avoid (COA/domain/Places)
 -- }
 -- A record from a newer mod is refused: not read, and never overwritten.
 
@@ -27,14 +28,16 @@ records:register("ChildOrders", { current = "coa/v1", migrations = {
 records:register("ChildMood", { current = "coa/v1", migrations = {
   ["coa/v0"] = { to = "coa/v1", migrate = same },          -- the bare mood table
 } })
+records:register("ChildPlaces", { current = "coa/v1", migrations = {} })
 records:register("ChildIdentity", { current = "coa/v1", migrations = {
   -- the loose name and town fields of ModData "COA_Child"
   ["coa/v0"] = { to = "coa/v1", migrate = function(s) return { name = s.name, town = s.town } end },
 } })
 
 local function copy(t)
+  if type(t) ~= "table" then return t end
   local c = {}
-  for k, v in pairs(t) do c[k] = v end
+  for k, v in pairs(t) do c[k] = copy(v) end -- deep: places nest
   return c
 end
 
@@ -79,6 +82,9 @@ function PZStore:loadOrders() return self:load("orders", "ChildOrders") end
 function PZStore:saveOrders(orders) self:save("orders", "ChildOrders", orders) end
 function PZStore:loadMood() return self:load("mood", "ChildMood") end
 function PZStore:saveMood(mood) self:save("mood", "ChildMood", mood) end
+
+function PZStore:loadPlaces() return self:load("places", "ChildPlaces") end
+function PZStore:savePlaces(places) self:save("places", "ChildPlaces", places) end
 
 -- His identity in this save: { saveId, name, town }. Before records the name
 -- and town were loose fields; they are read as coa/v0.

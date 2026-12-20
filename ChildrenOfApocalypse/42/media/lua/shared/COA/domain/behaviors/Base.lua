@@ -5,6 +5,7 @@
 --           they used, without checking it
 --   stay    stops where he is, in whatever stance he is in
 --   sit, hide (crouch), goto
+--   home    walks to his home's spot (w.places.home), then stays there
 --   no care for zombies, noise or cover
 -- Plus the mechanics every child needs: re-aiming while following, running to
 -- catch up, getting unstuck, climbing through a window.
@@ -56,6 +57,8 @@ Base.LINES = {
   stuckFollowing = { "I can't get through!", "Wait, I'm stuck!" },
   stuckGoing = { "I can't get there.", "There's no way through." },
   unheard = { "Huh?", "What?", "...", "Did you say something?" },  -- talked to, but no mind to answer
+  noHome = { "We don't have a home.", "Home? What home?" },
+  avoidArea = { "We said we'd stay away from {place}.", "Isn't this {place}?" }, -- {place}: the area's name
 }
 
 -- A new behaviour based on this one: spec = { name, config, LINES, ... }.
@@ -111,7 +114,7 @@ function Base:updateMood(c, w)
 end
 
 -- The orders a behaviour handles, each by the method of the same name.
-Base.ORDERS = { follow = true, stay = true, sit = true, hide = true, ["goto"] = true }
+Base.ORDERS = { follow = true, stay = true, sit = true, hide = true, ["goto"] = true, home = true }
 
 -- The tree, built once per behaviour (a template has its own), keyed by the
 -- behaviour table itself.
@@ -164,7 +167,8 @@ function Base:decide(c, w)
   if w.child.dead then return { gait = "walk", posture = "stand" } end
   self:updateMood(c, w)
   self:beforeTree(c, w)
-  local intent = { gait = "walk" }
+  local intent = { gait = "walk", say = c.sayNext }
+  c.sayNext = nil
   c.running = c.running and c.ord.kind == "follow"
   BT.run(self:tree(), c, w, intent)
   if not intent.posture then intent.posture = self:posture(c, w) end
@@ -230,6 +234,19 @@ Base["goto"] = function(self, c, w, intent)
     c.pendingStop = false -- the stop goes out now
   end
   intent.move = move or self:gotoMove(c, w)
+  if o.run then intent.gait = "run" end
+end
+
+-- "Home": a goto to his home's spot (it ends in staying there). Without a
+-- home he says so and stays. run: in a hurry.
+function Base:home(c, w, intent)
+  local h = w.places and w.places.home
+  if not h then
+    intent.say = Lines.pick(c, "noHome")
+    c:order({ kind = "stay" })
+    return
+  end
+  c:order({ kind = "goto", x = h.x, y = h.y, z = h.z, run = c.ord.run })
 end
 
 -- Mechanics ------------------------------------------------------------------

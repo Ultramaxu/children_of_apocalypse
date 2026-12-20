@@ -8,15 +8,21 @@
 --   body:  exists(), spawnNearPlayer(), adoptLoaded() -> bool, despawn(),
 --          release() (he died: let go of the body), apply(intent), say(text)
 --   store: loadOrders() -> orders | nil, saveOrders(orders),
---          loadMood() -> mood | nil, saveMood(mood | nil)
+--          loadMood() -> mood | nil, saveMood(mood | nil),
+--          loadPlaces() -> places | nil, savePlaces(places)  (COA/domain/Places)
 --   events: emit(type, data)  (optional) what happens to him, for the mind:
---           child_spawned, child_despawned, child_died, orders_changed
+--           child_spawned, child_despawned, child_died, orders_changed,
+--           entered_avoid_area { name }
+--   mind:  online() -> bool  (optional) is a mind there to react? If not, he
+--          reacts with a line of his own
 --   log:   function(message)
 
 require "COA/domain/Child"
 require "COA/domain/Lines"
+require "COA/domain/Places"
 local Child = COA.Domain.Child -- by global: PZ's require may not return the module
 local Lines = COA.Domain.Lines
+local Places = COA.Domain.Places
 
 COA.App = COA.App or {}
 
@@ -37,9 +43,59 @@ function ChildService.new(ports, opts)
   s.world, s.body, s.store = ports.world, ports.body, ports.store
   s.log = ports.log or function() end
   s.events = ports.events or { emit = function() end }
+  s.mind = ports.mind or { online = function() return false end }
   s.template, s.random = opts.template, opts.random
   s.child = s:newChild()
+  s.placesData = Places.normalize(s.store.loadPlaces and s.store:loadPlaces() or nil)
+  s.insideAreas = nil -- the areas to avoid he is in (names, lower case); nil: not looked yet
   return s
+end
+
+-- His places (COA/domain/Places): home and areas to avoid. They belong to the
+-- save, not to one child: a new child keeps them.
+function ChildService:places()
+  return self.placesData
+end
+
+function ChildService:changePlaces(p)
+  self.placesData = p
+  if self.store.savePlaces then self.store:savePlaces(p) end
+end
+
+function ChildService:setHome(home)
+  self:changePlaces(Places.withHome(self.placesData, home))
+  self.log("home: " .. tostring(home.name))
+end
+
+function ChildService:avoid(area)
+  self:changePlaces(Places.withAvoid(self.placesData, area))
+  self.log("avoid: " .. tostring(area.name))
+end
+
+-- Returns whether there was such an area.
+function ChildService:unavoid(name)
+  local p, removed = Places.withoutAvoid(self.placesData, name)
+  if removed then self:changePlaces(p) end
+  return removed
+end
+
+-- Has he just come into an area to avoid? Tell the mind, or say it himself.
+function ChildService:checkAreas(snap)
+  local x, y = snap.child.x, snap.child.y
+  if self.insideAreas == nil then -- where he is at load is not news
+    local _, inside = Places.crossings({}, self.placesData, x, y)
+    self.insideAreas = inside
+    return
+  end
+  local entered
+  entered, self.insideAreas = Places.crossings(self.insideAreas, self.placesData, x, y)
+  for _, a in ipairs(entered) do
+    self.events:emit("entered_avoid_area", { name = a.name })
+    if not self.mind.online() then
+      local line = Lines.pick(self.child, "avoidArea")
+      if line then self.body:say((line:gsub("{place}", function() return tostring(a.name) end))) end
+    end
+  end
 end
 
 -- Another personality for the child, keeping his orders (a stay point too)
@@ -131,6 +187,8 @@ function ChildService:tick()
     self:forget()
     return
   end
+  snap.places = self.placesData
+  self:checkAreas(snap)
   self.lastIntent = self.child:decide(snap)
   self.body:apply(self.lastIntent)
   local now = self.child:orders()

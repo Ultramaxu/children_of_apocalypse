@@ -16,12 +16,16 @@
 --                   wandering while he perceives a zombie
 --   hide            takes cover: the best cover near the point, then stays
 --                   there crouched (no activities)
+-- and adds: scared while staying or hiding, with home close enough, he runs
+-- home (beforeTree); his wandering keeps out of areas to avoid.
 
 require "COA/domain/Geo"
 require "COA/domain/Lines"
+require "COA/domain/Places"
 require "COA/domain/bt/BT"
 require "COA/domain/behaviors/Base"
 local Geo = COA.Domain.Geo
+local Places = COA.Domain.Places
 local Lines = COA.Domain.Lines
 local BT = COA.Domain.BT
 local Base = COA.Domain.Behaviors.Base
@@ -35,6 +39,9 @@ local CautiousSmart = Base:extend({
     stuckFollowing = { "I can't get through!", "Wait for me!", "I'm stuck!", "Which way?" },
     stuckGoing = { "I can't get there.", "There's no way.", "It's blocked.", "I can't reach it." },
     unheard = { "Huh?", "Talking to yourself again?", "What?", "...Sure." },
+    runHome = { "I'm going home!", "Home. I want to go home!", "I'm going back home!" },
+    avoidArea = { "We said we'd stay away from {place}...", "Isn't this {place}? We said we wouldn't come here.",
+                  "{place}... I don't like it here." },
   },
   config = {
     panicThreshold = 80,      -- windows: at 80+ he does not check them
@@ -57,6 +64,9 @@ local CautiousSmart = Base:extend({
     fightOverWaitMs = 3000,   -- no zombies left: wait this long, then ask and follow
     scaredCooldownMs = 8000,  -- cries out at most this often
     defaultHearing = 3.5,     -- tiles, when the snapshot has no hearing range
+    homeRunPanic = 80,        -- staying or hiding this scared, he runs home...
+    homeRunDistance = 40,     -- ...if it is this close (tiles)...
+    homeRunRetryMs = 60000,   -- ...trying again at most this often
     activityMinMs = 15000,    -- an activity lasts from this...
     activityMaxMs = 40000,    -- ...to this
     activityWeights = {       -- odds of each activity when staying
@@ -261,12 +271,26 @@ end
 -- zombie within reach starts a fight episode.
 function CautiousSmart:beforeTree(c, w)
   if c.ord.kind == "follow" and not c.fight and self:closeZombie(c, w) then c.fight = {} end
+  self:maybeRunHome(c, w)
   for _, h in ipairs(w.child.hurt or {}) do
     if h.source == "zombie" then
       c.flight = nil
       if c.random() < c.cfg.flightChance then c.flight = self:flightTarget(c, w) end
     end
   end
+end
+
+-- Staying or hiding, scared, home close enough (and not tried just now): home.
+function CautiousSmart:maybeRunHome(c, w)
+  local kind, cfg = c.ord.kind, c.cfg
+  if kind ~= "stay" and kind ~= "hide" then return end
+  if self:panic(c, w) < cfg.homeRunPanic then return end
+  local d = Places.homeDistance(w.places, w.child.x, w.child.y)
+  if not d or d == 0 or d > cfg.homeRunDistance then return end
+  if c.homeRunAt and w.now - c.homeRunAt < cfg.homeRunRetryMs then return end
+  c.homeRunAt = w.now
+  c.sayNext = Lines.pick(c, "runHome")
+  c:order({ kind = "home", run = true })
 end
 
 -- Sprint to the flight's tile. Arrived (or never got going): the flight is
@@ -406,8 +430,12 @@ function CautiousSmart:stayPathCheck(c, w)
   end
   local limit = cfg.stayRadius + 0.5
   local leaves = false
+  -- An area to avoid counts as outside, unless he stays inside it anyway.
+  local homeArea = Places.avoidAt(w.places, o.x + 0.5, o.y + 0.5)
   for _, n in ipairs(path) do
     if Geo.dist(n.x, n.y, o.x + 0.5, o.y + 0.5) > limit then leaves = true; break end
+    local area = Places.avoidAt(w.places, n.x, n.y)
+    if area and area ~= homeArea then leaves = true; break end
   end
   if not leaves then
     c.pathCheck = nil -- this way is fine
