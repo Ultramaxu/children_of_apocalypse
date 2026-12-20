@@ -64,7 +64,9 @@ real presence in the world that survives saving and loading.
       body from a zombie and override its behavior. The other option is an
       extra `IsoPlayer`/survivor. Prototype both for a day, then pick.
       Criteria: zombies ignore him, he can't hurt the player, animations,
-      pathfinding, and saving.
+      pathfinding, and saving. *In progress: an `IsoPlayer` NPC walks, opens
+      doors and climbs fences, with two Java patches via ZombieBuddy. See
+      [docs/spike-body.md](docs/spike-body.md).*
 - [ ] Spawn him near the player in a new game. Respawn him on load from saved
       state (position, health, outfit), stored in global ModData
 - [ ] Not hostile: zombies don't target him (or he can be bitten, but only

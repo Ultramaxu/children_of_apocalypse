@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Run Lua in the live game through the COA dev server (DevServer.java).
+# Usage: tools/pzlua 'return getPlayer():getX()'   or   tools/pzlua < file.lua
+set -euo pipefail
+if [ $# -gt 0 ]; then code="$1"; else code="$(cat)"; fi
+curl -sS --max-time 15 --data-binary "$code" http://127.0.0.1:7123/lua

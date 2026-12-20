@@ -1,0 +1,78 @@
+# Phase 1 spike: the NPC body
+
+Question: what game object is the child's body? Tested on B42.23, single
+player, Linux, with ZombieBuddy 2.3.4 for Java patches.
+
+## Option B: an `IsoPlayer` marked as NPC (tested, works)
+
+```lua
+local npc = IsoPlayer.new(getCell(), SurvivorFactory.CreateSurvivor(), x, y, z)
+npc:setNpc(true)
+npc:setSceneCulled(false)
+coaNpcRegister(npc)   -- Java: draw it (see below)
+```
+
+The constructor adds the NPC to the cell's object list and its square, so the
+engine updates it every frame. Vanilla already has NPC groundwork: `isNpc()`
+checks in `IsoPlayer`, the pathfinders and combat, and an `AIComponent` with
+`AIBrainPlayerControlVars` (a stub that copies `running`/`justMoved` and
+attack flags onto the NPC every frame). B42 animals (`IsoAnimal`) are also
+`IsoPlayer` subclasses driven by AI.
+
+### What works
+
+- Spawns with a body (random survivor: skin, hair; no clothes yet).
+- Walks along paths with the normal walk animation.
+- Opens doors and climbs over fences on its own (vanilla pathfinding).
+- Zombies target it, and it plays the push-back reaction.
+
+### What it took
+
+1. **Rendering (Java patch).** In single player B42 draws only the players in
+   `IsoPlayer.players` (`FBORenderCell.renderPlayers`). Our NPC is not in that
+   array, so it was invisible. `Patches.RenderNpcs` calls the private
+   `FBORenderCell.renderPlayer(index, npc)` for each registered NPC right
+   after the vanilla players.
+2. **Movement: run the pathfinder inside the NPC's update.** A player moves by
+   the root motion of its walk animation, applied by
+   `PathFindBehavior2.update()` only when the animation updated this frame.
+   Calling it from Lua `OnTick` leaves the NPC walking on the spot. Vanilla
+   timed actions run inside the character's update, so
+   `ISTimedActionQueue.add(ISWalkToTimedAction:new(npc, square))` just works.
+
+### Open questions
+
+- Saving and loading: does the NPC persist, vanish, or duplicate? Not tested
+  yet. Plan: ModData is the truth, the body is rebuilt on load.
+- Running when far behind (`AIBrainPlayerControlVars.running`, set with
+  `coaNpcSetRunning`).
+- Stairs, windows, getting unstuck: not tested yet.
+- Right-click "medical check" on the NPC shows up but does nothing.
+- The NPC reports `getPlayerNum() == 0`, the same as the real player. Watch
+  for UI or input meant for player 0 reaching it.
+- Zombie targeting is a game rule to choose (`setZombiesDontAttack` exists).
+
+## Option A: a zombie as the body
+
+Not prototyped. Option B already covers the hard parts (human animations,
+doors, fences, pathfinding) with two small fixes, so A was not needed.
+
+## Dev tooling built along the way
+
+- `java/build.sh`: builds the Java half (needs JDK 25).
+- Dev server: `DevServer.java` + `COA_Dev.lua`. With `~/Zomboid/coa_dev_server`
+  present, `tools/pzlua 'return getPlayer():getX()'` runs Lua in the live game
+  (on the Lua thread, one request per tick). 127.0.0.1 only.
+- `coaDevField(obj, "name")` reads any Java field from Lua.
+- Right-click in the world, "COA debug panel": spawn, walk, follow, stop,
+  despawn, with live status.
+
+## Gotchas
+
+- ZombieBuddy inlines patch code into the game class: everything a patch calls
+  must be `public`, and patch bodies need try/catch (an exception there breaks
+  the patched game method every frame).
+- ZombieBuddy asks to approve the jar again after every rebuild.
+- The game pauses when its window loses focus (an option); with it on, the
+  NPC only moves while the window is focused.
+- Kahlua (the game's Lua) has no `table.maxn` or `table.pack`.

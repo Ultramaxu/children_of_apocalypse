@@ -10,6 +10,7 @@ public class Main {
         System.out.println("[COA-Java] Children of the Apocalypse Java " + VERSION
                 + " loaded (java " + System.getProperty("java.version") + ")");
         exposeLuaNow();
+        DevServer.startIfEnabled();
     }
 
     /**
@@ -21,6 +22,9 @@ public class Main {
         try {
             if (LuaManager.exposer != null) {
                 LuaManager.exposer.exposeGlobalFunctions(new LuaApi());
+                LuaManager.exposer.exposeGlobalFunctions(new DevServer());
+                LuaManager.exposer.exposeGlobalFunctions(new Npcs());
+                LuaManager.exposer.exposeGlobalFunctions(new DevTools());
                 System.out.println("[COA-Java] Lua globals exposed into the current Lua env");
             } else {
                 System.out.println("[COA-Java] Lua not up yet, ZombieBuddy will expose the globals later");
