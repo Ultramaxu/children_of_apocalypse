@@ -241,6 +241,39 @@ local function coverOf(sq)
   return cover
 end
 
+-- The way out of a square's cover: each covered side (a wall edge, or a
+-- blocked neighbour) pushes away from it. nil when nothing covers it.
+local FACINGS = {
+  { 0, -1, "N" }, { 1, -1, "NE" }, { 1, 0, "E" }, { 1, 1, "SE" },
+  { 0, 1, "S" }, { -1, 1, "SW" }, { -1, 0, "W" }, { -1, -1, "NW" },
+}
+local function faceOutOf(sq)
+  local cell, vx, vy = getCell(), 0, 0
+  for _, d in ipairs({ { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }) do
+    local n = cell:getGridSquare(sq:getX() + d[1], sq:getY() + d[2], sq:getZ())
+    local covered = n and ((sq:isWallTo(n) and not sq:isWindowTo(n)) or not n:isFree(false))
+    if covered then vx, vy = vx - d[1], vy - d[2] end
+  end
+  if vx == 0 and vy == 0 then return nil end
+  local best, bestDot
+  for _, f in ipairs(FACINGS) do
+    local dot = (f[1] * vx + f[2] * vy) / math.sqrt(f[1] * f[1] + f[2] * f[2])
+    if not bestDot or dot > bestDot then best, bestDot = f[3], dot end
+  end
+  return IsoDirections[best]
+end
+
+-- Once he is at his hiding spot, he faces out of his cover, not at the wall.
+function PZBody:faceOutWhenHidden()
+  if not self.facePending then return end
+  local npc = self.body
+  if npc:getCharacterActions():size() > 0 then return end -- still on his way
+  self.facePending = false
+  local sq = npc:getCurrentSquare()
+  local dir = sq and faceOutOf(sq)
+  if dir then npc:faceDirection(dir) end
+end
+
 -- A hiding spot near the point: the most cover, then the nearest to him.
 function PZBody:hideSquare(m)
   local npc, best, bestCover, bestD = self.body, nil, -1, nil
@@ -296,6 +329,7 @@ function PZBody:move(m)
     local sq = m.kind == "hide" and self:hideSquare(m) or self:wanderSquare(m)
     if m.avoid then self.log(m.kind .. ": path left the radius, trying another spot") end
     if sq then self:walkTo(sq) else self.log(m.kind .. ": no free square near " .. m.x .. "," .. m.y) end
+    self.facePending = m.kind == "hide"
     return
   end
   if m.kind == "flee" then
@@ -331,7 +365,12 @@ function PZBody:apply(intent)
     npc:setSprinting(intent.gait == "sprint")
     self.gait = intent.gait
   end
-  if intent.move then self:move(intent.move) end
+  if intent.move then
+    self.facePending = false -- any new move; a hide sets it again
+    self:move(intent.move)
+  else
+    self:faceOutWhenHidden()
+  end
   if intent.say then self:say(intent.say) end
 end
 

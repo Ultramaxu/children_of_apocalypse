@@ -11,6 +11,8 @@
 --   stay            hides near the point, by a wall; activities (wander, idle,
 --                   sit); paths that leave the radius are rejected; no
 --                   wandering while he perceives a zombie
+--   hide            takes cover: the best cover near the point, then stays
+--                   there crouched (no activities)
 
 require "COA/domain/Geo"
 require "COA/domain/bt/BT"
@@ -56,6 +58,7 @@ function CautiousSmart:onOrder(c, o)
   c.nextActivityAt = nil
   c.pathCheck = nil       -- staying: the move whose path must stay inside the radius
   c.slip = nil            -- the latest crouch roll, while panicked
+  c.inCover = nil         -- hide: he has been sent to his cover
 end
 
 -- Fleeing -------------------------------------------------------------------
@@ -150,12 +153,13 @@ function CautiousSmart:buildTree()
   })
 end
 
--- Interrupted (by fleeing): staying starts over from hiding.
+-- Interrupted (by fleeing): staying and hiding start over from cover.
 function CautiousSmart:onAbort(c, kind)
   Base.onAbort(self, c, kind)
   c.activity = nil
   c.nextActivityAt = nil
   c.pathCheck = nil
+  c.inCover = nil
 end
 
 -- Posture ----------------------------------------------------------------------
@@ -268,13 +272,29 @@ function CautiousSmart:stayPathCheck(c, w)
   return { kind = pc.kind, x = o.x, y = o.y, z = o.z, radius = cfg.stayRadius, avoid = avoid }
 end
 
--- "Stay here": anchor (the tile he is on, if the orders have no point), hide
--- there, then an activity every so often.
-function CautiousSmart:stay(c, w, intent)
+-- Orders without a point are anchored on the tile he is on (kept in his
+-- orders, so it survives a reload).
+local function anchorOrders(c, w)
   local o = c.ord
   if not o.x then
     o.x, o.y, o.z = math.floor(w.child.x), math.floor(w.child.y), math.floor(w.child.z)
   end
+end
+
+-- "Hide": take cover near the point, and stay there.
+function CautiousSmart:hide(c, w, intent)
+  anchorOrders(c, w)
+  if c.pendingStop or not c.inCover then
+    c.pendingStop, c.inCover = false, true
+    intent.move = self:stayIssue(c, w, "hide")
+    return
+  end
+  intent.move = self:stayPathCheck(c, w)
+end
+
+-- "Stay here": anchor, hide there, then an activity every so often.
+function CautiousSmart:stay(c, w, intent)
+  anchorOrders(c, w)
   if c.pendingStop or not c.nextActivityAt then
     c.pendingStop = false
     c.activity = "idle"

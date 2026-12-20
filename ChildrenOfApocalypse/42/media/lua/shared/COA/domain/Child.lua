@@ -32,7 +32,7 @@
 --             | { kind = "flee", x, y, z, anchorX, anchorY, radius } -- away from
 --                 the zombie at (x, y, z), staying within radius of the anchor
 --             | { kind = "hide", x, y, z, radius [, avoid] }   -- a hiding spot near the
---                 point: by a wall or some cover if possible
+--                 point: by a wall or some cover if possible, facing out of it
 --             | { kind = "wander", x, y, z, radius [, avoid] } -- some free spot near it
 --             | { kind = "bolt", x, y, z }            -- run for it: the free spot
 --                 nearest to that tile

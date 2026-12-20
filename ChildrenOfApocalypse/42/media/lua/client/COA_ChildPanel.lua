@@ -1,7 +1,7 @@
 -- COA_ChildPanel.lua
 -- The player's view of the child: a button in the left sidebar (below the
 -- vanilla ones) toggles a panel with his gauges (health, food, water, alert,
--- hope) and his basic orders. Reads and orders through COA.Child only.
+-- hope) and his basic orders (follow, stay here, hide). Reads and orders through COA.Child only.
 
 require "ISUI/ISCollapsableWindow"
 require "ISUI/ISButton"
@@ -22,7 +22,6 @@ local GAUGES = {
 local ORDERS = {
   { "Follow me", function() COA.Child.follow() end },
   { "Stay here", function() COA.Child.stay() end },
-  { "Sit",       function() COA.Child.sit() end },
   { "Hide",      function() COA.Child.hide() end },
 }
 

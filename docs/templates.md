@@ -55,6 +55,10 @@ A cautious and smart child.
   hearing range, 3.5 tiles through walls, adjusted by traits) or sees it
   (clear line of sight, within 15 tiles). A wander roll becomes idle, and if
   he is wandering he goes back to hiding. He may still sit or idle.
+- **Hide**: takes cover: the best cover within 3 tiles (by a wall or
+  furniture, the same way as staying), then stays there crouched, with no
+  activities. Back to it after fleeing. At any hiding spot he faces out of
+  his cover, not at the wall. (The basic child just crouches where he is.)
 - **This is our home**: walks freely around the home building, assuming it is
   secure, but goes back to hiding when there is danger:
   - a zombie within 10 tiles
