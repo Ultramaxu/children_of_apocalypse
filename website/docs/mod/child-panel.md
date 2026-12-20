@@ -1,0 +1,34 @@
+---
+sidebar_position: 2
+title: The child panel
+---
+
+# The child panel
+
+A button at the bottom of the game's left sidebar (under the vanilla ones)
+opens the **child panel**.
+
+## Gauges
+
+| Gauge | What it shows |
+|---|---|
+| **Health** | His overall body health (the game's). |
+| **Food** | How full he is: 100% is full (the game's hunger, upside down). |
+| **Water** | How much he has drunk: 100% is not thirsty at all. |
+| **Alert** | How scared he is right now, 0 to 100 (his own alert or the game's panic, whichever is higher). |
+| **Hope** | His hope (fixed at 50 for now; it lowers his [obedience](home-life.md#obedience) when below 30). |
+
+## Buttons
+
+| Button | Does |
+|---|---|
+| **Follow me** | He follows you. |
+| **Stay here** | He stays where he is (at home: he lives there, see [home life](home-life.md)). |
+| **Hide** | He takes cover near where he is and stays hidden. |
+| **Go home** | He walks home and stays there (without a home he says so). |
+| **Set home here** | The building you are standing in becomes his home (a house mark on your map). |
+| **Give...** | Lists the food and drinks you carry; the one you pick goes to him. See [feeding](feeding.md). |
+| **Talk (T)** | Opens the talk box. See [talking](talking.md). |
+| **Chat log** | Shows or hides the conversation. |
+
+Everything on the panel can also be said in your own words.

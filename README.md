@@ -6,6 +6,8 @@ now", "Best stay clear of the mall"), and they understand, remember, and act.
 
 Written from scratch. It shares no code or assets with other NPC mods.
 
+**How to install and play:** the docs site in [`website/`](website/) (`cd website && npm install && npm start`).
+
 ## Decisions so far
 
 | Topic     | Choice |
