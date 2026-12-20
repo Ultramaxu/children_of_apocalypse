@@ -72,6 +72,29 @@ REFUSAL_LINE = "I... don't want to talk about that."
 DISTRACTED_LINE = "Huh? Sorry, I wasn't listening."  # the model could not be reached
 
 
+# What a persona template's placeholders become when the game does not know.
+PERSONA_DEFAULTS = {
+    "town": "a small town",
+    "player_first_name": "the adult",
+    "player_name": "the adult",
+}
+
+
+def render_persona(template: str, context: dict) -> str:
+    """Fill {placeholders} from the game's context (hello), else the defaults.
+
+    Unknown placeholders are left as they are; <!-- comments --> (notes for
+    whoever edits the persona) are dropped. Rendered once per game session,
+    so the system prompt stays the same while playing (and keeps the cache).
+    """
+    template = re.sub(r"<!--.*?-->", "", template, flags=re.DOTALL)
+    def fill(match: re.Match) -> str:
+        key = match.group(1)
+        value = context.get(key) or PERSONA_DEFAULTS.get(key)
+        return str(value) if value else match.group(0)
+    return re.sub(r"\{([a-z_]+)\}", fill, template)
+
+
 def name_from_persona(persona: str) -> str | None:
     """The child's name, from the persona's "Your name is X." line."""
     match = re.search(r"Your name is ([A-Z][\w'-]*)", persona)
@@ -91,8 +114,10 @@ class TalkingMind:
     def __init__(self, llm: LLM, persona: str, log: Callable[[str], None] = print,
                  max_exchanges: int = 40, name: str | None = None):
         self.llm = llm
-        self.name = name or name_from_persona(persona)
-        self.system = persona.strip() + "\n\n" + RULES
+        self.persona_template = persona
+        self.context: dict = {}
+        self.system = self.build_system()
+        self.name = name or name_from_persona(self.system)
         self.log = log
         self.max_exchanges = max_exchanges
         self.status: dict = {}
@@ -109,6 +134,7 @@ class TalkingMind:
             self.status = data
         elif kind == "hello":
             self.status = data.get("child") or {}
+            self.set_context(data.get("context") or {})
             if self.status.get("present"):
                 return self.introduce()
         elif kind in ("child_died", "child_despawned", "child_spawned"):
@@ -118,6 +144,19 @@ class TalkingMind:
         elif kind == "player_said":
             return self.reply(str(data.get("text", "")), data.get("state") or self.status)
         return []
+
+    def build_system(self) -> str:
+        return render_persona(self.persona_template, self.context).strip() + "\n\n" + RULES
+
+    def set_context(self, context: dict) -> None:
+        """A save's context (hello): another save means another conversation."""
+        if context == self.context:
+            return
+        self.context = context
+        system = self.build_system()
+        if system != self.system:
+            self.system = system
+            self.fresh_conversation()
 
     def introduce(self) -> list[Command]:
         """Tell the game his name (it shows it, and names the NPC)."""

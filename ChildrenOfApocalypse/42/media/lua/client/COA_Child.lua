@@ -8,6 +8,7 @@
 
 require "COA/app/ChildService"
 require "COA/domain/Templates"
+require "COA/domain/Places"
 require "COA/adapters/PZBody"
 require "COA/adapters/PZWorld"
 require "COA/adapters/PZStore"
@@ -101,6 +102,35 @@ Events.OnTick.Add(function()
     log("ERROR " .. C.lastError)
   end
 end)
+
+-- The save's town: the spawn region nearest to where the player was the
+-- first time we asked (worked out once per save, kept in ModData). Uses
+-- getSpawnRegionsAux: getSpawnRegions would announce OnSpawnRegionsLoaded
+-- to every mod.
+local function saveTown()
+  local data = ModData.getOrCreate("COA_Child")
+  if data.town == nil then
+    local p = getPlayer()
+    local ok, town = pcall(function()
+      return COA.Domain.Places.nearestTown(SpawnRegionMgr.getSpawnRegionsAux(), p:getX(), p:getY())
+    end)
+    data.town = ok and town or false -- false: tried, unknown (not retried every hello)
+    if not ok then log("town: " .. tostring(town)) end
+  end
+  return data.town or nil
+end
+
+-- What the persona template needs to know about this save (hello's context).
+function C.context()
+  local context = {}
+  pcall(function()
+    local d = getPlayer():getDescriptor()
+    context.player_first_name = d:getForename()
+    context.player_name = d:getForename() .. " " .. d:getSurname()
+  end)
+  context.town = saveTown()
+  return context
+end
 
 -- Zombies within range tiles of him, on his floor.
 local function zombiesNear(npc, range)

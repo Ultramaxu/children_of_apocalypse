@@ -148,3 +148,51 @@ def test_the_name_comes_from_the_persona():
     from coa_sidecar.minds import name_from_persona
     assert name_from_persona("# Who\n\nYour name is Theo. You are ten.") == "Theo"
     assert name_from_persona("No name here.") is None
+
+
+def test_the_persona_template_is_filled_from_the_game_context():
+    from coa_sidecar.minds import render_persona
+    template = "You were in {town}. {player_first_name} found you. {not_a_key} stays."
+    assert render_persona(template, {"town": "Rosewood", "player_first_name": "Bob"}) == \
+        "You were in Rosewood. Bob found you. {not_a_key} stays."
+
+
+def test_missing_context_falls_back_to_defaults():
+    from coa_sidecar.minds import render_persona
+    assert render_persona("In {town}, {player_first_name}.", {}) == "In a small town, the adult."
+    assert render_persona("In {town}.", {"town": None}) == "In a small town."
+
+
+def test_hello_fills_the_persona_for_this_save():
+    llm = FakeLLM()
+    m = TalkingMind(llm, persona="Your name is Theo. You were in {town} with {player_first_name}.",
+                    log=lambda line: None)
+    m.handle(event(1, "hello", {"child": {"present": True}, "context": {"town": "Rosewood", "player_first_name": "Bob"}}))
+    m.handle(said("Hi"))
+    assert "You were in Rosewood with Bob." in llm.requests[0].system
+
+
+def test_another_save_starts_a_fresh_conversation():
+    llm = FakeLLM()
+    m = TalkingMind(llm, persona="Your name is Theo. In {town}.", log=lambda line: None)
+    m.handle(event(1, "hello", {"context": {"town": "Rosewood"}}))
+    m.handle(said("Hi"))
+    m.handle(event(1, "hello", {"context": {"town": "Riverside"}}))
+    m.handle(said("Hi"))
+    assert len(llm.requests[1].turns) == 1, "a fresh conversation"
+    assert "In Riverside." in llm.requests[1].system
+
+
+def test_the_same_save_again_keeps_the_conversation():
+    llm = FakeLLM()
+    m = TalkingMind(llm, persona="Your name is Theo. In {town}.", log=lambda line: None)
+    m.handle(event(1, "hello", {"context": {"town": "Rosewood"}}))
+    m.handle(said("Hi"))
+    m.handle(event(1, "hello", {"context": {"town": "Rosewood"}}))
+    m.handle(said("Hi"))
+    assert len(llm.requests[1].turns) == 3
+
+
+def test_comments_in_the_persona_are_for_people_not_the_model():
+    from coa_sidecar.minds import render_persona
+    assert render_persona("<!-- {town}: the town -->\nIn {town}.", {"town": "Rosewood"}).strip() == "In Rosewood."

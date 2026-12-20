@@ -65,7 +65,8 @@ Events.OnTick.Add(function()
   -- hello on the first tick, not at game start: by now the child's body is
   -- back from the save, so the status is right.
   if not B.helloSent then
-    B.helloSent = B.bridge:emit("hello", { game_session = B.session, child = COA.Child.status() })
+    B.helloSent = B.bridge:emit("hello", { game_session = B.session, child = COA.Child.status(),
+                                           context = COA.Child.context() })
   end
   local ok, err = pcall(function() B.bridge:tick() end)
   if not ok and tostring(err) ~= lastError then
