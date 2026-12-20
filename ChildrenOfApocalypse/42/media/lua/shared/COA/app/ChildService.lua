@@ -19,6 +19,7 @@
 --           zombies_many, player_hurt, child_hurt, player_back; sent only
 --           while a mind is online), broke_rule { id, rule, activity, caught }
 --           (seen breaking a house rule; with no mind online he says a line),
+--           given { kind, name } (the player gave him food or drink),
 --           encounter_over { seconds, zombies } (safe again after zombies; with
 --           no mind online he may remark on it himself)
 --   mind:  online() -> bool  (optional) is a mind there to react? If not, he
@@ -134,6 +135,21 @@ ChildService.MAX_SECRETS = 5
 -- The rules he broke unseen lately: { rule, activity, hour }, oldest first.
 function ChildService:secrets()
   return self.secretList
+end
+
+-- Eat or drink now ("eat" | "drink"): the mind told him to.
+function ChildService:eatNow(kind)
+  if self.body:exists() then self.child:eatNow(kind) end
+end
+
+-- The player gave him something ({ kind = "food" | "drink", name }): the mind
+-- hears of it (he may thank them), or, with none online, he thanks them.
+function ChildService:given(item)
+  if self.mind.online() then
+    self.events:emit("given", item)
+  else
+    self:sayLine("thanks")
+  end
 end
 
 -- His obedience (0..1), or nil (Child:obedience).

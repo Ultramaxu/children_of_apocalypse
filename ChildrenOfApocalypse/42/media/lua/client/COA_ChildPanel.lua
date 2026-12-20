@@ -2,7 +2,7 @@
 -- The player's view of the child: a button in the left sidebar (below the
 -- vanilla ones) toggles a panel with his gauges (health, food, water, alert,
 -- hope), his basic orders (follow, stay here, hide, go home), setting home
--- where you stand, Talk and the chat log. Reads and orders through COA.Child
+-- where you stand, giving him food or drink (COA_Feed), Talk and the chat log. Reads and orders through COA.Child
 -- and COA.Places only.
 
 require "ISUI/ISCollapsableWindow"
@@ -32,6 +32,7 @@ local ORDERS = {
         COA.Places.setHome("Home", math.floor(p:getX()), math.floor(p:getY()), math.floor(p:getZ()))
       end
     end },
+  { "Give...",   function() if COA.Feed then COA.Feed.openMenu() end end },
   { "Talk (T)",  function() if COATalkBox then COATalkBox.open() end end },
   { "Chat log",  function() if COA.ChatLog then COA.ChatLog.toggle() end end },
 }

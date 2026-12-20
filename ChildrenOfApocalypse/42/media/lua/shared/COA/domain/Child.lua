@@ -19,6 +19,8 @@
 --                hearing,                           -- tiles he hears through walls
 --                health,                            -- 0..100
 --                room,                              -- the room he is in (lower case), nil outside
+--                hunger, thirst,                    -- the game's, 0..1 (0: full)
+--                pantry = nil | { foods = { { id, name, rotten } }, drinks = { { id, name } } },
 --                hurt = { { source }, ... },        -- damage this tick: "zombie" | "other"
 --                path = { { x, y, z }, ... } },     -- his current path (empty: none yet)
 --     places = { home, avoid },                       -- his places (COA/domain/Places)
@@ -54,6 +56,7 @@
 --     face    = nil | { x, y },                      -- look towards that point
 --     anim    = nil | "read",                        -- something to do with his hands
 --     device  = nil | { kind = "tv", x, y, z, on },  -- turn it on or off
+--     consume = nil | { kind = "eat" | "drink", id, portion }, -- that item of his, that much
 --     say     = nil | text }                         -- a speech bubble
 --   attempt (1, 2, 3) means "the last try got stuck": use the attempt-th best
 --   free square near the target instead of the best one.
@@ -118,6 +121,11 @@ end
 -- The current orders, as a plain table (safe to save).
 function Child:orders()
   return Geo.copy(self.ord)
+end
+
+-- Eat ("eat") or drink ("drink") now, hungry or not (the mind's eat / drink).
+function Child:eatNow(kind)
+  self.wantNow = kind
 end
 
 -- How likely he is to keep a house rule right now (0..1), or nil when his

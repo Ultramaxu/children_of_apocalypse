@@ -393,7 +393,20 @@ function PZBody:apply(intent)
   -- intent.anim ("read"): not shown yet; he sits. TODO: the vanilla reading
   -- animation, once tried on the NPC in the game.
   if intent.device then self:useDevice(intent.device) end
+  if intent.consume then self:consume(intent.consume) end
   if intent.say then self:say(intent.say) end
+end
+
+-- Eat or drink that item of his (instantly, for now: the vanilla timed
+-- actions, with their animation, are to try on him later). onConsumed, if
+-- set, is told (the world adapter reads his pantry again).
+function PZBody:consume(c)
+  local npc = self.body
+  local item = npc:getInventory():getItemWithID(c.id) -- nil if it is gone
+  if not item then return end
+  if c.kind == "eat" then npc:Eat(item, c.portion) else npc:DrinkFluid(item, c.portion) end
+  self.log(c.kind .. ": " .. tostring(item:getDisplayName()))
+  if self.onConsumed then self.onConsumed() end
 end
 
 -- Turn a TV on or off (it plays only with power). Untested in the game.

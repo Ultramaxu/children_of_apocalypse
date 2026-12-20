@@ -104,3 +104,20 @@ def test_safe_again_over_the_budget_maybe_a_line_of_his_own():
     m.handle(wake("child_hurt", hours=10.1))
     assert m.handle(wake("encounter_over", {"seconds": 5, "zombies": 1}, hours=10.2)) == [
         Command("say_line", {"key": "fightOver", "vars": {}})]
+
+
+def test_given_food_wakes_him_and_says_what():
+    llm = FakeLLM(([("say", {"text": "Crackers! Thanks."})], "", "done"))
+    assert mind(llm).handle(wake("given", {"kind": "food", "name": "Crackers"})) == [
+        Command("say", {"text": "Crackers! Thanks."})]
+    text = talks(llm)[0].turns[-1].text
+    assert "<event>" in text and "Bob" in text and "Crackers" in text
+
+
+def test_given_over_the_budget_he_thanks_with_a_line_of_his_own():
+    llm = FakeLLM(SAYS, SAYS)
+    m = mind(llm)
+    m.handle(wake("player_hurt", hours=10.0))
+    m.handle(wake("child_hurt", hours=10.1))
+    assert m.handle(wake("given", {"kind": "drink", "name": "Water"}, hours=10.2)) == [
+        Command("say_line", {"key": "thanks", "vars": {}})]

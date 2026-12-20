@@ -91,6 +91,8 @@ TOOLS = (
                  "to": {"type": "number", "description": "The hour it stops holding (may be past midnight: 22 to 7)."},
                  "at": {"type": "number", "description": "Bedtime: the hour of the day (21.5 = 9:30 pm)."}},
               "required": ["text", "kind"], "additionalProperties": False}),
+    ToolSpec("eat", "Eat some of the food you carry (see carrying in <game_state>).", NO_ARGS),
+    ToolSpec("drink", "Drink some of what you carry to drink (see carrying in <game_state>).", NO_ARGS),
     ToolSpec("drop_house_rule", "A house rule no longer holds (the player lifted it), by its id in <game_state>.",
              {"type": "object", "properties": {"id": {"type": "string", "description": "The rule's id, e.g. r1."}},
               "required": ["id"], "additionalProperties": False}),
@@ -132,6 +134,8 @@ TOOL_COMMANDS: dict[str, Callable[[dict], Command]] = {
     "stay_here": lambda args: Command("stay"),
     "hide": lambda args: Command("hide"),
     "go_home": lambda args: Command("go_home"),
+    "eat": lambda args: Command("eat"),
+    "drink": lambda args: Command("drink"),
     "forget_area": lambda args: Command("unavoid", {"name": str(args.get("name", "")).strip()}),
 }
 
@@ -171,6 +175,10 @@ How to act:
   go along with what you're told: high, you agree (with a sigh, sometimes);
   lower, you argue, bargain or refuse more often; low, you dig your heels in.
   Let it decide how readily you accept a house rule or an order.
+- <game_state> carrying: the food and drink you have on you. You eat and
+  drink by yourself when hungry or thirsty (food and water in <game_state>
+  are how full you are, 0 to 100); eat or drink when asked, or when you
+  choose to. Nothing left: you may say you are hungry.
 - <game_state> secrets: house rules you broke when nobody saw. If asked, you
   may own up, or fib, the way a child would.
 """
@@ -222,6 +230,10 @@ WAKEUPS: dict[str, Wakeup] = {
         lambda d, player: f"{player} has just caught you breaking a house rule (\"{d.get('rule', 'a rule')}\"): "
                           f"you were {DOING_WORDS.get(d.get('activity'), 'doing it')}.",
         "caught"),
+    "given": Wakeup(
+        lambda d, player: f"{player} has just given you {d.get('name') or 'something'} "
+                          f"({'to drink' if d.get('kind') == 'drink' else 'to eat'}).",
+        "thanks"),
     "encounter_over": Wakeup(
         lambda d, player: f"The zombies are gone and you are safe again (it lasted about {d.get('seconds', '?')} "
                           f"seconds, {d.get('zombies', 'some')} zombie(s) around you at most). Say something about "

@@ -50,6 +50,12 @@ Base.config = {
   windowMemoryMs = 15000,       -- follow through a window the player used this recently
   windowClimbTimeoutMs = 10000, -- not through by then: give up on that window
   panicThreshold = 50, -- panic at or above this counts as panicked
+  -- Eating and drinking (the game's hunger and thirst: 0..1, 0 is full)
+  eatAtHunger = 0.25,       -- this hungry (the game's "Hungry"), with food on him, he eats...
+  drinkAtThirst = 0.2,      -- ...this thirsty, with a drink, he drinks...
+  eatPortion = 1,           -- ...this much of the food (1: all of it)...
+  drinkPortion = 0.5,       -- ...this much of the container...
+  consumeCooldownMs = 60000,-- ...at most this often, each
   -- Events that wake the mind (COA/domain/Wakeups)
   manyZombies = 10,         -- more zombies than this...
   manyZombiesRange = 20,    -- ...within this many tiles of him...
@@ -73,7 +79,11 @@ Base.LINES = {
   playerHurt = { "Are you okay?!", "You're bleeding!" },
   childHurt = { "Ow! It hurts!", "Ow..." },
   playerBack = { "You came back!", "You were gone so long." },
-  fightOver = { "Is it over?", "Are they gone?" },  -- safe again after zombies, no mind to say more
+  fightOver = { "Is it over?", "Are they gone?" },
+  noFood = { "I don't have anything to eat.", "There's nothing to eat." },
+  noDrink = { "I don't have anything to drink.", "I've got nothing to drink." },
+  rotten = { "Ew, it's gone bad.", "I'm not eating that, it's rotten." },
+  thanks = { "Thanks!", "Oh, thank you." },  -- given something, no mind to say more  -- safe again after zombies, no mind to say more
   caught = { "I wasn't doing anything!", "Uh... it's not what it looks like.", "Just five more minutes?" },
 }
 
@@ -189,7 +199,39 @@ function Base:decide(c, w)
   BT.run(self:tree(), c, w, intent)
   if not intent.posture then intent.posture = self:posture(c, w) end
   if intent.posture ~= "sit" and intent.posture ~= "sleep" then c.stance = intent.posture else c.stance = "stand" end
+  self:needs(c, w, intent)
   return intent
+end
+
+-- Eating and drinking. w.child.pantry = { foods = { { id, name, rotten } },
+-- drinks = { { id, name } } } (what he carries). Thirst first; one at a time;
+-- each at most every consumeCooldownMs. Told to (Child:eatNow), now, or he
+-- says he has nothing. Never rotten food; not while panicked (unless told).
+function Base:needs(c, w, intent)
+  local want = c.wantNow
+  c.wantNow = nil
+  local p = w.child.pantry
+  if not p then return end
+  if not want and self:isPanicked(c, w) then return end
+  c.nextConsume = c.nextConsume or {}
+  local cfg = c.cfg
+  local function try(kind, list, level, at, portion, none)
+    local told = want == kind
+    if not told and ((level or 0) < at or w.now < (c.nextConsume[kind] or 0)) then return false end
+    local pick, rotten
+    for _, item in ipairs(list or {}) do
+      if item.rotten then rotten = true elseif not pick then pick = item end
+    end
+    c.nextConsume[kind] = w.now + cfg.consumeCooldownMs
+    if pick then
+      intent.consume = { kind = kind, id = pick.id, portion = portion }
+      return true
+    end
+    if rotten or told then intent.say = intent.say or Lines.pick(c, rotten and "rotten" or none) end
+    return false
+  end
+  if try("drink", p.drinks, w.child.thirst, cfg.drinkAtThirst, cfg.drinkPortion, "noDrink") then return end
+  try("eat", p.foods, w.child.hunger, cfg.eatAtHunger, cfg.eatPortion, "noFood")
 end
 
 -- Posture. Following: the player's stance. Staying: whatever he was in.

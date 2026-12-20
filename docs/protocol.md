@@ -29,7 +29,7 @@ Game (Java BridgeServer)                    Sidecar (Python)
 | type | data |
 |---|---|
 | `hello` | `{ game_session, child, context }`: the game started (child: see heartbeat; context: `{ save_id, world_hours, player_name, player_first_name, town }`: which save and how old it is in game hours, and what the persona template needs) |
-| `heartbeat` | every 10 s: `{ present, template, orders, pos, alert, hope, time, world_hours, places, health, food, water, outside, zombies_near, player_distance }` (or `{ present = false }`); `world_hours` stamps his memories, the model doesn't see it; `places`: `{ home = { name, distance, direction }?, avoid = [ { name, radius, distance, direction } ], known = [ { id, what, rooms?, x, y, z, distance, direction? } ] }`, distances and directions from the player; `known` ids: `here`, `building:<id>`, `note:<n>`; `willingness`: how ready he is to go along with what he is told, 0..100 (his obedience; cautious_smart only); home life: `home_activity` (roam, window, sit, read, tv, idle, sleep, hide), `house_rules` (`[ { id, text } ]`), `secrets` (`[ { rule, activity, at } ]`: rules he broke unseen) |
+| `heartbeat` | every 10 s: `{ present, template, orders, pos, alert, hope, time, world_hours, places, health, food, water, outside, zombies_near, player_distance }` (or `{ present = false }`); `world_hours` stamps his memories, the model doesn't see it; `places`: `{ home = { name, distance, direction }?, avoid = [ { name, radius, distance, direction } ], known = [ { id, what, rooms?, x, y, z, distance, direction? } ] }`, distances and directions from the player; `known` ids: `here`, `building:<id>`, `note:<n>`; `carrying`: `{ food = { name, ... }, drink = { name, ... } }` (rotten food marked); `willingness`: how ready he is to go along with what he is told, 0..100 (his obedience; cautious_smart only); home life: `home_activity` (roam, window, sit, read, tv, idle, sleep, hide), `house_rules` (`[ { id, text } ]`), `secrets` (`[ { rule, activity, at } ]`: rules he broke unseen) |
 | `ping` | from the debug panel's "Ping mind" |
 | `player_said` | `{ text, state }`: the player talked to him (the talk box); `state` as in heartbeat |
 | `child_spawned`, `child_despawned`, `child_died` | `{}` |
@@ -39,6 +39,7 @@ Game (Java BridgeServer)                    Sidecar (Python)
 | `player_hurt` | `{}`: the player lost 5+ health (at most once a minute) |
 | `child_hurt` | `{ by? }`: he lost 5+ health (`by`: `"zombie"` or `"other"`; at most once a minute) |
 | `player_back` | `{ hours }`: the player came back within 10 tiles after 2+ game hours farther than 40 |
+| `given` | `{ kind = "food" \| "drink", name }`: the player gave him something (right-click, or Give on the child panel). Like the wakeups: only while a mind is online, else he thanks them himself |
 | `encounter_over` | `{ seconds, zombies }`: safe again after zombies (a fight or a flee): how long, how many around him at most. The mind may say something, or not; like the wakeups, only while a mind is online, else he may say a line |
 | `broke_rule` | `{ id, rule, activity, caught = true }`: the player saw him break a house rule (`activity` `sleep`: up past bedtime). Like the wakeups: only while a mind is online, else he says a line |
 
@@ -68,6 +69,7 @@ budget (`coa_sidecar/budget.py`); over it, it sends `say_line` instead.
 | `say_line` | `{ key, vars? }`: one of his own lines (his template's `LINES[key]`), `{placeholders}` filled from `vars` |
 | `mind_status` | `{ events_this_hour, events_per_game_hour, calls_today, calls_per_day, cost_today_usd, cost_session_usd }`: where the mind's LLM budget stands, for the debug panel (sent after each call) |
 | `follow`, `stay`, `hide` | `{}` |
+| `eat`, `drink` | `{}`: eat or drink some of what he carries now (with nothing, he says so) |
 | `goto` | `{ x, y, z }` |
 | `set_name` | `{ name }`: his name (shown in the chat log, given to his body) |
 | `set_home` | `{ name, x, y, z }`: home is the building there (any floor), or that spot; a house mark on the player's map |

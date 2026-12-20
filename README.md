@@ -208,7 +208,10 @@ later, and he still remembers both, and acts on them.
 
 ### Phase 5: A life of his own
 
-- [ ] Needs: hunger, thirst, sleep, fear, boredom (simulated in Lua)
+- [ ] Needs: hunger, thirst, sleep, fear, boredom. Hunger and thirst are the
+      game's own; give him food and drink (right-click, or the child panel)
+      and he eats and drinks by himself when he needs to. Sleep, fear and
+      boredom still to do
 - [ ] Events that wake the mind on their own (with limits): the game emits
       an event, the mind reacts with an LLM call (he says something, changes
       what he does). Built (`COA/domain/Wakeups.lua`): more than 10 zombies

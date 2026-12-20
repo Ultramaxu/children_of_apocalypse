@@ -111,3 +111,34 @@ describe("ChildService: safe again after an encounter", function()
     eq(#p.body.said, 1, "not this time")
   end)
 end)
+
+describe("ChildService: food and drink", function()
+  it("given something, the mind hears what (he may thank you)", function()
+    local s, p = setup({ online = true })
+    s:given({ kind = "food", name = "Crackers" })
+    eq(p.events.list, { { type = "given", data = { kind = "food", name = "Crackers" } } })
+    eq(p.body.said, {})
+  end)
+
+  it("given something with no mind online, he thanks you himself", function()
+    local s, p = setup({ online = false })
+    s:given({ kind = "drink", name = "Water Bottle" })
+    eq(p.body.said, { Templates.basic.LINES.thanks[1] })
+  end)
+
+  it("told to eat, he eats on the next tick", function()
+    local s, p = setup()
+    p.snap.child.hunger = 0
+    p.snap.child.pantry = { foods = { { id = 7, name = "Crackers", rotten = false } }, drinks = {} }
+    s:eatNow("eat")
+    s:tick()
+    eq(s.lastIntent.consume, { kind = "eat", id = 7, portion = CFG.eatPortion })
+  end)
+
+  it("no child: telling him to eat does nothing", function()
+    local s, p = setup()
+    p.body.present = false
+    s:eatNow("eat")
+    eq(s.child.wantNow, nil)
+  end)
+end)
