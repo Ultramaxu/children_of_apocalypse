@@ -1,0 +1,32 @@
+package childrenofapocalypse;
+
+import zombie.Lua.LuaManager;
+
+/** ZombieBuddy runs Main.main() once, when it loads this mod's jar. */
+public class Main {
+    public static final String VERSION = "0.0.1";
+
+    public static void main(String[] args) {
+        System.out.println("[COA-Java] Children of the Apocalypse Java " + VERSION
+                + " loaded (java " + System.getProperty("java.version") + ")");
+        exposeLuaNow();
+    }
+
+    /**
+     * ZombieBuddy exposes our @LuaMethod globals only on the next Lua reset,
+     * which comes after the game has started. Expose them into the current
+     * Lua environment too, so Lua can call them in the first session.
+     */
+    private static void exposeLuaNow() {
+        try {
+            if (LuaManager.exposer != null) {
+                LuaManager.exposer.exposeGlobalFunctions(new LuaApi());
+                System.out.println("[COA-Java] Lua globals exposed into the current Lua env");
+            } else {
+                System.out.println("[COA-Java] Lua not up yet, ZombieBuddy will expose the globals later");
+            }
+        } catch (Throwable t) {
+            System.out.println("[COA-Java] exposing Lua globals failed: " + t);
+        }
+    }
+}
