@@ -80,6 +80,7 @@ public class Npcs {
     @LuaMethod(name = "coaNpcUnregister", global = true)
     public static void unregister(IsoPlayer npc) {
         all.remove(npc);
+        ChildBodies.clear(npc);
     }
 
     @LuaMethod(name = "coaNpcCount", global = true)

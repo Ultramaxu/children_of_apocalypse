@@ -68,7 +68,7 @@ run_cp="$OUT/classes,$OUT/test,$PZ_DIR/projectzomboid.jar,${tool_cp//:/,}"
 mkdir -p "$OUT/tmp"
 "$JAVA_HOME/bin/java" -Djava.io.tmpdir="$OUT/tmp" -cp "$tool_cp" org.pitest.mutationtest.commandline.MutationCoverageReport \
   --reportDir build/pitest-report \
-  --targetClasses 'childrenofapocalypse.Records,childrenofapocalypse.Records$*,childrenofapocalypse.NpcFile,childrenofapocalypse.NpcFile$*' \
+  --targetClasses 'childrenofapocalypse.Records,childrenofapocalypse.Records$*,childrenofapocalypse.NpcFile,childrenofapocalypse.NpcFile$*,childrenofapocalypse.Proportions,childrenofapocalypse.Proportions$*' \
   --jvmArgs "-Djava.io.tmpdir=$OUT/tmp" \
   --targetTests childrenofapocalypse.PitestTests \
   --sourceDirs src \

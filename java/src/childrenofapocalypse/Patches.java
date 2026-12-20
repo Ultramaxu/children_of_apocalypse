@@ -64,6 +64,38 @@ public class Patches {
         }
     }
 
+    /**
+     * A child's proportions (ChildBodies, Proportions): the bones' offsets
+     * are shrunk just before updateModelTransforms chains them into the
+     * skeleton, and put back after, because the next frame blends with them.
+     * The skin transforms (UpdateSkinTransforms) come after and use the
+     * shrunk skeleton.
+     */
+    @Patch(className = "zombie.core.skinnedmodel.animation.AnimationPlayer", methodName = "updateModelTransforms")
+    public static class ChildProportions {
+        @Patch.OnEnter
+        public static void enter(@Patch.This Object self,
+                @Patch.Local("coaShrunk") java.util.Optional<Proportions.Shrunk> shrunk) {
+            try {
+                shrunk = ChildBodies.shrink(self);
+            } catch (Throwable t) {
+                shrunk = java.util.Optional.empty();
+                Patches.adviceError("ChildProportions enter", t);
+            }
+        }
+
+        @Patch.OnExit(onThrowable = Throwable.class)
+        public static void exit(@Patch.This Object self,
+                @Patch.Local("coaShrunk") java.util.Optional<Proportions.Shrunk> shrunk) {
+            try {
+                // ByteBuddy starts the local as null; enter always sets it, so this is only a guard.
+                if (shrunk != null) ChildBodies.restore(self, shrunk);
+            } catch (Throwable t) {
+                Patches.adviceError("ChildProportions exit", t);
+            }
+        }
+    }
+
     /*
      * Input handlers that IsoPlayer.updateInternal2 calls without an isNpc()
      * check. They read the keyboard, mouse or gamepad of "player 0", which is

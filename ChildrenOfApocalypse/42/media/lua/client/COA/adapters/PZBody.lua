@@ -13,6 +13,10 @@
 -- - Speech goes straight to his own chat element: Say() on an IsoPlayer is
 --   routed through the chat by player and showed over the real player.
 -- - Java (Npcs.java, NpcStore.java) draws the body and saves it.
+-- - His child proportions (COA/domain/ChildBody.lua) go to Java
+--   (coaNpcSetProportions), which shrinks his bones each frame.
+
+require "COA/domain/ChildBody"
 
 COA = COA or {}
 COA.Adapters = COA.Adapters or {}
@@ -68,12 +72,24 @@ local function forgetState(self)
   self.gait, self.posture = nil, nil
 end
 
+-- Child proportions on or off, as COA/domain/ChildBody.lua says.
+local function giveProportions(self, npc)
+  if not coaNpcSetProportions then return end -- the Java half isn't loaded
+  local ChildBody = COA.Domain.ChildBody
+  if not ChildBody.enabled then
+    coaNpcClearProportions(npc)
+  elseif not coaNpcSetProportions(npc, ChildBody) then
+    self.log("child proportions refused, see console.txt")
+  end
+end
+
 function PZBody:take(npc)
   npc:setNpc(true)
   npc:setSceneCulled(false)
   if coaNpcRegister then coaNpcRegister(npc) end
   self.body = npc
   forgetState(self)
+  giveProportions(self, npc)
 end
 
 function PZBody:spawnNearPlayer()
@@ -92,6 +108,7 @@ function PZBody:adoptLoaded()
   if not npc then return false end
   self.body = npc
   forgetState(self)
+  giveProportions(self, npc)
   return true
 end
 
