@@ -264,8 +264,34 @@ function PZBody:wanderSquare(m)
   return options[ZombRand(#options) + 1]
 end
 
+-- The free square nearest to (x, y, z), searching up to 4 tiles around it.
+local function nearestFree(x, y, z)
+  local cell = getCell()
+  for r = 0, 4 do
+    for dx = -r, r do
+      for dy = -r, r do
+        if math.max(math.abs(dx), math.abs(dy)) == r then
+          local sq = cell:getGridSquare(x + dx, y + dy, z)
+          if sq and sq:isFree(false) then return sq end
+        end
+      end
+    end
+  end
+  return nil
+end
+
 function PZBody:move(m)
   local npc = self.body
+  if m.kind == "bolt" then
+    local sq = nearestFree(m.x, m.y, m.z)
+    if sq then
+      self.log("bolting to " .. sq:getX() .. "," .. sq:getY())
+      self:walkTo(sq)
+    else
+      self.log("bolt: nowhere free near " .. m.x .. "," .. m.y)
+    end
+    return
+  end
   if m.kind == "hide" or m.kind == "wander" then
     local sq = m.kind == "hide" and self:hideSquare(m) or self:wanderSquare(m)
     if m.avoid then self.log(m.kind .. ": path left the radius, trying another spot") end

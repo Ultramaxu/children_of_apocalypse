@@ -17,7 +17,7 @@
 --   function Mine:posture(c, w) ... end     -- may call Base.posture(self, c, w)
 -- Hooks: buildTree, follow, stay, sit, hide, goto (the order actions),
 -- onAbort (an order action was interrupted), posture, windowDecision,
--- onOrder, decide, MOOD_RULES / updateMood (COA/domain/Mood). A behaviour keeps no state of its own: the state lives on
+-- onOrder, decide, beforeTree, MOOD_RULES / updateMood (COA/domain/Mood). A behaviour keeps no state of its own: the state lives on
 -- the child (c), so one behaviour serves any number of children.
 --
 -- The snapshot (w) and intent formats are described in COA/domain/Child.lua.
@@ -95,6 +95,10 @@ function Base:isPanicked(c, w)
   return self:panic(c, w) >= c.cfg.panicThreshold
 end
 
+-- Before the tree each tick, after the mood: react to what just happened
+-- (e.g. injuries). The basic child does not.
+function Base:beforeTree(c, w) end
+
 -- Which mood rules apply. The basic child: none rise his alert (it only decays).
 Base.MOOD_RULES = { sightings = false, damage = false, hardship = false }
 
@@ -155,6 +159,7 @@ end
 function Base:decide(c, w)
   if w.child.dead then return { gait = "walk", posture = "stand" } end
   self:updateMood(c, w)
+  self:beforeTree(c, w)
   local intent = { gait = "walk" }
   c.running = c.running and c.ord.kind == "follow"
   BT.run(self:tree(), c, w, intent)

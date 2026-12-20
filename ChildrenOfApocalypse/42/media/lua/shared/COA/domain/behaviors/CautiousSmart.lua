@@ -1,8 +1,10 @@
 -- COA/domain/behaviors/CautiousSmart.lua
 -- cautious_smart: a cautious and smart child (docs/templates.md). Extends the
 -- basic child and overrides only:
---   buildTree       a flee branch above the orders: a close zombie interrupts
---                   them (stands, sprints, stays near his anchor)
+--   buildTree       reflexes above the orders: hurt-flight (a zombie injury may
+--                   make him bolt), then fleeing a close zombie (stands,
+--                   sprints, stays near his anchor)
+--   beforeTree      injuries: each zombie hit ends a flight and rolls for one
 --   posture         follows the player's lead on crouching (panic may break it);
 --                   staying is hiding: crouched, or sitting as an activity
 --   windowDecision  calm, only a safe window; panicked (80+), any
@@ -30,6 +32,9 @@ local CautiousSmart = Base:extend({
     stayRadius = 3,          -- "stay here" keeps within this many tiles
     stayPathAttempts = 3,    -- ...rejecting at most this many paths that leave it
     sightRange = 15,         -- tiles: a zombie he sees within this is perceived
+    flightChance = 0.05,     -- a zombie injury: chance he bolts...
+    flightRadius = 30,       -- ...to a random tile within this many tiles...
+    flightPanic = 80,        -- ...for as long as his panic stays at or above this
     defaultHearing = 3.5,    -- tiles, when the snapshot has no hearing range
     activityMinMs = 15000,   -- an activity lasts from this...
     activityMaxMs = 40000,   -- ...to this
@@ -84,10 +89,59 @@ function CautiousSmart:flee(c, w, intent)
   end
 end
 
--- Reflexes above the orders: fleeing interrupts whatever he was told to do.
+-- Hurt-flight ------------------------------------------------------------------
+
+-- Somewhere random within flightRadius of him.
+function CautiousSmart:flightTarget(c, w)
+  local r, ch = c.cfg.flightRadius, w.child
+  for _ = 1, 10 do
+    local dx, dy = (c.random() * 2 - 1) * r, (c.random() * 2 - 1) * r
+    if dx * dx + dy * dy <= r * r then
+      return { x = math.floor(ch.x + dx), y = math.floor(ch.y + dy), z = math.floor(ch.z) }
+    end
+  end
+  return { x = math.floor(ch.x), y = math.floor(ch.y), z = math.floor(ch.z) }
+end
+
+-- Each zombie injury ends a flight, and rolls for a new one.
+function CautiousSmart:beforeTree(c, w)
+  for _, h in ipairs(w.child.hurt or {}) do
+    if h.source == "zombie" then
+      c.flight = nil
+      if c.random() < c.cfg.flightChance then c.flight = self:flightTarget(c, w) end
+    end
+  end
+end
+
+-- Sprint to the flight's tile. Arrived (or never got going): the flight is
+-- over and the action fails, so the next branch (his orders) runs this tick.
+function CautiousSmart:bolt(c, w, intent, st)
+  local f = c.flight
+  intent.gait, intent.posture = "sprint", "stand"
+  if st.flight ~= f then
+    st.flight, st.started, st.issuedAt = f, false, w.now
+    intent.move = { kind = "bolt", x = f.x, y = f.y, z = f.z }
+    return BT.RUNNING
+  end
+  if w.child.walking then
+    st.started = true
+    return BT.RUNNING
+  end
+  if st.started or w.now - st.issuedAt >= c.cfg.gotoGiveUpMs then
+    c.flight = nil
+    return BT.FAILURE
+  end
+  return BT.RUNNING
+end
+
+-- Reflexes above the orders, most urgent first: hurt-flight, then fleeing.
 function CautiousSmart:buildTree()
   local me = self
   return BT.priority(self.name, {
+    BT.guard("bolting?", function(c, w) return c.flight ~= nil and me:panic(c, w) >= c.cfg.flightPanic end,
+      BT.action("bolt",
+        function(c, w, intent, st) return me:bolt(c, w, intent, st) end,
+        function(c) c.flight = nil end)),
     BT.guard("a zombie close?", function(c, w) return me:inDanger(c, w) end,
       BT.action("flee",
         function(c, w, intent) me:flee(c, w, intent); return BT.RUNNING end,

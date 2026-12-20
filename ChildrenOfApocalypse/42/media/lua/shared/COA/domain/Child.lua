@@ -34,6 +34,8 @@
 --             | { kind = "hide", x, y, z, radius [, avoid] }   -- a hiding spot near the
 --                 point: by a wall or some cover if possible
 --             | { kind = "wander", x, y, z, radius [, avoid] } -- some free spot near it
+--             | { kind = "bolt", x, y, z }            -- run for it: the free spot
+--                 nearest to that tile
 --             | { kind = "stop" },
 --     gait    = "walk" | "run" | "sprint",
 --     posture = "stand" | "sit" | "crouch",
