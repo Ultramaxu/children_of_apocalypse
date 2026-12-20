@@ -1,0 +1,108 @@
+"""Memory (coa_sidecar.memory): what the child remembers of a save, and where it's kept."""
+import json
+
+import pytest
+
+from coa_sidecar.memory import Episode, Fact, FileMemoryStore, Line, Memory
+from coa_sidecar.records import RecordError
+
+
+def a_memory():
+    return Memory(
+        facts=[Fact("Bob's sister is Anna.", hours=10, when="day 1, 17:00"),
+               Fact("Bob promised to find my mom.", hours=30, when="day 2, 13:00")],
+        episodes=[Episode("We met in the laundromat. I was scared.", from_hours=5, to_hours=8, when="day 1, 12:00"),
+                  Episode("We hid in a barn all night.", from_hours=25, to_hours=28, when="day 2, 08:00")],
+        transcript=[Line("Bob", "Are you ok?", hours=31, when="day 2, 14:00"),
+                    Line("Theo", "Yeah.", hours=31, when="day 2, 14:00")],
+    )
+
+
+# --- older saves --------------------------------------------------------------
+
+def test_reloading_an_older_save_forgets_what_happened_after_it():
+    m = a_memory()
+    dropped = m.forget_after(20)
+    assert [f.text for f in m.facts] == ["Bob's sister is Anna."]
+    assert [e.text for e in m.episodes] == ["We met in the laundromat. I was scared."]
+    assert m.transcript == []
+    assert dropped == 4
+
+
+def test_an_episode_that_straddles_the_save_is_forgotten_too():
+    m = Memory(episodes=[Episode("long day", from_hours=5, to_hours=15, when="day 1")])
+    m.forget_after(10)
+    assert m.episodes == []
+
+
+def test_a_death_after_the_save_never_happened():
+    m = Memory(died_at=40)
+    m.forget_after(30)
+    assert m.died_at is None
+
+
+def test_the_same_or_a_later_time_forgets_nothing():
+    m = a_memory()
+    assert m.forget_after(31) == 0
+    assert len(m.facts) == 2 and len(m.transcript) == 2
+
+
+# --- the memories block (in the system prompt) -----------------------------------
+
+def test_the_block_lists_episodes_then_facts_with_when():
+    block = a_memory().block()
+    assert block.startswith("<memories>") and block.endswith("</memories>")
+    assert "- day 1, 12:00: We met in the laundromat. I was scared." in block
+    assert "- day 2, 13:00: Bob promised to find my mom." in block
+    assert block.index("laundromat") < block.index("barn") < block.index("Anna")
+
+
+def test_the_block_keeps_only_the_latest():
+    m = Memory(episodes=[Episode(f"e{i}", i, i, f"day {i}") for i in range(20)],
+               facts=[Fact(f"f{i}", i, f"day {i}") for i in range(100)])
+    block = m.block(max_episodes=3, max_facts=2)
+    assert "e16" not in block and "e17" in block and "e19" in block
+    assert "f97" not in block and "f98" in block and "f99" in block
+
+
+def test_nothing_remembered_no_block():
+    assert Memory().block() == ""
+
+
+def test_the_transcript_is_not_in_the_block():
+    assert "Are you ok?" not in a_memory().block()
+
+
+# --- the file store ---------------------------------------------------------------
+
+def test_a_save_without_memory_yet(tmp_path):
+    assert FileMemoryStore(tmp_path).load("1797-000001") is None
+
+
+def test_saves_a_child_memory_record_and_reads_it_back(tmp_path):
+    store = FileMemoryStore(tmp_path, clock_ms=lambda: 4242)
+    store.save("1797-000001", a_memory())
+    saved = json.loads((tmp_path / "saves" / "1797-000001" / "memory.json").read_text())
+    assert (saved["apiVersion"], saved["kind"], saved["metadata"]) == ("coa/v1", "ChildMemory", {"savedAt": 4242})
+    assert store.load("1797-000001") == a_memory()
+
+
+def test_a_memory_from_a_newer_sidecar_is_refused(tmp_path):
+    path = tmp_path / "saves" / "s1" / "memory.json"
+    path.parent.mkdir(parents=True)
+    path.write_text(json.dumps({"apiVersion": "coa/v9", "kind": "ChildMemory", "spec": {}}))
+    with pytest.raises(RecordError):
+        FileMemoryStore(tmp_path).load("s1")
+
+
+def test_archiving_keeps_the_old_memory_beside_and_frees_the_slot(tmp_path):
+    store = FileMemoryStore(tmp_path, clock_ms=lambda: 4242)
+    store.save("s1", a_memory())
+    store.archive("s1")
+    assert store.load("s1") is None
+    assert (tmp_path / "saves" / "s1" / "memory-4242.json").exists()
+
+
+def test_save_ids_cannot_escape_the_folder(tmp_path):
+    with pytest.raises(ValueError):
+        FileMemoryStore(tmp_path).load("../../etc")

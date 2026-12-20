@@ -1,0 +1,190 @@
+"""TalkingMind with memory: per save, across chunks, sessions and restarts."""
+from coa_sidecar.memory import Episode, Fact, InMemoryStore, Line, Memory
+from coa_sidecar.minds import Command, TalkingMind
+from fakes import event
+from test_talking_mind import FakeLLM, talks
+
+PERSONA = "Your name is Theo."
+
+
+def state(hours, day=1, hour=9, minute=0):
+    return {"orders": {"kind": "follow"}, "world_hours": hours,
+            "time": {"day": day, "hour": hour, "minute": minute}}
+
+
+def said(text, hours=10.0, **time):
+    return event(1, "player_said", {"text": text, "state": state(hours, **time)})
+
+
+def hello(save_id="s1", hours=10.0, present=True):
+    return event(1, "hello", {"child": {"present": present},
+                              "context": {"save_id": save_id, "world_hours": hours, "player_first_name": "Bob"}})
+
+
+def make(llm, store=None, **kw):
+    store = store if store is not None else InMemoryStore()
+    return TalkingMind(llm, persona=PERSONA, memory=store, log=lambda line: None, **kw), store
+
+
+def folds(llm):
+    return [r for r in llm.requests if not r.tools]
+
+
+def test_remember_keeps_a_fact_with_the_game_time():
+    llm = FakeLLM(([("remember", {"text": "Bob's sister is Anna."})], "", "done"))
+    m, store = make(llm)
+    m.handle(hello())
+    assert m.handle(said("My sister is Anna.", hours=12.5, day=1, hour=19, minute=30)) == [], "no game command"
+    assert store.load("s1").facts == [Fact("Bob's sister is Anna.", 12.5, "day 1, 19:30")]
+
+
+def test_remember_is_answered_like_any_tool():
+    llm = FakeLLM(([("remember", {"text": "x"})], "", "done"), ([], "", "done"))
+    m, _ = make(llm)
+    m.handle(hello())
+    m.handle(said("a"))
+    m.handle(said("b"))
+    [result] = talks(llm)[1].turns[2].tool_results
+    assert not result.is_error
+
+
+def test_every_exchange_is_written_down_as_it_happens():
+    llm = FakeLLM(([("say", {"text": "Yeah."})], "", "done"))
+    m, store = make(llm)
+    m.handle(hello())
+    m.handle(said("Are you ok?", hours=11, day=1, hour=18))
+    assert [(line.who, line.text, line.when) for line in store.load("s1").transcript] == [
+        ("Bob", "Are you ok?", "day 1, 18:00"), ("Theo", "Yeah.", "day 1, 18:00")]
+
+
+def test_a_closed_chunk_becomes_an_episode_in_his_words():
+    llm = FakeLLM(([("say", {"text": "Yeah."})], "", "done"), ([], "", "done"),
+                  ([], "Bob asked if I was ok. I said yes.", "done"), ([], "", "done"))
+    m, store = make(llm, max_exchanges=2)
+    m.handle(hello())
+    m.handle(said("Are you ok?", hours=11, day=1, hour=18))
+    m.handle(said("Good.", hours=11.5))
+    m.handle(said("Let's go.", hours=12))  # the third: the chunk closes first
+    [fold] = folds(llm)
+    assert "Bob: Are you ok?" in fold.turns[0].text and "Theo: Yeah." in fold.turns[0].text
+    memory = store.load("s1")
+    assert memory.episodes == [Episode("Bob asked if I was ok. I said yes.", 11, 11.5, "day 1, 18:00")]
+    assert [line.text for line in memory.transcript] == ["Let's go."], "the new chunk's lines"
+
+
+def test_the_new_chunk_starts_with_his_memories():
+    store = InMemoryStore()
+    store.save("s1", Memory(episodes=[Episode("We hid in a barn.", 1, 2, "day 1, 08:00")],
+                            facts=[Fact("Bob's sister is Anna.", 3, "day 1, 10:00")]))
+    llm = FakeLLM()
+    m, _ = make(llm, store)
+    m.handle(hello())
+    m.handle(said("Hi"))
+    system = talks(llm)[0].system
+    assert system.startswith("Your name is Theo."), "the persona first: the stable, cached part"
+    assert "day 1, 08:00: We hid in a barn." in system and "Bob's sister is Anna." in system
+
+
+def test_a_sidecar_restart_folds_what_was_left_open():
+    store = InMemoryStore()
+    store.save("s1", Memory(transcript=[Line("Bob", "Stay here.", 5, "day 1, 12:00"),
+                                        Line("Theo", "Ok...", 5, "day 1, 12:00")]))
+    llm = FakeLLM(([], "Bob told me to stay. I didn't like it.", "done"), ([], "", "done"))
+    m, _ = make(llm, store)
+    m.handle(hello(hours=6))
+    m.handle(said("I'm back."))
+    assert store.load("s1").episodes[0].text == "Bob told me to stay. I didn't like it."
+    assert "Bob told me to stay." in talks(llm)[0].system
+
+
+def test_if_folding_fails_the_lines_wait_for_the_next_time():
+    from test_talking_mind import BrokenLLM
+    store = InMemoryStore()
+    store.save("s1", Memory(transcript=[Line("Bob", "Hi", 5, "day 1")]))
+    m, _ = make(BrokenLLM(), store)
+    m.handle(hello())
+    assert [line.text for line in store.load("s1").transcript] == ["Hi"]
+
+
+def test_reloading_an_older_save_forgets_its_future():
+    store = InMemoryStore()
+    store.save("s1", Memory(facts=[Fact("early", 5, "day 1"), Fact("later", 50, "day 3")]))
+    llm = FakeLLM()
+    m, _ = make(llm, store)
+    m.handle(hello(hours=20))
+    m.handle(said("Hi", hours=20))
+    assert [f.text for f in store.load("s1").facts] == ["early"]
+    assert "later" not in talks(llm)[0].system
+
+
+def test_going_back_in_time_mid_session_starts_a_fresh_conversation():
+    llm = FakeLLM()
+    m, _ = make(llm)
+    m.handle(hello(hours=30))
+    m.handle(said("Hi", hours=30))
+    m.handle(hello(hours=20))  # the player loaded an older save
+    m.handle(said("Hi", hours=20))
+    assert len(talks(llm)[1].turns) == 1
+
+
+def test_each_save_has_its_own_memory():
+    llm = FakeLLM(([("remember", {"text": "in save one"})], "", "done"))
+    m, store = make(llm)
+    m.handle(hello("s1"))
+    m.handle(said("x"))
+    m.handle(hello("s2"))
+    m.handle(said("y"))
+    assert "in save one" not in talks(llm)[1].system
+    assert store.load("s2") is not None and store.load("s2").facts == []
+
+
+def test_after_he_dies_a_new_child_starts_afresh_and_the_old_memory_is_kept_aside():
+    store = InMemoryStore()
+    store.save("s1", Memory(facts=[Fact("Bob's sister is Anna.", 3, "day 1")]))
+    archived = []
+    store.archive = lambda save_id: archived.append(save_id) or InMemoryStore.archive(store, save_id)
+    m, _ = make(FakeLLM(), store)
+    m.handle(hello(hours=10))
+    m.handle(event(2, "child_died", {}))
+    assert store.load("s1").died_at == 10
+    m.handle(event(3, "child_spawned", {}))
+    assert archived == ["s1"]
+    assert store.load("s1").facts == []
+
+
+def test_a_respawn_without_a_death_keeps_him():
+    store = InMemoryStore()
+    store.save("s1", Memory(facts=[Fact("Bob's sister is Anna.", 3, "day 1")]))
+    m, _ = make(FakeLLM(), store)
+    m.handle(hello())
+    m.handle(event(2, "child_despawned", {}))
+    m.handle(event(3, "child_spawned", {}))
+    assert [f.text for f in store.load("s1").facts] == ["Bob's sister is Anna."]
+
+
+def test_the_game_hours_are_not_shown_to_him():
+    llm = FakeLLM()
+    m, _ = make(llm)
+    m.handle(hello())
+    m.handle(said("Hi", hours=12.25))
+    assert "world_hours" not in talks(llm)[0].turns[-1].text
+
+
+def test_a_memory_from_a_newer_sidecar_is_left_alone():
+    from coa_sidecar.records import RecordError
+
+    class NewerStore(InMemoryStore):
+        saved = []
+
+        def load(self, save_id):
+            raise RecordError("newer")
+
+        def save(self, save_id, memory):
+            self.saved.append(save_id)
+
+    store = NewerStore()
+    llm = FakeLLM(([("say", {"text": "Hi."})], "", "done"))
+    m, _ = make(llm, store)
+    m.handle(hello())
+    assert m.handle(said("Hi")) == [Command("say", {"text": "Hi."})], "he still talks"
+    assert store.saved == [], "and never overwrites it"

@@ -34,18 +34,20 @@ class ClaudeLLM:
         self.effort = effort
 
     def complete(self, request: LlmRequest) -> LlmReply:
+        params: dict[str, Any] = dict(
+            model=self.model,
+            max_tokens=MAX_TOKENS,
+            betas=["server-side-fallback-2026-07-01"],
+            fallbacks="default",
+            output_config={"effort": self.effort},
+            cache_control={"type": "ephemeral"},
+            system=[{"type": "text", "text": request.system, "cache_control": {"type": "ephemeral"}}],
+            messages=[_message(t) for t in request.turns],
+        )
+        if request.tools:  # folding memories needs none
+            params["tools"] = [_tool(t) for t in request.tools]
         try:
-            response = self.client.beta.messages.create(
-                model=self.model,
-                max_tokens=MAX_TOKENS,
-                betas=["server-side-fallback-2026-07-01"],
-                fallbacks="default",
-                output_config={"effort": self.effort},
-                cache_control={"type": "ephemeral"},
-                system=[{"type": "text", "text": request.system, "cache_control": {"type": "ephemeral"}}],
-                tools=[_tool(t) for t in request.tools],
-                messages=[_message(t) for t in request.turns],
-            )
+            response = self.client.beta.messages.create(**params)
         except anthropic.APIError as e:  # connection, timeout and every API status error
             raise LlmError(f"{type(e).__name__}: {e}") from e
         return _reply(response, self.model)

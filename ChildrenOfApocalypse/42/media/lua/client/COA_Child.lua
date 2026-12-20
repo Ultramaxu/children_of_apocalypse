@@ -169,6 +169,7 @@ function C.status()
   pcall(function()
     local gt = getGameTime()
     status.time = { day = gt:getNightsSurvived() + 1, hour = gt:getHour(), minute = gt:getMinutes() }
+    status.world_hours = gt:getWorldAgeHours() -- for the mind's memory (not shown to the model)
     local g = C.gauges()
     if g then status.health, status.food, status.water = g.health, g.food, g.water end
     local sq = npc:getCurrentSquare()

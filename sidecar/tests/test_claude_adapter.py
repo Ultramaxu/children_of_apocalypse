@@ -106,3 +106,9 @@ def test_api_failures_become_llm_errors():
     failing = FakeClient(error=anthropic.APIConnectionError(request=None))
     with pytest.raises(LlmError):
         ClaudeLLM(failing).complete(request())
+
+
+def test_a_request_without_tools_sends_none():
+    client = FakeClient(response([NS(type="text", text="A memory.")], stop="end_turn"))
+    ClaudeLLM(client).complete(LlmRequest(system="Fold.", tools=(), turns=(Turn("user", "Bob: hi"),)))
+    assert "tools" not in client.calls[0]

@@ -3,6 +3,9 @@
   uv run coa-sidecar              the mind on Claude (needs credentials:
                                   `ant auth login`, or ANTHROPIC_API_KEY)
   uv run coa-sidecar --echo       answers pings only, no LLM
+
+His memories are kept per save in --data-dir (default
+$XDG_DATA_HOME/coa-sidecar, i.e. ~/.local/share/coa-sidecar).
 """
 from __future__ import annotations
 
@@ -10,6 +13,7 @@ import argparse
 from pathlib import Path
 
 from .game import GameLink, UrllibHttp
+from .memory import FileMemoryStore, InMemoryStore, default_data_dir
 from .minds import EchoMind
 from .runner import Runner
 
@@ -23,6 +27,10 @@ def main() -> None:
     parser.add_argument("--echo", action="store_true", help="echo mind: answers pings, no LLM")
     parser.add_argument("--persona", type=Path, default=DEFAULT_PERSONA,
                         help=f"the child's persona file (default {DEFAULT_PERSONA})")
+    parser.add_argument("--data-dir", type=Path, default=default_data_dir(),
+                        help="where his memories are kept, per save (default %(default)s)")
+    parser.add_argument("--no-memory", action="store_true",
+                        help="keep memories only while the sidecar runs (nothing written)")
     args = parser.parse_args()
 
     if args.echo:
@@ -30,7 +38,9 @@ def main() -> None:
     else:
         from .adapters.claude import MODEL, ClaudeLLM  # only the Claude mind needs the SDK
         from .minds import TalkingMind
-        mind, what = TalkingMind(ClaudeLLM(), persona=args.persona.read_text()), f"{MODEL} mind"
+        store = InMemoryStore() if args.no_memory else FileMemoryStore(args.data_dir)
+        mind = TalkingMind(ClaudeLLM(), persona=args.persona.read_text(), memory=store)
+        what = f"{MODEL} mind, memories " + ("not kept" if args.no_memory else f"in {args.data_dir}")
 
     game = GameLink(UrllibHttp(), base_url=f"http://127.0.0.1:{args.port}")
     print(f"coa-sidecar: {what}, game at 127.0.0.1:{args.port} (Ctrl+C to stop)")

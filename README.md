@@ -164,10 +164,18 @@ The reason for an LLM-first design: plain-language instructions that stick.
 - [ ] **Resolving places.** The game sends known places (the current
       building, recent ones and their room types, home, map marks). The LLM
       picks one or asks "Which mall?"
-- [ ] **Memory store** in the sidecar, one per save: facts, places,
-      promises, a running summary of talks. The relevant parts go into each prompt
-- [ ] Memory survives restarting the game, and stays in step with the save
-      (a save id, plus the game day, to catch a reload of an older save)
+- [x] **Memory store** in the sidecar, one per save
+      (`~/.local/share/coa-sidecar/saves/<save id>/memory.json`, a versioned
+      `ChildMemory` record): facts he chooses to keep (a `remember` tool),
+      and episodes, each a closed chunk of talk folded into a few sentences
+      in his words. They open each chunk's system prompt (cached)
+- [x] Memory survives restarting the game and the sidecar, and stays in step
+      with the save: a save id, plus the game hours, so reloading an older
+      save forgets what came after it. His death is kept (a save from before
+      brings him back); a new child after it starts afresh, the old memory
+      kept aside
+- [ ] Places in memory (home, places to avoid), with the items above
+- [ ] When episodes pile up: fold the oldest into a "long ago" summary
 
 **Done when:** you set a home and an area to avoid, quit, come back days
 later, and he still remembers both, and acts on them.

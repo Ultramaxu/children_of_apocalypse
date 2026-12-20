@@ -21,6 +21,11 @@ class FakeLLM:
                         usage=Usage(input_tokens=100, output_tokens=20, cost_usd=0.001), stop=stop)
 
 
+def talks(llm):
+    """The conversation's requests (folding memories is a request without tools)."""
+    return [r for r in llm.requests if r.tools]
+
+
 def said(text, state=None):
     return event(1, "player_said", {"text": text, "state": state or {"orders": {"kind": "follow"}}})
 
@@ -39,7 +44,7 @@ def test_the_request_has_the_persona_the_tools_and_what_was_said_with_the_state(
     mind(llm).handle(said("Are you ok?", {"orders": {"kind": "stay"}, "alert": 12}))
     request = llm.requests[0]
     assert "You are Theo, 9." in request.system
-    assert [t.name for t in request.tools] == ["say", "follow", "stay_here", "hide"]
+    assert [t.name for t in request.tools] == ["say", "follow", "stay_here", "hide", "remember"]
     assert "Are you ok?" in request.turns[-1].text
     assert '"alert": 12' in request.turns[-1].text, "the game state, as JSON"
 
@@ -93,8 +98,8 @@ def test_starts_a_fresh_conversation_when_it_gets_long():
     m = mind(llm, max_exchanges=2)
     for _ in range(3):
         m.handle(said("Hi"))
-    assert len(llm.requests[1].turns) == 3, "second exchange: the first one and the new line"
-    assert len(llm.requests[2].turns) == 1, "third: a fresh conversation"
+    assert len(talks(llm)[1].turns) == 3, "second exchange: the first one and the new line"
+    assert len(talks(llm)[2].turns) == 1, "third: a fresh conversation"
 
 
 def test_starts_fresh_when_the_child_dies():
@@ -103,7 +108,7 @@ def test_starts_fresh_when_the_child_dies():
     m.handle(said("Hi"))
     m.handle(event(2, "child_died"))
     m.handle(said("Hi"))
-    assert len(llm.requests[1].turns) == 1
+    assert len(talks(llm)[1].turns) == 1
 
 
 def test_adds_up_what_it_costs():
@@ -179,8 +184,8 @@ def test_another_save_starts_a_fresh_conversation():
     m.handle(said("Hi"))
     m.handle(event(1, "hello", {"context": {"town": "Riverside"}}))
     m.handle(said("Hi"))
-    assert len(llm.requests[1].turns) == 1, "a fresh conversation"
-    assert "In Riverside." in llm.requests[1].system
+    assert len(talks(llm)[1].turns) == 1, "a fresh conversation"
+    assert "In Riverside." in talks(llm)[1].system
 
 
 def test_the_same_save_again_keeps_the_conversation():

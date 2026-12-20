@@ -6,7 +6,9 @@ import re
 from dataclasses import dataclass, field
 from typing import Any, Callable, Protocol
 
-from .llm import LLM, LlmError, LlmRequest, ToolResult, ToolSpec, Turn
+from .llm import LLM, LlmError, LlmRequest, ToolResult, ToolSpec, Turn, Usage
+from .memory import Episode, Fact, InMemoryStore, Line, Memory, MemoryStore
+from .records import RecordError
 
 
 @dataclass(frozen=True)
@@ -44,6 +46,10 @@ TOOLS = (
     ToolSpec("follow", "Follow the player.", NO_ARGS),
     ToolSpec("stay_here", "Stay where you are (you hide nearby and keep yourself busy).", NO_ARGS),
     ToolSpec("hide", "Take cover near where you are, and stay hidden.", NO_ARGS),
+    ToolSpec("remember", "Keep something in your memory for a long time: a name, a promise, something "
+                         "that happened, something about the player. One short sentence, in your own words.",
+             {"type": "object", "properties": {"text": {"type": "string", "description": "What to remember."}},
+              "required": ["text"], "additionalProperties": False}),
 )
 
 # Tool name -> game command (docs/protocol.md).
@@ -66,7 +72,16 @@ How to act:
 - Each player message comes with <game_state>: your situation right now
   (your orders, position, alert = how scared you are from 0 to 100, ...).
   Let it colour what you say, but don't recite it.
+- Use remember for what you'd still want to know in a week: names, promises,
+  what happened, what the player told you about themselves. Not small talk.
 """
+
+# Folding a closed chunk of conversation into an episode of his memory.
+FOLD_SYSTEM = """You keep the memories of {name}, a child surviving a zombie apocalypse with an
+adult, {player}. You are given a conversation between them. Write what {name}
+will remember of it: in the first person, as {name}, in two to five short
+sentences. Keep names, promises, plans, what happened and how {name} felt.
+Leave out small talk. Write only the memory."""
 
 REFUSAL_LINE = "I... don't want to talk about that."
 DISTRACTED_LINE = "Huh? Sorry, I wasn't listening."  # the model could not be reached
@@ -101,32 +116,49 @@ def name_from_persona(persona: str) -> str | None:
     return match.group(1) if match else None
 
 
+def time_label(state_time: dict | None, hours: float) -> str:
+    """How the game shows the time: "day 2, 13:05" (else the day, from world hours)."""
+    if state_time and "day" in state_time:
+        return f"day {state_time['day']}, {int(state_time.get('hour', 0)):02d}:{int(state_time.get('minute', 0)):02d}"
+    return f"day {int(hours // 24) + 1}"
+
+
 class TalkingMind:
-    """The child's mind on an LLM (through the LLM port).
+    """The child's mind on an LLM (through the LLM port), with a memory per save.
 
     One request per thing the player says. The child answers by calling tools,
     which become game commands; the results ("done") go back at the start of
     the next user turn. The conversation is append-only (cache-friendly, and
-    providers like Claude need their turns unchanged); after max_exchanges it
-    starts fresh.
+    providers like Claude need their turns unchanged).
+
+    It runs in chunks: the system prompt (persona, rules, then his memories)
+    stays the same for a whole chunk, so the cache keeps hitting. A chunk
+    closes after max_exchanges, on another save, an older save, or his
+    death or respawn: its lines are folded into an episode of his memory (one
+    LLM call), and the next chunk starts with them.
     """
 
     def __init__(self, llm: LLM, persona: str, log: Callable[[str], None] = print,
-                 max_exchanges: int = 40, name: str | None = None):
+                 max_exchanges: int = 40, name: str | None = None, memory: MemoryStore | None = None):
         self.llm = llm
         self.persona_template = persona
-        self.context: dict = {}
-        self.system = self.build_system()
-        self.name = name or name_from_persona(self.system)
         self.log = log
         self.max_exchanges = max_exchanges
+        self.store: MemoryStore = memory if memory is not None else InMemoryStore()
+        self.context: dict = {}
         self.status: dict = {}
         self.cost_usd = 0.0
-        self.fresh_conversation()
-
-    def fresh_conversation(self) -> None:
+        self.hours = 0.0
+        self.when = time_label(None, 0.0)
+        self.save_id: str | None = None  # None: the game sent no save id; nothing is kept
+        self.writable = False
+        self.memory = Memory()
+        self.name = name or name_from_persona(render_persona(persona, {}))
+        self.system = self.build_system()
         self.turns: list[Turn] = []
         self.pending: list[ToolResult] = []
+
+    # --- events ---------------------------------------------------------------
 
     def handle(self, event: dict) -> list[Command]:
         kind, data = event.get("type"), event.get("data") or {}
@@ -137,35 +169,125 @@ class TalkingMind:
             self.set_context(data.get("context") or {})
             if self.status.get("present"):
                 return self.introduce()
-        elif kind in ("child_died", "child_despawned", "child_spawned"):
-            self.fresh_conversation()
-            if kind == "child_spawned":
-                return self.introduce()
+        elif kind == "child_died":
+            self.memory.died_at = self.hours
+            self.start_chunk()
+            self.persist()
+        elif kind == "child_despawned":
+            self.start_chunk()
+        elif kind == "child_spawned":
+            if self.memory.died_at is not None:  # a new child: the old one's memory is kept aside
+                self.start_chunk()
+                if self.writable and self.save_id is not None:
+                    self.store.archive(self.save_id)
+                self.memory = Memory()
+                self.persist()
+            self.start_chunk()
+            return self.introduce()
         elif kind == "player_said":
             return self.reply(str(data.get("text", "")), data.get("state") or self.status)
         return []
 
-    def build_system(self) -> str:
-        return render_persona(self.persona_template, self.context).strip() + "\n\n" + RULES
-
     def set_context(self, context: dict) -> None:
-        """A save's context (hello): another save means another conversation."""
-        if context == self.context:
-            return
+        """A game session's context (hello): which save, when, and the persona's values."""
+        old_system = self.system
         self.context = context
-        system = self.build_system()
-        if system != self.system:
-            self.system = system
-            self.fresh_conversation()
+        save_id = context.get("save_id") or None
+        new_save = save_id != self.save_id
+        if new_save:
+            self.switch_save(save_id)
+        hours = context.get("world_hours")
+        went_back = False
+        if isinstance(hours, (int, float)):
+            went_back = hours < self.hours - 0.01
+            self.hours, self.when = float(hours), time_label(None, float(hours))
+            dropped = self.memory.forget_after(self.hours)
+            if dropped:
+                self.log(f"memory: an older save; forgot {dropped} thing(s) from after it")
+                self.persist()
+        if new_save or went_back or self.build_system() != old_system:
+            self.start_chunk()
+
+    def switch_save(self, save_id: str | None) -> None:
+        self.save_id, self.memory, self.writable = save_id, Memory(), save_id is not None
+        if save_id is None:
+            return
+        try:
+            loaded = self.store.load(save_id)
+        except (RecordError, ValueError, OSError) as e:
+            self.log(f"memory: can't read save {save_id}'s memory ({e}); he talks without it, and it is left alone")
+            self.writable = False
+            return
+        if loaded is not None:
+            self.memory = loaded
+            self.log(f"memory: save {save_id}: {len(loaded.episodes)} episode(s), {len(loaded.facts)} fact(s)")
 
     def introduce(self) -> list[Command]:
         """Tell the game his name (it shows it, and names the NPC)."""
         return [Command("set_name", {"name": self.name})] if self.name else []
 
+    # --- chunks and memory --------------------------------------------------------
+
+    def build_system(self) -> str:
+        system = render_persona(self.persona_template, self.context).strip() + "\n\n" + RULES
+        block = self.memory.block()
+        return system + "\n" + block + "\n" if block else system
+
+    def start_chunk(self) -> None:
+        """Close the conversation: fold its lines into memory, start afresh with them."""
+        self.fold()
+        self.system = self.build_system()
+        self.turns = []
+        self.pending = []
+
+    def fold(self) -> None:
+        lines = self.memory.transcript
+        if not lines:
+            return
+        system = FOLD_SYSTEM.format(name=self.child_label(), player=self.player_label())
+        text = "\n".join(f"{line.who}: {line.text}" for line in lines)
+        try:
+            reply = self.llm.complete(LlmRequest(system=system, tools=(), turns=(Turn(role="user", text=text),)))
+        except LlmError as e:
+            self.log(f"memory: folding failed ({e}); the lines wait for the next time")
+            return
+        self.account(reply.usage, "fold")
+        if reply.stop != "done" or not reply.text.strip():
+            self.log(f"memory: folding gave nothing ({reply.stop}); the lines wait for the next time")
+            return
+        self.memory.episodes.append(Episode(reply.text.strip(), lines[0].hours, lines[-1].hours, lines[0].when))
+        self.memory.transcript = []
+        self.persist()
+
+    def persist(self) -> None:
+        if self.writable and self.save_id is not None:
+            try:
+                self.store.save(self.save_id, self.memory)
+            except OSError as e:
+                self.log(f"memory: saving failed: {e}")
+
+    def child_label(self) -> str:
+        return self.name or "The child"
+
+    def player_label(self) -> str:
+        return self.context.get("player_first_name") or "The adult"
+
+    def account(self, u: Usage, what: str) -> None:
+        self.cost_usd += u.cost_usd
+        self.log(f"llm {what}: in {u.input_tokens} (+{u.cache_read_tokens} cached, {u.cache_write_tokens} written) "
+                 f"out {u.output_tokens}, ${u.cost_usd:.4f}, total ${self.cost_usd:.4f}")
+
+    # --- talking ------------------------------------------------------------------
+
     def reply(self, text: str, state: dict) -> list[Command]:
+        hours = state.get("world_hours")
+        if isinstance(hours, (int, float)):
+            self.hours = float(hours)
+        self.when = time_label(state.get("time"), self.hours)
         if len(self.turns) >= 2 * self.max_exchanges:
-            self.fresh_conversation()
-        framed = (f"<game_state>{json.dumps(state, sort_keys=True)}</game_state>\n"
+            self.start_chunk()
+        shown = {k: v for k, v in state.items() if k != "world_hours"}
+        framed = (f"<game_state>{json.dumps(shown, sort_keys=True)}</game_state>\n"
                   f"<player>{text}</player>")
         user = Turn(role="user", text=framed, tool_results=tuple(self.pending))
         try:
@@ -175,14 +297,20 @@ class TalkingMind:
             return [Command("say", {"text": DISTRACTED_LINE})]  # nothing of it is kept
         self.pending = []
         self.turns += [user, reply.assistant_turn]
-        self.cost_usd += reply.usage.cost_usd
-        u = reply.usage
-        self.log(f"llm: in {u.input_tokens} (+{u.cache_read_tokens} cached, {u.cache_write_tokens} written) "
-                 f"out {u.output_tokens}, ${u.cost_usd:.4f}, total ${self.cost_usd:.4f}")
+        self.account(reply.usage, "talk")
+        self.memory.transcript.append(Line(self.player_label(), text, self.hours, self.when))
         if reply.stop == "refused":
+            self.persist()
             return [Command("say", {"text": REFUSAL_LINE})]
         commands = []
         for call in reply.tool_calls:
+            if call.name == "remember":
+                fact = str(call.args.get("text", "")).strip()
+                if fact:
+                    self.memory.facts.append(Fact(fact, self.hours, self.when))
+                    self.log(f"memory: remembered {fact!r}")
+                self.pending.append(ToolResult(call.id, "remembered"))
+                continue
             make = TOOL_COMMANDS.get(call.name)
             if make is None:
                 self.pending.append(ToolResult(call.id, f"unknown tool {call.name}", is_error=True))
@@ -191,4 +319,8 @@ class TalkingMind:
             self.pending.append(ToolResult(call.id, "done"))
         if not any(c.action == "say" for c in commands) and reply.text.strip():
             commands.insert(0, Command("say", {"text": reply.text.strip()}))
+        for c in commands:
+            if c.action == "say" and c.args.get("text"):
+                self.memory.transcript.append(Line(self.child_label(), c.args["text"], self.hours, self.when))
+        self.persist()
         return commands
