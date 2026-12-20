@@ -7,7 +7,8 @@
 --   world: snapshot()                          -> WorldPort snapshot (see Child.lua)
 --   body:  exists(), spawnNearPlayer(), adoptLoaded() -> bool, despawn(),
 --          release() (he died: let go of the body), apply(intent), say(text)
---   store: loadOrders() -> orders | nil, saveOrders(orders)
+--   store: loadOrders() -> orders | nil, saveOrders(orders),
+--          loadMood() -> mood | nil, saveMood(mood | nil)
 --   log:   function(message)
 
 require "COA/domain/Child"
@@ -36,15 +37,21 @@ function ChildService.new(ports, opts)
   return s
 end
 
--- Another personality for the child, keeping his orders (a stay point too).
+-- Another personality for the child, keeping his orders (a stay point too)
+-- and his mood.
 function ChildService:setTemplate(template)
   self.template = template
-  self.child = self:newChild(self.child:orders())
+  self.child = self:newChild(self.child:orders(), self.child:moodState())
   self.log("template: " .. tostring(template.name))
 end
 
-function ChildService:newChild(orders)
-  return Child.new({ template = self.template, random = self.random, orders = orders })
+function ChildService:newChild(orders, mood)
+  return Child.new({ template = self.template, random = self.random, orders = orders, mood = mood })
+end
+
+-- His mood, to show (see COA/domain/Mood).
+function ChildService:mood()
+  return self.child:mood()
 end
 
 function ChildService:saveOrders()
@@ -56,6 +63,7 @@ end
 function ChildService:forget()
   self.child = self:newChild()
   self.store:saveOrders({ kind = "none" })
+  self.store:saveMood(nil)
   self.savedOrders = nil
 end
 
@@ -69,7 +77,7 @@ end
 -- A body came back from the save: give it its saved orders.
 function ChildService:adoptLoaded()
   if not self.body:adoptLoaded() then return false end
-  self.child = self:newChild(self.store:loadOrders())
+  self.child = self:newChild(self.store:loadOrders(), self.store:loadMood())
   self.savedOrders = self.child:orders()
   self.log("back from the save, orders " .. tostring(self.savedOrders.kind))
   return true
@@ -111,6 +119,7 @@ function ChildService:tick()
   self.body:apply(self.lastIntent)
   local now = self.child:orders()
   if not self.savedOrders or not sameOrders(now, self.savedOrders) then self:saveOrders() end
+  self.store:saveMood(self.child:moodState())
 end
 
 COA.App.ChildService = ChildService

@@ -90,7 +90,10 @@ function C.statusLines()
     lines[#lines + 1] = string.format("%s: orders %s   activity %s", tostring(service.template and service.template.name),
       tostring(service:orders().kind), tostring(service.child.activity or "-"))
     lines[#lines + 1] = string.format("posture %s   gait %s", tostring(i.posture), tostring(i.gait))
+    local m = service:mood()
     lines[#lines + 1] = string.format("health %.2f   state %s", npc:getHealth(), npc:getActionStateName())
+    lines[#lines + 1] = string.format("alert %.1f   hope %d   hardship %.1f min (x%.2f)",
+      m.alert, m.hope, m.hardshipMs / 60000, m.efficiency)
   end
   if C.lastError then lines[#lines + 1] = "ERROR " .. C.lastError end
   return lines

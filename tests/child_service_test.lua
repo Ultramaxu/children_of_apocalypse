@@ -37,10 +37,12 @@ local function fakeBody(o)
   return b
 end
 
-local function fakeStore(saved)
-  local s = { orders = saved, saves = 0 }
+local function fakeStore(saved, mood)
+  local s = { orders = saved, mood = mood, saves = 0 }
   function s:loadOrders() return self.orders end
   function s:saveOrders(o) self.orders = o; self.saves = self.saves + 1 end
+  function s:loadMood() return self.mood end
+  function s:saveMood(m) self.mood = m end
   return s
 end
 
@@ -161,6 +163,37 @@ describe("ChildService", function()
     eq(s:orders().kind, "stay", "orders kept")
     eq(body.applied[1].move.kind, "hide", "staying the cautious way")
     eq(s.child.template.name, "cautious_smart", "template")
+  end)
+
+  it("saves his mood each tick, and restores it with a loaded body", function()
+    local Templates = require "COA/domain/Templates"
+    local store = fakeStore({ kind = "stay" }, { alert = 60, hope = 50, hardshipMs = 99 })
+    local s = ChildService.new({ world = fakeWorld(snapshot()), body = fakeBody({ loaded = true }), store = store },
+                               { template = Templates.cautious_smart, random = function() return 0.5 end })
+    s:adoptLoaded()
+    eq(s:mood().alert, 60, "restored")
+    s:tick()
+    eq(store.mood.hardshipMs, 99, "saved")
+  end)
+
+  it("keeps his mood when switching template", function()
+    local Templates = require "COA/domain/Templates"
+    local store = fakeStore({ kind = "stay" }, { alert = 70, hope = 50, hardshipMs = 0 })
+    local s = ChildService.new({ world = fakeWorld(snapshot()), body = fakeBody({ loaded = true }), store = store },
+                               { template = Templates.basic, random = function() return 0.5 end })
+    s:adoptLoaded()
+    s:setTemplate(Templates.cautious_smart)
+    eq(s:mood().alert, 70)
+  end)
+
+  it("forgets his mood when he dies", function()
+    local world = fakeWorld(snapshot())
+    local store = fakeStore({ kind = "stay" }, { alert = 70, hope = 50, hardshipMs = 5 })
+    local s = ChildService.new({ world = world, body = fakeBody({ loaded = true }), store = store })
+    s:adoptLoaded()
+    world.snap = snapshot({ dead = true })
+    s:tick()
+    eq(store.mood, nil)
   end)
 
   it("ignores orders and speech while there is no child", function()

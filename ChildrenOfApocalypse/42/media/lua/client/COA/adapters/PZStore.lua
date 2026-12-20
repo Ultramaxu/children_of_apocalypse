@@ -1,6 +1,6 @@
 -- COA/adapters/PZStore.lua
--- Store adapter: the child's orders in the save's global ModData. (His body
--- is saved separately, by Java NpcStore.)
+-- Store adapter: the child's orders and mood in the save's global ModData.
+-- (His body is saved separately, by Java NpcStore.)
 
 COA = COA or {}
 COA.Adapters = COA.Adapters or {}
@@ -26,6 +26,18 @@ function PZStore:saveOrders(orders)
   local copy = {}
   for k, v in pairs(orders) do copy[k] = v end
   ModData.getOrCreate(KEY).orders = copy
+end
+
+function PZStore:loadMood()
+  local saved = ModData.getOrCreate(KEY).mood
+  if type(saved) ~= "table" then return nil end
+  return { alert = saved.alert, hope = saved.hope, hardshipMs = saved.hardshipMs }
+end
+
+function PZStore:saveMood(mood)
+  local data = ModData.getOrCreate(KEY)
+  if not mood then data.mood = nil; return end
+  data.mood = { alert = mood.alert, hope = mood.hope, hardshipMs = mood.hardshipMs }
 end
 
 COA.Adapters.PZStore = PZStore

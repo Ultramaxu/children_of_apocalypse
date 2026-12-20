@@ -41,6 +41,9 @@ local CautiousSmart = Base:extend({
   },
 })
 
+-- Sightings and damage raise his alert, and hardship wears him down.
+CautiousSmart.MOOD_RULES = { sightings = true, damage = true, hardship = true }
+
 function CautiousSmart:onOrder(c, o)
   Base.onOrder(self, c, o)
   c.fleeing = nil         -- { repathAt } while he runs from a zombie

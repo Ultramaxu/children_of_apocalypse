@@ -54,7 +54,8 @@ local function zombiesNear(npc)
     local dx, dy = math.abs(z:getX() - cx), math.abs(z:getY() - cy)
     if not z:isDead() and dx <= ZOMBIE_RANGE and dy <= ZOMBIE_RANGE then
       local seen = dx <= SIGHT_TEST_RANGE and dy <= SIGHT_TEST_RANGE and npc:CanSee(z)
-      list[#list + 1] = { x = z:getX(), y = z:getY(), z = z:getZ(), seen = seen }
+      -- id: tells zombies apart for as long as they exist
+      list[#list + 1] = { id = tostring(z), x = z:getX(), y = z:getY(), z = z:getZ(), seen = seen }
     end
   end
   return list
@@ -65,6 +66,19 @@ end
 local function hearingOf(npc)
   local ok, v = pcall(function() return npc:getDetectionRange() end)
   return ok and v or nil
+end
+
+-- Damage this tick: his overall body health dropped. From a zombie if the
+-- one that attacked him last is a zombie still within reach, else "other".
+function PZWorld:hurtThisTick(npc)
+  local health = npc:getBodyDamage():getOverallBodyHealth()
+  local before = self.health
+  self.health = health
+  if not before or health >= before - 0.01 then return {} end
+  local attacker = npc:getAttackedBy()
+  local byZombie = attacker and instanceof(attacker, "IsoZombie")
+    and math.abs(attacker:getX() - npc:getX()) <= 3 and math.abs(attacker:getY() - npc:getY()) <= 3
+  return { { source = byZombie and "zombie" or "other" } }
 end
 
 local function panicOf(npc)
@@ -90,6 +104,7 @@ function PZWorld:snapshot()
       dead = npc:isDead(),
       panic = panicOf(npc),
       hearing = hearingOf(npc),
+      hurt = self:hurtThisTick(npc),
       path = self.body:currentPath(),
     },
     zombies = zombiesNear(npc),

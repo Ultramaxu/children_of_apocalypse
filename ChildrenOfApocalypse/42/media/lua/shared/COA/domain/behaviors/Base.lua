@@ -17,14 +17,16 @@
 --   function Mine:posture(c, w) ... end     -- may call Base.posture(self, c, w)
 -- Hooks: buildTree, follow, stay, sit, hide, goto (the order actions),
 -- onAbort (an order action was interrupted), posture, windowDecision,
--- onOrder, decide. A behaviour keeps no state of its own: the state lives on
+-- onOrder, decide, MOOD_RULES / updateMood (COA/domain/Mood). A behaviour keeps no state of its own: the state lives on
 -- the child (c), so one behaviour serves any number of children.
 --
 -- The snapshot (w) and intent formats are described in COA/domain/Child.lua.
 
 require "COA/domain/Geo"
+require "COA/domain/Mood"
 require "COA/domain/bt/BT"
 local Geo = COA.Domain.Geo
+local Mood = COA.Domain.Mood
 local BT = COA.Domain.BT
 
 COA.Domain.Behaviors = COA.Domain.Behaviors or {}
@@ -83,8 +85,21 @@ function Base:onOrder(c, o)
   c.avoidedWindow = nil -- the window climb he decided against
 end
 
+-- How panicked he is, for decisions: his own alert or the game's panic,
+-- whichever is higher.
+function Base:panic(c, w)
+  return math.max(c.moodData.alert, w.child.panic or 0)
+end
+
 function Base:isPanicked(c, w)
-  return (w.child.panic or 0) >= c.cfg.panicThreshold
+  return self:panic(c, w) >= c.cfg.panicThreshold
+end
+
+-- Which mood rules apply. The basic child: none rise his alert (it only decays).
+Base.MOOD_RULES = { sightings = false, damage = false, hardship = false }
+
+function Base:updateMood(c, w)
+  Mood.update(c.moodData, w, self.MOOD_RULES)
 end
 
 -- The orders a behaviour handles, each by the method of the same name.
@@ -139,6 +154,7 @@ end
 -- they did not set comes from posture().
 function Base:decide(c, w)
   if w.child.dead then return { gait = "walk", posture = "stand" } end
+  self:updateMood(c, w)
   local intent = { gait = "walk" }
   c.running = c.running and c.ord.kind == "follow"
   BT.run(self:tree(), c, w, intent)

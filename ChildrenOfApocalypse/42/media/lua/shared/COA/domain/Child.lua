@@ -13,10 +13,11 @@
 --   { now = ms,
 --     player = { x, y, z, sneaking,
 --                lastWindow = nil | { x, y, z, north, safe, at } },
---     child  = { x, y, z, walking, dead, panic,
+--     child  = { x, y, z, walking, dead, panic,      -- panic: the game's (vanilla) panic
 --                hearing,                           -- tiles he hears through walls
+--                hurt = { { source }, ... },        -- damage this tick: "zombie" | "other"
 --                path = { { x, y, z }, ... } },     -- his current path (empty: none yet)
---     zombies = { { x, y, z, seen }, ... } }         -- living zombies near him;
+--     zombies = { { id, x, y, z, seen }, ... } }     -- living zombies near him;
 --                                                    -- seen: in his line of sight
 --   lastWindow: the last window the player climbed through. (x, y) is the
 --   window's tile; north = on the tile's north edge (between y-1 and y), else
@@ -42,8 +43,10 @@
 --   avoid = { { x, y }, ... }: target tiles already rejected: pick another.
 
 require "COA/domain/Geo"
+require "COA/domain/Mood"
 require "COA/domain/behaviors/Base"
 local Geo = COA.Domain.Geo
+local Mood = COA.Domain.Mood
 local Base = COA.Domain.Behaviors.Base
 
 local Child = {}
@@ -52,6 +55,7 @@ Child.__index = Child
 -- opts: { template = a behaviour (COA/domain/Templates; default: the basic child),
 --         config = overrides of the behaviour's settings,
 --         orders = saved orders,
+--         mood = saved mood (moodState()),
 --         random = function() -> [0, 1) (default math.random, which PZ's Kahlua
 --                  does not have: the game injects ZombRandFloat; tests fix it) }
 function Child.new(opts)
@@ -65,8 +69,21 @@ function Child.new(opts)
   for k, v in pairs(opts.config or {}) do c.cfg[k] = v end
   c.running = false
   c.stance = "stand"
+  c.moodData = Mood.new(opts.mood)
   c:order(Child.restoreOrders(opts.orders))
   return c
+end
+
+-- His mood, to show: { alert, hope, efficiency, hardshipMs }.
+function Child:mood()
+  local m = self.moodData
+  return { alert = m.alert, hope = m.hope, hardshipMs = m.hardshipMs,
+           efficiency = Mood.efficiency(m.hardshipMs) }
+end
+
+-- His mood, to save.
+function Child:moodState()
+  return Mood.state(self.moodData)
 end
 
 -- Saved orders back to live ones: an unfinished goto becomes stay.
