@@ -184,11 +184,12 @@ local function tick()
   local npc = B.npc
   if not npc then return end
   if npc:isDead() then
-    if B.mode ~= "dead" then
-      log("he died")
-      if coaNpcUnregister then coaNpcUnregister(npc) end
-      setMode("dead")
-    end
+    -- Vanilla takes it from here: a corpse, and if he was infected, a zombie.
+    log("he died")
+    if coaNpcUnregister then coaNpcUnregister(npc) end
+    B.npc = nil
+    B.goal = nil
+    setMode("dead")
     return
   end
   if B.mode == "follow" then

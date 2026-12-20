@@ -26,6 +26,10 @@ import zombie.iso.IsoWorld;
  * player: new IsoPlayer(cell), then load(). A body whose square is not loaded
  * yet waits in pending until placePending() finds it.
  *
+ * Java state outlives a game: going back to the menu and loading another save
+ * keeps the JVM. So loadAll() starts from scratch, and saveAll() only writes
+ * NPCs that are in the current world.
+ *
  * File: int magic, int format, int worldVersion, int count, then per NPC:
  * float x, y, z, int length, length bytes of IsoPlayer.save.
  */
@@ -54,8 +58,9 @@ public class NpcStore {
     public static int saveAll() {
         List<byte[]> blobs = new ArrayList<>();
         List<float[]> positions = new ArrayList<>();
+        IsoCell world = IsoWorld.instance.getCell();
         for (IsoPlayer npc : Npcs.all) {
-            if (npc.isDead()) continue;
+            if (npc.isDead() || !world.getObjectList().contains(npc)) continue;
             saveOne(npc).ifPresent(blob -> {
                 blobs.add(blob);
                 positions.add(new float[] { npc.getX(), npc.getY(), npc.getZ() });
@@ -111,6 +116,8 @@ public class NpcStore {
     /** Lua, at game start: read the file and place what can be placed. */
     @LuaMethod(name = "coaNpcLoadAll", global = true)
     public static int loadAll() {
+        // A new game: forget NPCs and pending bodies from any earlier game in this JVM.
+        Npcs.all.clear();
         pending.clear();
         File f = file();
         if (!f.exists()) return 0;

@@ -21,6 +21,9 @@ attack flags onto the NPC every frame). B42 animals (`IsoAnimal`) are also
 
 ### What works
 
+- Dies the vanilla way: bitten, he died and rose as a zombie. Vanilla's
+  `IsoPlayer.OnDeath` only runs the "you died" parts for local players.
+
 - Follows, runs when far behind, takes stairs (`COA_Body.lua`).
 
 - Survives save and load with position and injuries (`NpcStore.java`).
@@ -83,6 +86,11 @@ doors, fences, pathfinding) with two small fixes, so A was not needed.
   despawn, with live status.
 
 ## Gotchas
+
+- Java state outlives a game: back to the menu and into another save keeps
+  the JVM. NPCs from the first save were still registered and got saved into
+  the second. `NpcStore.loadAll` now starts from scratch, and `saveAll` only
+  writes NPCs in the current world.
 
 - ZombieBuddy inlines patch code into the game class: everything a patch calls
   must be `public`, and patch bodies need try/catch (an exception there breaks
