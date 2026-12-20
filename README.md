@@ -70,9 +70,9 @@ real presence in the world that survives saving and loading.
       own `IsoPlayer.save` into the save folder, his mode in ModData
 - [ ] Not hostile: zombies don't target him (or he can be bitten, but only
       as a game rule we choose), and he never attacks the player
-- [ ] Follow the player at a set distance, run when the player runs
-      *(written in `COA_Body.lua`, being tested)*
-- [ ] Pathfinding: doors, windows, stairs, getting unstuck
+- [x] Follow the player at a set distance, run when the player runs
+- [ ] Pathfinding: doors, windows, stairs, getting unstuck *(doors, fences
+      and stairs work; windows and getting unstuck not tested)*
 - [ ] Action primitives that Lua exposes: `follow`, `stay`, `go_to(x,y,z)`,
       `sit`, `hide`, `say(text)` (a speech bubble)
 - [ ] Death and loss handled cleanly: no ghost bodies, no duplicates after reload
