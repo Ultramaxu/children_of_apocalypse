@@ -52,7 +52,7 @@ core. The model and look (phase 6) can run in parallel with them in Blender.
 ### Phase 0: Scaffold and tools (done)
 
 - [x] Repo, B42 mod layout, `mod.info`, entry stub
-- [ ] Blender + Blender MCP installed and connected to Claude Code
+- [x] Blender + Blender MCP installed and connected to Claude Code
 - [ ] Mod symlinked into `~/Zomboid/mods/`, and the load line seen in `console.txt`
 
 ### Phase 1: The body
