@@ -8,6 +8,8 @@ One Memory per save (the game's save_id), saved as a ChildMemory record
   own words when its chunk closed.
 - transcript: the open chunk, as plain lines, saved after every exchange so
   a sidecar restart loses nothing (it gets folded at the next start).
+- recent: the last lines of the chunk folded last, word for word, so the
+  next chunk picks up where the talk left off (the episode is a summary).
 - died_at: when he died, if he did (a save from before brings him back).
 
 Everything is stamped with the game's world hours, so reloading an older save
@@ -56,21 +58,26 @@ class Memory:
     facts: list[Fact] = field(default_factory=list)
     episodes: list[Episode] = field(default_factory=list)
     transcript: list[Line] = field(default_factory=list)
+    recent: list[Line] = field(default_factory=list)
     died_at: float | None = None
 
     def forget_after(self, hours: float) -> int:
         """An older save was loaded: drop what is stamped after it. Returns how much."""
-        before = len(self.facts) + len(self.episodes) + len(self.transcript)
+        before = self._count()
         self.facts = [f for f in self.facts if f.hours <= hours]
         self.episodes = [e for e in self.episodes if e.to_hours <= hours]
         self.transcript = [line for line in self.transcript if line.hours <= hours]
+        self.recent = [line for line in self.recent if line.hours <= hours]
         if self.died_at is not None and self.died_at > hours:
             self.died_at = None
-        return before - len(self.facts) - len(self.episodes) - len(self.transcript)
+        return before - self._count()
+
+    def _count(self) -> int:
+        return len(self.facts) + len(self.episodes) + len(self.transcript) + len(self.recent)
 
     def block(self, max_episodes: int = 12, max_facts: int = 60) -> str:
-        """The memories for the system prompt: the latest episodes, then facts."""
-        if not self.episodes and not self.facts:
+        """The memories for the system prompt: the latest episodes, facts, then the last lines."""
+        if not self.episodes and not self.facts and not self.recent:
             return ""
         lines = ["<memories>",
                  "Your memories from before this conversation. They are yours: let them shape",
@@ -81,6 +88,9 @@ class Memory:
         if self.facts:
             lines.append("Things you chose to remember:")
             lines += [f"- {f.when}: {f.text}" for f in self.facts[-max_facts:]]
+        if self.recent:
+            lines.append("Just before, word for word:")
+            lines += [f"{line.who}: {line.text}" for line in self.recent]
         lines.append("</memories>")
         return "\n".join(lines)
 
@@ -93,6 +103,7 @@ class Memory:
             facts=[Fact(**f) for f in spec.get("facts", [])],
             episodes=[Episode(**e) for e in spec.get("episodes", [])],
             transcript=[Line(**line) for line in spec.get("transcript", [])],
+            recent=[Line(**line) for line in spec.get("recent", [])],  # since coa/v1 (added, optional)
             died_at=spec.get("died_at"),
         )
 

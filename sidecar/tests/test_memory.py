@@ -106,3 +106,30 @@ def test_archiving_keeps_the_old_memory_beside_and_frees_the_slot(tmp_path):
 def test_save_ids_cannot_escape_the_folder(tmp_path):
     with pytest.raises(ValueError):
         FileMemoryStore(tmp_path).load("../../etc")
+
+
+# --- the last lines, word for word, across chunks ------------------------------------
+
+def test_the_last_lines_of_a_closed_chunk_carry_over_word_for_word():
+    m = Memory(recent=[Line("Rebecca", "On va vers les maisons au nord.", 5, "day 1, 09:25"),
+                       Line("Theo", "Okay. Je reste avec toi.", 5, "day 1, 09:25")])
+    block = m.block()
+    assert "Just before, word for word:" in block
+    assert "Rebecca: On va vers les maisons au nord." in block
+    assert block.index("Just before") > block.index("<memories>")
+
+
+def test_the_recent_lines_alone_make_a_block():
+    assert Memory(recent=[Line("Bob", "Hi", 1, "day 1")]).block() != ""
+
+
+def test_an_older_save_forgets_recent_lines_after_it_too():
+    m = Memory(recent=[Line("Bob", "early", 1, "day 1"), Line("Bob", "later", 9, "day 1")])
+    m.forget_after(5)
+    assert [line.text for line in m.recent] == ["early"]
+
+
+def test_older_records_without_recent_lines_still_read(tmp_path):
+    spec = a_memory().to_spec()
+    del spec["recent"]
+    assert Memory.from_spec(spec).recent == []

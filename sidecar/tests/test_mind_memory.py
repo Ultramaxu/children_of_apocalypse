@@ -188,3 +188,24 @@ def test_a_memory_from_a_newer_sidecar_is_left_alone():
     m.handle(hello())
     assert m.handle(said("Hi")) == [Command("say", {"text": "Hi."})], "he still talks"
     assert store.saved == [], "and never overwrites it"
+
+
+def test_closing_a_chunk_keeps_its_last_lines_word_for_word():
+    llm = FakeLLM(*[([("say", {"text": f"answer {i}"})], "", "done") for i in range(8)],
+                  ([], "We talked a lot.", "done"), ([], "", "done"))
+    m, store = make(llm, max_exchanges=8, carry_lines=4)
+    m.handle(hello())
+    for i in range(8):
+        m.handle(said(f"line {i}"))
+    m.handle(said("and now?"))  # the chunk closes first
+    memory = store.load("s1")
+    assert [line.text for line in memory.recent] == ["line 6", "answer 6", "line 7", "answer 7"]
+    system = talks(llm)[-1].system
+    assert "Bob: line 7" in system and "Theo: answer 7" in system
+    assert "line 5" not in system
+
+
+def test_the_rules_ask_him_to_remember_plans():
+    from coa_sidecar.minds import RULES, TOOLS
+    remember = next(t for t in TOOLS if t.name == "remember")
+    assert "plan" in RULES and "plan" in remember.description

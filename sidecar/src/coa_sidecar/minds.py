@@ -46,8 +46,9 @@ TOOLS = (
     ToolSpec("follow", "Follow the player.", NO_ARGS),
     ToolSpec("stay_here", "Stay where you are (you hide nearby and keep yourself busy).", NO_ARGS),
     ToolSpec("hide", "Take cover near where you are, and stay hidden.", NO_ARGS),
-    ToolSpec("remember", "Keep something in your memory for a long time: a name, a promise, something "
-                         "that happened, something about the player. One short sentence, in your own words.",
+    ToolSpec("remember", "Keep something in your memory for a long time: a plan or goal (where you're "
+                         "going, what you'll do there), a promise, a name, something that happened, something "
+                         "about the player. One short sentence, in your own words, in the language you speak.",
              {"type": "object", "properties": {"text": {"type": "string", "description": "What to remember."}},
               "required": ["text"], "additionalProperties": False}),
 )
@@ -72,8 +73,11 @@ How to act:
 - Each player message comes with <game_state>: your situation right now
   (your orders, position, alert = how scared you are from 0 to 100, ...).
   Let it colour what you say, but don't recite it.
-- Use remember for what you'd still want to know in a week: names, promises,
-  what happened, what the player told you about themselves. Not small talk.
+- Use remember, in the same turn, for what you'd still want to know in a
+  week: plans and goals (where you're going, what you'll do there),
+  promises, names, what happened, what the player told you about
+  themselves. Not small talk. When a plan changes or is done, remember that too.
+- Your memories from before this conversation, if any, are in <memories>.
 """
 
 # Folding a closed chunk of conversation into an episode of his memory.
@@ -135,15 +139,18 @@ class TalkingMind:
     stays the same for a whole chunk, so the cache keeps hitting. A chunk
     closes after max_exchanges, on another save, an older save, or his
     death or respawn: its lines are folded into an episode of his memory (one
-    LLM call), and the next chunk starts with them.
+    LLM call), and the next chunk starts with them, and with its last
+    carry_lines lines word for word.
     """
 
     def __init__(self, llm: LLM, persona: str, log: Callable[[str], None] = print,
-                 max_exchanges: int = 40, name: str | None = None, memory: MemoryStore | None = None):
+                 max_exchanges: int = 40, name: str | None = None, memory: MemoryStore | None = None,
+                 carry_lines: int = 6):
         self.llm = llm
         self.persona_template = persona
         self.log = log
         self.max_exchanges = max_exchanges
+        self.carry_lines = carry_lines  # the last lines of a closed chunk, kept word for word
         self.store: MemoryStore = memory if memory is not None else InMemoryStore()
         self.context: dict = {}
         self.status: dict = {}
@@ -256,6 +263,7 @@ class TalkingMind:
             self.log(f"memory: folding gave nothing ({reply.stop}); the lines wait for the next time")
             return
         self.memory.episodes.append(Episode(reply.text.strip(), lines[0].hours, lines[-1].hours, lines[0].when))
+        self.memory.recent = lines[-self.carry_lines:] if self.carry_lines > 0 else []
         self.memory.transcript = []
         self.persist()
 
