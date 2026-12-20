@@ -44,6 +44,144 @@ sidecar/                  the Python "mind" (not written yet)
 blender/                  .blend source files for models
 ```
 
+## Plan
+
+Each phase ends with something you can play and test. Phases 1 to 4 are the
+core. The model and look (phase 6) can run in parallel with them in Blender.
+
+### Phase 0: Scaffold and tools (done)
+
+- [x] Repo, B42 mod layout, `mod.info`, entry stub
+- [ ] Blender + Blender MCP installed and connected to Claude Code
+- [ ] Mod symlinked into `~/Zomboid/mods/`, and the load line seen in `console.txt`
+
+### Phase 1: The body
+
+The hardest part, and everything else depends on it. The child must be a
+real presence in the world that survives saving and loading.
+
+- [ ] **Spike: choose the body tech.** In B42, NPC mods usually build the
+      body from a zombie and override its behavior. The other option is an
+      extra `IsoPlayer`/survivor. Prototype both for a day, then pick.
+      Criteria: zombies ignore him, he can't hurt the player, animations,
+      pathfinding, and saving.
+- [ ] Spawn him near the player in a new game. Respawn him on load from saved
+      state (position, health, outfit), stored in global ModData
+- [ ] Not hostile: zombies don't target him (or he can be bitten, but only
+      as a game rule we choose), and he never attacks the player
+- [ ] Follow the player at a set distance, run when the player runs
+- [ ] Pathfinding: doors, windows, stairs, getting unstuck
+- [ ] Action primitives that Lua exposes: `follow`, `stay`, `go_to(x,y,z)`,
+      `sit`, `hide`, `say(text)` (a speech bubble)
+- [ ] Death and loss handled cleanly: no ghost bodies, no duplicates after reload
+
+**Done when:** he follows you across a town, through doors and up stairs,
+and is still there, unchanged, after quitting and loading.
+
+### Phase 2: The bridge (game ↔ sidecar)
+
+- [ ] JSONL protocol through `~/Zomboid/Lua/`:
+  - `coa_out.jsonl` (game → mind): `{id, t, type, data}` events
+  - `coa_in.jsonl` (mind → game): `{id, reply_to, action, args}` commands
+- [ ] Lua: append events, poll commands every ~0.5 s of real time, apply
+      each once (track the last applied `id`), truncate when consumed
+- [ ] Heartbeat both ways. If the mind goes quiet he falls back to
+      built-in lines and simple behavior, with no errors and no stalls
+- [ ] Sidecar skeleton (Python + uv): tail the events, dispatch them, write
+      commands. An echo mode for testing without an LLM
+- [ ] Pause awareness: no events while the game is paused, and stale
+      commands are dropped
+
+**Done when:** an event raised in the game reaches the sidecar and a
+command comes back and runs, with the sidecar started, stopped, and
+restarted mid-game.
+
+### Phase 3: Talking
+
+- [ ] A text box to talk to him (the single-player chat is hidden, so we
+      add our own small UI with a hotkey)
+- [ ] An LLM adapter in the sidecar: one interface, Claude first, local
+      models (e.g. Ollama) later
+- [ ] A persona file: name, age, personality, backstory, way of speaking
+- [ ] A state snapshot sent with every request: time, weather, his needs and
+      mood, where you are, nearby danger, home set or not
+- [ ] Tool use: the LLM answers by calling `say`, `follow`, `stay`,
+      `go_to`, ... never with raw text the game has to parse
+- [ ] A "…" bubble while he's thinking. Short, kid-sized replies
+
+**Done when:** you can chat with him in your own words, he answers in
+character, and he can be told "wait here" and "come on".
+
+### Phase 4: Memory and places
+
+The reason for an LLM-first design: plain-language instructions that stick.
+
+- [ ] **Home.** "This will be our home now" → `set_home` (current
+      building). Shown on the map. He can go home by himself (when told, or
+      when scared and close enough)
+- [ ] **Places to avoid.** "Best stay clear of the mall" → `add_avoid_area`.
+      Lua checks the distance on a timer. Crossing the edge sends an event,
+      and he reminds you in his own words (with a built-in line if the mind is
+      offline)
+- [ ] **Resolving places.** The game sends known places (the current
+      building, recent ones and their room types, home, map marks). The LLM
+      picks one or asks "Which mall?"
+- [ ] **Memory store** in the sidecar, one per save: facts, places,
+      promises, a running summary of talks. The relevant parts go into each prompt
+- [ ] Memory survives restarting the game, and stays in step with the save
+      (a save id, plus the game day, to catch a reload of an older save)
+
+**Done when:** you set a home and an area to avoid, quit, come back days
+later, and he still remembers both, and acts on them.
+
+### Phase 5: A life of his own
+
+- [ ] Needs: hunger, thirst, sleep, fear, boredom (simulated in Lua)
+- [ ] Events that wake the mind on their own (with limits): he's hungry, it's
+      thundering, a zombie got close, you were hurt, you came back after a long time
+- [ ] Simple autonomy at home: wander between rooms, sleep at night, hide
+      when there's danger
+- [ ] **Budget:** a cap on LLM calls per in-game hour and per real-time day,
+      shown in a debug panel with the cost so far
+
+### Phase 6: The look (Blender, can run in parallel)
+
+- [ ] Study how B42 builds characters: the shared adult skeleton, how
+      clothing and models attach, which formats it accepts (`.glb`/`.fbx`/`.X`)
+- [ ] A child body: scale or retarget the skeleton, and check that the
+      vanilla animations still look right
+- [ ] Textures (skin, hair), a few outfits
+- [ ] Fix the animations that break at child proportions (climbing, sitting,
+      reaching)
+
+### Phase 7: Polish and release
+
+- [ ] Sandbox options and an in-game settings panel (model, persona, budget)
+- [ ] Sidecar setup that's easy: one command, the API key in `.env`, never in the mod
+- [ ] Docs: install, setup, troubleshooting, privacy (what's sent to the LLM)
+- [ ] Decide on Workshop publishing (the sidecar has to be installed separately)
+
+## Tools the mind can call (draft)
+
+| Tool | What it does |
+|------|--------------|
+| `say(text, mood?)` | Speech bubble (and later a voice) |
+| `follow()` / `stay()` | Follow the player or wait where he is |
+| `go_to(place)` | Walk to a known place or coordinates |
+| `go_home()` | Walk home by himself |
+| `set_home()` | Make the current building home |
+| `add_avoid_area(name, place, radius)` / `remove_avoid_area(name)` | Places to stay away from |
+| `remember(fact)` / `forget(fact)` | Long-term memory (stored in the sidecar) |
+| `emote(kind)` | Small animations: wave, hug, hide, cry, laugh |
+
+## Open questions
+
+- Which body tech? (phase 1 spike)
+- How much does he do without being asked, compared to only reacting? It
+  affects cost
+- Voice: text bubbles only, or local TTS later?
+- Multiplayer: out of scope for now (single player only)
+
 ## Status
 
-Scaffold only.
+Phase 0: scaffold done, tools next.
