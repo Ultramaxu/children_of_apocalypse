@@ -106,4 +106,7 @@ doors, fences, pathfinding) with two small fixes, so A was not needed.
 - ZombieBuddy asks to approve the jar again after every rebuild.
 - The game pauses when its window loses focus (an option); with it on, the
   NPC only moves while the window is focused.
-- Kahlua (the game's Lua) has no `table.maxn` or `table.pack`.
+- Kahlua (the game's Lua) has no `math.random`, `table.maxn` or `table.pack`. The
+  domain gets randomness injected (`ZombRandFloat` in the game). The tests run
+  standard Lua 5.1, so they cannot catch such gaps: check new library calls
+  in the game (`tools/pzlua`).
