@@ -184,8 +184,67 @@ function PZBody:fleeSquare(m)
   return best
 end
 
+-- Free squares within radius of (x, y, z), on that floor.
+local function freeSquaresAround(x, y, z, radius)
+  local cell, list = getCell(), {}
+  for dx = -radius, radius do
+    for dy = -radius, radius do
+      if dx * dx + dy * dy <= radius * radius then
+        local sq = cell:getGridSquare(x + dx, y + dy, z)
+        if sq and sq:isFree(false) then list[#list + 1] = sq end
+      end
+    end
+  end
+  return list
+end
+
+-- How much cover a square has: a wall on an edge counts 2 (a window is no
+-- cover), furniture or anything solid next to it counts 1.
+local function coverOf(sq)
+  local cell, cover = getCell(), 0
+  for _, d in ipairs({ { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }) do
+    local n = cell:getGridSquare(sq:getX() + d[1], sq:getY() + d[2], sq:getZ())
+    if n then
+      if sq:isWallTo(n) and not sq:isWindowTo(n) then
+        cover = cover + 2
+      elseif not n:isFree(false) then
+        cover = cover + 1
+      end
+    end
+  end
+  return cover
+end
+
+-- A hiding spot near the point: the most cover, then the nearest to him.
+function PZBody:hideSquare(m)
+  local npc, best, bestCover, bestD = self.body, nil, -1, nil
+  for _, sq in ipairs(freeSquaresAround(m.x, m.y, m.z, m.radius)) do
+    local cover = coverOf(sq)
+    local d = (sq:getX() - npc:getX()) ^ 2 + (sq:getY() - npc:getY()) ^ 2
+    if cover > bestCover or (cover == bestCover and d < bestD) then
+      best, bestCover, bestD = sq, cover, d
+    end
+  end
+  return best
+end
+
+-- Somewhere else near the point, at random.
+function PZBody:wanderSquare(m)
+  local npc, options = self.body, {}
+  for _, sq in ipairs(freeSquaresAround(m.x, m.y, m.z, m.radius)) do
+    if sq ~= npc:getCurrentSquare() then options[#options + 1] = sq end
+  end
+  if #options == 0 then return nil end
+  return options[ZombRand(#options) + 1]
+end
+
 function PZBody:move(m)
   local npc = self.body
+  if m.kind == "hide" or m.kind == "wander" then
+    local sq = m.kind == "hide" and self:hideSquare(m) or self:wanderSquare(m)
+    if sq then self:walkTo(sq) else self.log(m.kind .. ": no free square near " .. m.x .. "," .. m.y) end
+    return
+  end
   if m.kind == "flee" then
     local sq = self:fleeSquare(m)
     if sq then self:walkTo(sq) else self.log("flee: nowhere to go") end

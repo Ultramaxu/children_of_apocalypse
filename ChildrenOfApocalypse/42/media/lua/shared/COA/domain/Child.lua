@@ -25,6 +25,9 @@
 --             | { kind = "climbWindow", x, y, z, north }  -- climb through that window
 --             | { kind = "flee", x, y, z, anchorX, anchorY, radius } -- away from
 --                 the zombie at (x, y, z), staying within radius of the anchor
+--             | { kind = "hide", x, y, z, radius }   -- a hiding spot near the point:
+--                 by a wall or some cover if possible
+--             | { kind = "wander", x, y, z, radius } -- some free spot near the point
 --             | { kind = "stop" },
 --     gait    = "walk" | "run" | "sprint",
 --     posture = "stand" | "sit" | "crouch",
@@ -58,6 +61,14 @@ Child.DEFAULTS = {
   fleeSafeDistance = 6, -- ...and he stops fleeing once it is this far
   fleeRadius = 10,      -- ...staying within this many tiles of his anchor
   fleeRepathMs = 1000,  -- ...re-aiming at most this often
+  stayRadius = 3,       -- templates that hide: "stay here" keeps within this many tiles
+  activityMinMs = 15000, -- an activity lasts from this...
+  activityMaxMs = 40000, -- ...to this
+  activityWeights = {   -- odds of each activity when not following
+    { name = "wander", weight = 0.4 },
+    { name = "idle", weight = 0.4 },
+    { name = "sit", weight = 0.2 },
+  },
 }
 
 Child.LINES = {
@@ -120,6 +131,47 @@ function Child:order(o)
   self.climbing = nil       -- the window he is climbing through after the player
   self.avoidedWindow = nil  -- the window climb he decided against
   self.fleeing = nil        -- { repathAt } while he runs from a zombie
+  self.activity = nil       -- staying: "wander" | "idle" | "sit"
+  self.nextActivityAt = nil
+  self.backToHiding = false -- staying: go back to the hiding spot (after fleeing)
+end
+
+-- How long the next activity lasts.
+function Child:activityPeriod()
+  local cfg = self.cfg
+  return cfg.activityMinMs + self.random() * (cfg.activityMaxMs - cfg.activityMinMs)
+end
+
+function Child:pickActivity()
+  local r, sum = self.random(), 0
+  for _, a in ipairs(self.cfg.activityWeights) do
+    sum = sum + a.weight
+    if r < sum then return a.name end
+  end
+  return self.cfg.activityWeights[#self.cfg.activityWeights].name
+end
+
+-- "Stay here" for templates that hide: anchor (the tile he is on, if the
+-- orders have no point), hide there, then an activity every so often.
+function Child:stayMove(w)
+  local o, cfg = self.ord, self.cfg
+  if not o.x then
+    o.x, o.y, o.z = math.floor(w.child.x), math.floor(w.child.y), math.floor(w.child.z)
+  end
+  local hide = { kind = "hide", x = o.x, y = o.y, z = o.z, radius = cfg.stayRadius }
+  if self.pendingStop or self.backToHiding or not self.nextActivityAt then
+    self.pendingStop, self.backToHiding = false, false
+    self.activity = "idle"
+    self.nextActivityAt = w.now + self:activityPeriod()
+    return hide
+  end
+  if w.now < self.nextActivityAt then return nil end
+  self.activity = self:pickActivity()
+  self.nextActivityAt = w.now + self:activityPeriod()
+  if self.activity == "wander" then
+    return { kind = "wander", x = o.x, y = o.y, z = o.z, radius = cfg.stayRadius }
+  end
+  return hide -- idle and sit happen at the hiding spot
 end
 
 -- The nearest zombie on his floor, and its distance; nil when there is none.
@@ -148,6 +200,7 @@ function Child:fleeMove(w)
   local z, d = nearestZombie(w)
   if self.fleeing and (not z or d >= cfg.fleeSafeDistance) then
     self.fleeing = nil
+    self.backToHiding = true
     self.lastTarget = nil -- whatever he was doing starts over
     self.repathAt = 0
     self.progress = nil
@@ -252,7 +305,7 @@ end
 function Child:templateCrouch(w)
   if not self.template.crouchLead then return nil end
   local kind = self.ord.kind
-  if kind == "stay" then return "crouch" end
+  if kind == "stay" then return self.activity == "sit" and "sit" or "crouch" end
   if kind ~= "follow" then return nil end
   if not w.player.sneaking then
     self.slip = nil
@@ -403,6 +456,9 @@ function Child:decide(w)
       self.pendingStop = false -- the stop goes out now
     end
     intent.move = move or self:gotoMove(w)
+  elseif kind == "stay" and self.template.hides then
+    self.running = false
+    intent.move = self:stayMove(w)
   else
     self.running = false
     if STAY_KINDS[kind] and self.pendingStop then

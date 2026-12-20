@@ -27,7 +27,7 @@ local BUTTONS = {
   { "Despawn",                function() COA.Child.despawn() end },
 }
 
-local PAD, BTN_H, GAP, LINE_H, STATUS_LINES = 10, 24, 4, 18, 6
+local PAD, BTN_H, GAP, LINE_H, STATUS_LINES = 10, 24, 4, 18, 7
 
 function COADebugPanel:createChildren()
   ISCollapsableWindow.createChildren(self)

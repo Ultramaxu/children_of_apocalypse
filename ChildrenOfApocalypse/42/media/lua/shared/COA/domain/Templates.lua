@@ -23,6 +23,7 @@ Templates.cautious_smart = {
   },
   crouchLead = true,       -- follows the player's lead on crouching; hides crouched when staying
   flees = true,            -- sprints away from close zombies
+  hides = true,            -- "stay here": hides near the point, with activities
 }
 
 COA.Domain.Templates = Templates

@@ -73,8 +73,9 @@ function C.statusLines()
     local dist = math.sqrt((npc:getX() - p:getX()) ^ 2 + (npc:getY() - p:getY()) ^ 2)
     local i = service.lastIntent or {}
     lines[#lines + 1] = string.format("pos %.1f, %.1f, %d   dist %.1f", npc:getX(), npc:getY(), math.floor(npc:getZ()), dist)
-    lines[#lines + 1] = string.format("%s: orders %s   posture %s   gait %s", TEMPLATE.name,
-      tostring(service:orders().kind), tostring(i.posture), tostring(i.gait))
+    lines[#lines + 1] = string.format("%s: orders %s   activity %s", TEMPLATE.name,
+      tostring(service:orders().kind), tostring(service.child.activity or "-"))
+    lines[#lines + 1] = string.format("posture %s   gait %s", tostring(i.posture), tostring(i.gait))
     lines[#lines + 1] = string.format("health %.2f   state %s", npc:getHealth(), npc:getActionStateName())
   end
   if C.lastError then lines[#lines + 1] = "ERROR " .. C.lastError end
