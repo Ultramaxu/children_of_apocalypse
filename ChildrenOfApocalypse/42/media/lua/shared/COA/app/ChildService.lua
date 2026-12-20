@@ -5,16 +5,20 @@
 --
 -- Ports:
 --   world: snapshot()                          -> WorldPort snapshot (see Child.lua)
+--          homeLayout(home) -> layout | nil    (optional) his home's rooms, windows,
+--                                              seats, beds and TVs (Child.lua)
 --   body:  exists(), spawnNearPlayer(), adoptLoaded() -> bool, despawn(),
 --          release() (he died: let go of the body), apply(intent), say(text)
 --   store: loadOrders() -> orders | nil, saveOrders(orders),
 --          loadMood() -> mood | nil, saveMood(mood | nil),
 --          loadPlaces() -> places | nil, savePlaces(places)  (COA/domain/Places)
+--          loadHouseRules() -> rules | nil, saveHouseRules(rules)  (COA/domain/HouseRules)
 --   events: emit(type, data)  (optional) what happens to him, for the mind:
 --           child_spawned, child_despawned, child_died, orders_changed,
 --           entered_avoid_area { name }, and the wakeups (COA/domain/Wakeups:
 --           zombies_many, player_hurt, child_hurt, player_back; sent only
---           while a mind is online)
+--           while a mind is online), broke_rule { id, rule, activity, caught }
+--           (seen breaking a house rule; with no mind online he says a line)
 --   mind:  online() -> bool  (optional) is a mind there to react? If not, he
 --          reacts with a line of his own
 --   log:   function(message)
@@ -23,10 +27,12 @@ require "COA/domain/Child"
 require "COA/domain/Lines"
 require "COA/domain/Places"
 require "COA/domain/Wakeups"
+require "COA/domain/HouseRules"
 local Child = COA.Domain.Child -- by global: PZ's require may not return the module
 local Lines = COA.Domain.Lines
 local Places = COA.Domain.Places
 local Wakeups = COA.Domain.Wakeups
+local HouseRules = COA.Domain.HouseRules
 
 COA.App = COA.App or {}
 
@@ -53,6 +59,8 @@ function ChildService.new(ports, opts)
   s.placesData = nil  -- loaded on first use: at file load, the save's data may not be there yet
   s.insideAreas = nil -- the areas to avoid he is in (names, lower case); nil: not looked yet
   s.wakeups = Wakeups.new()
+  s.rulesData = nil   -- the house rules, loaded on first use (like places)
+  s.secretList = {}   -- rules he broke unseen (this game session), for the mind
   return s
 end
 
@@ -85,6 +93,66 @@ function ChildService:unavoid(name)
   local p, removed = Places.withoutAvoid(self:places(), name)
   if removed then self:changePlaces(p) end
   return removed
+end
+
+-- House rules (COA/domain/HouseRules): what the player told him about home.
+-- They belong to the save, not to one child.
+function ChildService:houseRules()
+  if not self.rulesData then
+    self.rulesData = HouseRules.normalize(self.store.loadHouseRules and self.store:loadHouseRules() or nil)
+  end
+  return self.rulesData
+end
+
+function ChildService:changeHouseRules(r)
+  self.rulesData = r
+  if self.store.saveHouseRules then self.store:saveHouseRules(r) end
+end
+
+-- Returns the rule as kept, or nil and why not.
+function ChildService:addHouseRule(rule)
+  local r, kept, err = HouseRules.with(self:houseRules(), rule)
+  if err then
+    self.log("house rule refused: " .. err)
+    return nil, err
+  end
+  self:changeHouseRules(r)
+  self.log("house rule " .. kept.id .. ": " .. kept.text)
+  return kept, nil
+end
+
+function ChildService:dropHouseRule(id)
+  local r, dropped = HouseRules.without(self:houseRules(), id)
+  if dropped then self:changeHouseRules(r) end
+  return dropped
+end
+
+ChildService.MAX_SECRETS = 5
+
+-- The rules he broke unseen lately: { rule, activity, hour }, oldest first.
+function ChildService:secrets()
+  return self.secretList
+end
+
+-- What he is doing at home (home life), or nil.
+function ChildService:homeActivity()
+  return self.child.homeActivity
+end
+
+-- His news (Child:takeNews): caught breaking a rule, or a secret kept.
+function ChildService:passNews(snap)
+  for _, n in ipairs(self.child:takeNews()) do
+    if n.type == "broke_rule" then
+      if self.mind.online() then
+        self.events:emit("broke_rule", n.data)
+      else
+        self:sayLine("caught")
+      end
+    elseif n.type == "rule_secret" then
+      table.insert(self.secretList, { rule = n.data.rule, activity = n.data.activity, hour = snap.hour })
+      while #self.secretList > ChildService.MAX_SECRETS do table.remove(self.secretList, 1) end
+    end
+  end
 end
 
 -- Has he just come into an area to avoid? Tell the mind, or say it himself.
@@ -209,9 +277,13 @@ function ChildService:tick()
     return
   end
   snap.places = self:places()
+  snap.houseRules = self:houseRules()
+  local home = snap.places.home
+  snap.home = home and self.world.homeLayout and self.world:homeLayout(home) or nil
   self:checkAreas(snap)
   self:checkWakeups(snap)
   self.lastIntent = self.child:decide(snap)
+  self:passNews(snap)
   self.body:apply(self.lastIntent)
   local now = self.child:orders()
   if not self.savedOrders or not sameOrders(now, self.savedOrders) then self:saveOrders() end

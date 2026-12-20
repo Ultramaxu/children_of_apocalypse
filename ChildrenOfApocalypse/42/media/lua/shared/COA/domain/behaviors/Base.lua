@@ -73,6 +73,7 @@ Base.LINES = {
   playerHurt = { "Are you okay?!", "You're bleeding!" },
   childHurt = { "Ow! It hurts!", "Ow..." },
   playerBack = { "You came back!", "You were gone so long." },
+  caught = { "I wasn't doing anything!", "Uh... it's not what it looks like.", "Just five more minutes?" },
 }
 
 -- A new behaviour based on this one: spec = { name, config, LINES, ... }.
@@ -186,7 +187,7 @@ function Base:decide(c, w)
   c.running = c.running and c.ord.kind == "follow"
   BT.run(self:tree(), c, w, intent)
   if not intent.posture then intent.posture = self:posture(c, w) end
-  if intent.posture ~= "sit" then c.stance = intent.posture else c.stance = "stand" end
+  if intent.posture ~= "sit" and intent.posture ~= "sleep" then c.stance = intent.posture else c.stance = "stand" end
   return intent
 end
 

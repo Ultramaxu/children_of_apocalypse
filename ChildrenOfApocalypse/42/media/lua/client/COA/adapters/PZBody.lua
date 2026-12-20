@@ -144,9 +144,12 @@ local function isSitting(npc)
   return npc:isSitOnGround() or npc:isCurrentState(PlayerSitOnGroundState.instance())
 end
 
+-- "sleep": for now he sits on the ground where he is (next to the bed). TODO:
+-- lying on the bed (vanilla ISGetOnBedAction / pathToSitOnFurniture), once
+-- tried on the NPC in the game.
 function PZBody:setPosture(posture)
   local npc = self.body
-  if posture == "sit" then
+  if posture == "sit" or posture == "sleep" then
     npc:setSneaking(false)
     if not isSitting(npc) then npc:reportEvent("EventSitOnGround") end
   else
@@ -376,7 +379,27 @@ function PZBody:apply(intent)
   if intent.face and npc:getCharacterActions():size() == 0 then
     npc:faceLocationF(intent.face.x, intent.face.y)
   end
+  -- intent.anim ("read"): not shown yet; he sits. TODO: the vanilla reading
+  -- animation, once tried on the NPC in the game.
+  if intent.device then self:useDevice(intent.device) end
   if intent.say then self:say(intent.say) end
+end
+
+-- Turn a TV on or off (it plays only with power). Untested in the game.
+function PZBody:useDevice(d)
+  local ok, err = pcall(function()
+    local sq = getCell():getGridSquare(d.x, d.y, d.z)
+    if not sq then return end
+    local objects = sq:getObjects()
+    for i = 0, objects:size() - 1 do
+      local o = objects:get(i)
+      if instanceof(o, "IsoTelevision") then
+        o:getDeviceData():setIsTurnedOn(d.on == true)
+        return
+      end
+    end
+  end)
+  if not ok then self.log("device: " .. tostring(err)) end
 end
 
 -- onSay(text), optional: told about everything he says (the chat log).

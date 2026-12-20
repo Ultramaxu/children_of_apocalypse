@@ -12,14 +12,21 @@
 -- WorldPort snapshot (plain tables, no game objects):
 --   { now = ms,
 --     hours,                                         -- the game's world age in hours
+--     hour,                                          -- the hour of the day, 0..24
 --     player = { x, y, z, sneaking, health,          -- health: 0..100
 --                lastWindow = nil | { x, y, z, north, safe, at } },
 --     child  = { x, y, z, walking, dead, panic,      -- panic: the game's (vanilla) panic
 --                hearing,                           -- tiles he hears through walls
 --                health,                            -- 0..100
+--                room,                              -- the room he is in (lower case), nil outside
 --                hurt = { { source }, ... },        -- damage this tick: "zombie" | "other"
 --                path = { { x, y, z }, ... } },     -- his current path (empty: none yet)
 --     places = { home, avoid },                       -- his places (COA/domain/Places)
+--     houseRules = { rules, nextId },                 -- COA/domain/HouseRules
+--     home = nil | { rooms = { { name, x, y, z } },   -- his home's layout (home life)
+--                    windows = { { x, y, z, faceX, faceY, room } }, -- inside square, and outside
+--                    seats = { { x, y, z, room } }, beds = { ... },
+--                    tvs = { { x, y, z, spotX, spotY, room } } }    -- spot: where to watch from
 --     zombies = { { id, x, y, z, seen, targetsChild }, ... } } -- living zombies near
 --                                                    -- him; seen: in his line of sight;
 --                                                    -- targetsChild: it is after him
@@ -42,8 +49,10 @@
 --                 nearest to that tile
 --             | { kind = "stop" },
 --     gait    = "walk" | "run" | "sprint",
---     posture = "stand" | "sit" | "crouch",
+--     posture = "stand" | "sit" | "crouch" | "sleep",
 --     face    = nil | { x, y },                      -- look towards that point
+--     anim    = nil | "read",                        -- something to do with his hands
+--     device  = nil | { kind = "tv", x, y, z, on },  -- turn it on or off
 --     say     = nil | text }                         -- a speech bubble
 --   attempt (1, 2, 3) means "the last try got stuck": use the attempt-th best
 --   free square near the target instead of the best one.
@@ -108,6 +117,14 @@ end
 -- The current orders, as a plain table (safe to save).
 function Child:orders()
   return Geo.copy(self.ord)
+end
+
+-- What happened to him that the game should hear of (e.g. he broke a house
+-- rule: { type, data }), since it last asked.
+function Child:takeNews()
+  local n = self.news or {}
+  self.news = {}
+  return n
 end
 
 -- One tick: what does he intend to do, given the world snapshot?

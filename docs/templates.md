@@ -128,6 +128,39 @@ by himself when he is scared (80+) while staying or hiding, with home within
 rejects paths through an **area to avoid**. Coming into an area to avoid
 wakes the mind (or, with none online, he says a line naming it).
 
+## Home life and house rules (cautious_smart)
+
+Staying inside his home (its layout read from the game: rooms, windows,
+seats, beds, TVs), he lives there instead of hiding by the spot. The stay
+branch of his tree becomes:
+
+```
+stay
+├─ at home?  → home life
+│              ├─ a zombie about (heard, seen, or panicked)? → hide in the house, crouched
+│              ├─ night (bedtime to 7:00)?                   → to the nearest bed, sleep there
+│              └─ otherwise                                  → one activity after another
+└─ otherwise → stay as above
+```
+
+The reflexes above the orders (hurt-flight, fleeing) still come first.
+Activities (`homeActivities`, each 1 to 3 minutes): **roam** to another
+room (25%), look out of a **window** (20%), **sit** (20%), **read**,
+sitting (20%), watch **TV** (15%: sits facing it, turns it on, and off
+when done). One the house has no place for is skipped; sit and read happen
+where he is if there is no seat.
+
+**House rules** (`COA/domain/HouseRules.lua`) come from the player in
+words: the mind agrees to one (or not) and calls `set_house_rule`. A rule
+forbids an activity and/or a room (at some hours, or always), favours an
+activity (`preferBoost`: odds x3), or sets his bedtime (21:00 without one).
+Saved with the game, as a `HouseRules` record. Each time a rule matters
+(picking an activity; bedtime, once a night) he keeps it with his
+`obedience` (85%; 65% with hope below 30). Breaking bedtime, he stays up to
+an hour longer. If the player sees him (within 6 tiles, same floor), that
+wakes the mind (`broke_rule`); if not, it is his secret, which the mind
+sees and may own up to, or not.
+
 ## Hurt-flight (cautious_smart)
 
 Each time a zombie injures him there is a 5% chance he bolts: he sprints to a

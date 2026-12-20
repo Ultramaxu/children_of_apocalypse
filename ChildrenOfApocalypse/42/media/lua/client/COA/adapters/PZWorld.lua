@@ -99,6 +99,156 @@ local function worldHours()
   return ok and v or nil
 end
 
+-- The hour of the day, 0..24 (nil if the game will not say).
+local function timeOfDay()
+  local ok, v = pcall(function() return getGameTime():getTimeOfDay() end)
+  return ok and v or nil
+end
+
+-- The name of the room a character is in, lower case (nil outside).
+local function roomOf(chr)
+  local ok, v = pcall(function()
+    local sq = chr:getCurrentSquare()
+    local room = sq and sq:getRoom()
+    return room and string.lower(room:getName()) or nil
+  end)
+  return ok and v or nil
+end
+
+-- His home's layout, for home life -------------------------------------------
+-- { rooms = { { name, x, y, z } }, windows = { { x, y, z, faceX, faceY, room } },
+--   seats, beds = { { x, y, z, room } }, tvs = { { x, y, z, spotX, spotY, room } } }
+-- Read from the squares inside the home's bounds (every floor), at most every
+-- LAYOUT_MS. Untested in the game: what counts as a bed or a seat is from the
+-- tiles' properties (BedType, CustomName), as the vanilla context menu reads them.
+
+local LAYOUT_MS = 30000
+local MAX_FLOORS = 8
+local SEAT_NAMES = { chair = true, chairs = true, couch = true, sofa = true, armchair = true, stool = true,
+                     bench = true, ottoman = true }
+
+-- A tile property, by either API (B42 get, older Val); nil if none.
+local function prop(o, key)
+  local props = o:getProperties()
+  if not props then return nil end
+  local ok, v = pcall(function() return props:get(key) end)
+  if ok and v ~= nil then return v end
+  ok, v = pcall(function() return props:Val(key) end)
+  return ok and v or nil
+end
+
+local function roomName(sq)
+  local room = sq and sq:getRoom()
+  return room and string.lower(room:getName()) or nil
+end
+
+local function farFromAll(list, x, y, z, d)
+  for _, e in ipairs(list) do
+    if e.z == z and math.abs(e.x - x) < d and math.abs(e.y - y) < d then return false end
+  end
+  return true
+end
+
+-- A free square of the same room, `want` tiles from (x, y), else nearer.
+local function spotNear(cell, x, y, z, room, want)
+  for r = want, 1, -1 do
+    for dx = -r, r do
+      for dy = -r, r do
+        if math.max(math.abs(dx), math.abs(dy)) == r then
+          local sq = cell:getGridSquare(x + dx, y + dy, z)
+          if sq and sq:isFree(false) and roomName(sq) == room then return sq:getX(), sq:getY() end
+        end
+      end
+    end
+  end
+  return x, y
+end
+
+-- The window's inside square and the point outside it to look at.
+local function windowSpot(cell, sq, win)
+  local x, y, z = sq:getX(), sq:getY(), sq:getZ()
+  local ox, oy = x, y
+  if win:getNorth() then oy = y - 1 else ox = x - 1 end
+  local other = cell:getGridSquare(ox, oy, z)
+  if roomName(sq) then
+    return { x = x, y = y, z = z, faceX = ox + 0.5, faceY = oy + 0.5, room = roomName(sq) }
+  elseif roomName(other) then
+    return { x = ox, y = oy, z = z, faceX = x + 0.5, faceY = y + 0.5, room = roomName(other) }
+  end
+  return nil
+end
+
+local function scanLayout(b)
+  local cell = getCell()
+  local out = { rooms = {}, windows = {}, seats = {}, beds = {}, tvs = {} }
+  local roomSquares = {}
+  for z = 0, MAX_FLOORS - 1 do
+    local any = false
+    for x = b.x1, b.x2 do
+      for y = b.y1, b.y2 do
+        local sq = cell:getGridSquare(x, y, z) -- nil when not loaded, or nothing there
+        local room = roomName(sq)
+        if room then
+          any = true
+          if sq:isFree(false) then
+            local key = room .. "@" .. z
+            roomSquares[key] = roomSquares[key] or { name = room, z = z, list = {} }
+            table.insert(roomSquares[key].list, sq)
+          end
+          local objects = sq:getObjects()
+          for i = 0, objects:size() - 1 do
+            local o = objects:get(i)
+            if instanceof(o, "IsoWindow") then
+              local w = windowSpot(cell, sq, o)
+              if w then out.windows[#out.windows + 1] = w end
+            elseif instanceof(o, "IsoTelevision") then
+              local sx, sy = spotNear(cell, x, y, z, room, 2)
+              out.tvs[#out.tvs + 1] = { x = x, y = y, z = z, spotX = sx, spotY = sy, room = room }
+            else
+              local bedType = tostring(prop(o, "BedType") or "")
+              local name = string.lower(tostring(prop(o, "CustomName") or ""))
+              if bedType:find("Bed") then
+                if farFromAll(out.beds, x, y, z, 2) then out.beds[#out.beds + 1] = { x = x, y = y, z = z, room = room } end
+              elseif bedType:find("Chair") or SEAT_NAMES[name] then
+                out.seats[#out.seats + 1] = { x = x, y = y, z = z, room = room }
+              end
+            end
+          end
+        end
+      end
+    end
+    if not any and z > 0 then break end
+  end
+  -- Each room's spot: its free square nearest its middle.
+  for _, r in pairs(roomSquares) do
+    local sx, sy = 0, 0
+    for _, sq in ipairs(r.list) do sx, sy = sx + sq:getX(), sy + sq:getY() end
+    local mx, my = sx / #r.list, sy / #r.list
+    local best, bestD
+    for _, sq in ipairs(r.list) do
+      local d = (sq:getX() - mx) ^ 2 + (sq:getY() - my) ^ 2
+      if not bestD or d < bestD then best, bestD = sq, d end
+    end
+    out.rooms[#out.rooms + 1] = { name = r.name, x = best:getX(), y = best:getY(), z = r.z }
+  end
+  return out
+end
+
+-- The layout of his home (nil without bounds: a spot outdoors has none).
+function PZWorld:homeLayout(home)
+  local b = home and home.bounds
+  if not b then return nil end
+  local key = string.format("%d,%d,%d,%d", b.x1, b.y1, b.x2, b.y2)
+  local now = getTimestampMs()
+  if self.layoutKey ~= key or now >= (self.layoutAt or 0) then
+    local ok, layout = pcall(scanLayout, b)
+    if not ok then print("[COA-World] home layout: " .. tostring(layout)) end
+    self.layout = ok and layout or nil
+    self.layoutKey, self.layoutAt = key, now + LAYOUT_MS
+  end
+  return self.layout
+end
+
 function PZWorld:snapshot()
   local p = getPlayer()
   local npc = self.body:npc()
@@ -108,6 +258,7 @@ function PZWorld:snapshot()
   return {
     now = now,
     hours = worldHours(),
+    hour = timeOfDay(),
     player = {
       x = p:getX(), y = p:getY(), z = p:getZ(),
       sneaking = p:isSneaking(),
@@ -122,6 +273,7 @@ function PZWorld:snapshot()
       hearing = hearingOf(npc),
       hurt = hurt,
       health = self.health,
+      room = roomOf(npc),
       path = self.body:currentPath(),
     },
     zombies = zombiesNear(npc),

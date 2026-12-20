@@ -29,7 +29,7 @@ Game (Java BridgeServer)                    Sidecar (Python)
 | type | data |
 |---|---|
 | `hello` | `{ game_session, child, context }`: the game started (child: see heartbeat; context: `{ save_id, world_hours, player_name, player_first_name, town }`: which save and how old it is in game hours, and what the persona template needs) |
-| `heartbeat` | every 10 s: `{ present, template, orders, pos, alert, hope, time, world_hours, places, health, food, water, outside, zombies_near, player_distance }` (or `{ present = false }`); `world_hours` stamps his memories, the model doesn't see it; `places`: `{ home = { name, distance, direction }?, avoid = [ { name, radius, distance, direction } ], known = [ { id, what, rooms?, x, y, z, distance, direction? } ] }`, distances and directions from the player; `known` ids: `here`, `building:<id>`, `note:<n>` |
+| `heartbeat` | every 10 s: `{ present, template, orders, pos, alert, hope, time, world_hours, places, health, food, water, outside, zombies_near, player_distance }` (or `{ present = false }`); `world_hours` stamps his memories, the model doesn't see it; `places`: `{ home = { name, distance, direction }?, avoid = [ { name, radius, distance, direction } ], known = [ { id, what, rooms?, x, y, z, distance, direction? } ] }`, distances and directions from the player; `known` ids: `here`, `building:<id>`, `note:<n>`; home life: `home_activity` (roam, window, sit, read, tv, idle, sleep, hide), `house_rules` (`[ { id, text } ]`), `secrets` (`[ { rule, activity, at } ]`: rules he broke unseen) |
 | `ping` | from the debug panel's "Ping mind" |
 | `player_said` | `{ text, state }`: the player talked to him (the talk box); `state` as in heartbeat |
 | `child_spawned`, `child_despawned`, `child_died` | `{}` |
@@ -39,6 +39,7 @@ Game (Java BridgeServer)                    Sidecar (Python)
 | `player_hurt` | `{}`: the player lost 5+ health (at most once a minute) |
 | `child_hurt` | `{ by? }`: he lost 5+ health (`by`: `"zombie"` or `"other"`; at most once a minute) |
 | `player_back` | `{ hours }`: the player came back within 10 tiles after 2+ game hours farther than 40 |
+| `broke_rule` | `{ id, rule, activity, caught = true }`: the player saw him break a house rule (`activity` `sleep`: up past bedtime). Like the wakeups: only while a mind is online, else he says a line |
 
 The last four wake the mind (`COA/domain/Wakeups.lua`; the numbers are his
 template's config). They are sent only while a mind is online; with none,
@@ -72,6 +73,8 @@ budget (`coa_sidecar/budget.py`); over it, it sends `say_line` instead.
 | `go_home` | `{}`: he walks home, then stays there (no home: he says so) |
 | `avoid` | `{ name, x, y, z, radius }`: an area to avoid (same name: replaced); an X mark on the map |
 | `unavoid` | `{ name }`: forget that area (and its mark) |
+| `house_rule` | `{ text, kind, activity?, room?, from?, to?, at? }`: a house rule (`COA/domain/HouseRules.lua`); one he cannot follow fails |
+| `drop_house_rule` | `{ id }`: that house rule no longer holds |
 | `hello` | `{}`: send `hello` again. The sidecar asks when it reaches a game whose hello it missed (it started, or restarted, after the game) |
 
 ## The mind online

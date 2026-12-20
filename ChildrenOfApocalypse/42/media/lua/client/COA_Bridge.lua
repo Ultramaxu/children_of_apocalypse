@@ -25,6 +25,9 @@ local HANDLERS = {
   go_home = function() COA.Places.goHome() end,
   avoid = function(a) COA.Places.avoid(a.name, a.x, a.y, a.z, a.radius) end,
   unavoid = function(a) COA.Places.unavoid(a.name) end,
+  -- House rules: { kind, text, activity?, room?, from?, to?, at? } (COA/domain/HouseRules).
+  house_rule = function(a) COA.Child.addHouseRule(a) end,
+  drop_house_rule = function(a) COA.Child.dropHouseRule(a.id) end,
   -- A mind that missed hello (started after the game) asks for it: sent next tick.
   hello = function() COA.Bridge.helloSent = false end,
 }

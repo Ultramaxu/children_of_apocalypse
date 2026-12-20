@@ -76,7 +76,54 @@ TOOLS = (
     ToolSpec("forget_area", "Stop keeping out of an area to avoid (by its name).",
              {"type": "object", "properties": {"name": {"type": "string", "description": "The area's name."}},
               "required": ["name"], "additionalProperties": False}),
+    ToolSpec("set_house_rule", "Agree to a house rule about your life at home: an activity or a room you must "
+                               "keep away from (forbid), an activity to do more (prefer), or your bedtime. "
+                               "Call it only if you agree.",
+             {"type": "object", "properties": {
+                 "text": {"type": "string", "description": "The rule in a few words, as agreed, e.g. "
+                                                           "\"no TV after 10 pm\"."},
+                 "kind": {"type": "string", "enum": ["forbid", "prefer", "bedtime"]},
+                 "activity": {"type": "string", "enum": ["roam", "window", "sit", "read", "tv", "harmonica"],
+                              "description": "roam: wander between rooms; window: look out of the windows."},
+                 "room": {"type": "string", "description": "A room's name, e.g. \"basement\", \"bedroom\"."},
+                 "from": {"type": "number", "description": "The hour of the day it starts holding (0-24); "
+                                                           "with to. Leave both out for always."},
+                 "to": {"type": "number", "description": "The hour it stops holding (may be past midnight: 22 to 7)."},
+                 "at": {"type": "number", "description": "Bedtime: the hour of the day (21.5 = 9:30 pm)."}},
+              "required": ["text", "kind"], "additionalProperties": False}),
+    ToolSpec("drop_house_rule", "A house rule no longer holds (the player lifted it), by its id in <game_state>.",
+             {"type": "object", "properties": {"id": {"type": "string", "description": "The rule's id, e.g. r1."}},
+              "required": ["id"], "additionalProperties": False}),
 )
+
+# What the game's house rules can say (COA/domain/HouseRules.lua).
+HOUSE_ACTIVITIES = {"roam", "window", "sit", "read", "tv", "harmonica"}
+
+# What he was doing, in words, when caught breaking a rule.
+DOING_WORDS = {"tv": "watching TV", "sleep": "still up after bedtime", "read": "reading", "roam": "wandering around",
+               "window": "at the window", "sit": "sitting around", "harmonica": "playing the harmonica"}
+
+
+def house_rule_problem(args: dict) -> str | None:
+    """Why the game could not follow this rule, or None. Mirrors HouseRules.problem."""
+    def hour(v: Any) -> bool:
+        return isinstance(v, (int, float)) and not isinstance(v, bool) and 0 <= v < 24
+    kind, activity = args.get("kind"), args.get("activity")
+    if kind not in ("forbid", "prefer", "bedtime"):
+        return f"kind must be forbid, prefer or bedtime, not {kind!r}"
+    if activity is not None and activity not in HOUSE_ACTIVITIES:
+        return f"unknown activity {activity!r}; the activities are: {', '.join(sorted(HOUSE_ACTIVITIES))}"
+    if ("from" in args) != ("to" in args):
+        return "from and to go together"
+    if "from" in args and not (hour(args["from"]) and hour(args["to"])):
+        return "from and to are hours of the day, 0 to 24"
+    if kind == "forbid" and activity is None and not args.get("room"):
+        return "a forbid needs an activity or a room"
+    if kind == "prefer" and activity is None:
+        return "a prefer needs an activity"
+    if kind == "bedtime" and not hour(args.get("at")):
+        return "a bedtime needs at, an hour of the day, 0 to 24"
+    return None
 
 # Tool name -> game command (docs/protocol.md).
 TOOL_COMMANDS: dict[str, Callable[[dict], Command]] = {
@@ -111,6 +158,13 @@ How to act:
   a home or an area to avoid, pick the known place the player means. If
   their words fit none, or several, ask which (in your own words).
 - An <event> is something that just happened. React in character, briefly.
+- House rules: when the player lays down a rule for life at home (what you
+  may do, when, in which room, your bedtime), you may agree, bargain or
+  refuse, in character. Only if you agree, call set_house_rule; when they
+  lift one, drop_house_rule. <game_state> house_rules lists them by id, and
+  home_activity says what you are doing at home. You won't always keep them.
+- <game_state> secrets: house rules you broke when nobody saw. If asked, you
+  may own up, or fib, the way a child would.
 """
 
 # Folding a closed chunk of conversation into an episode of his memory.
@@ -156,6 +210,10 @@ WAKEUPS: dict[str, Wakeup] = {
     "child_hurt": Wakeup(
         lambda d, player: "You just got hurt" + (" by a zombie." if d.get("by") == "zombie" else "."),
         "childHurt"),
+    "broke_rule": Wakeup(
+        lambda d, player: f"{player} has just caught you breaking a house rule (\"{d.get('rule', 'a rule')}\"): "
+                          f"you were {DOING_WORDS.get(d.get('activity'), 'doing it')}.",
+        "caught"),
     "player_back": Wakeup(
         lambda d, player: f"{player} has just come back to you, after about {d.get('hours', 'a few')} "
                           "hours away.",
@@ -242,6 +300,7 @@ class TalkingMind:
         self.turns: list[Turn] = []
         self.pending: list[ToolResult] = []
         self.known_places: list[dict] = []  # from the latest game state: what place ids mean
+        self.house_rules: list[dict] = []  # ...and the house rules' ids
 
     # --- events ---------------------------------------------------------------
 
@@ -429,6 +488,7 @@ class TalkingMind:
             return [Command("say", {"text": TIRED_LINE})]
         self.when = time_label(state.get("time"), self.hours)
         self.known_places = ((state.get("places") or {}).get("known")) or []
+        self.house_rules = state.get("house_rules") or []
         if len(self.turns) >= 2 * self.max_exchanges:
             self.start_chunk()
         shown = {k: v for k, v in state.items() if k != "world_hours"}
@@ -480,6 +540,18 @@ class TalkingMind:
                 return Command("set_home", {"name": label or "Home", **where}), "done", False
             radius = int(args.get("radius") or 30)
             return Command("avoid", {"name": label or str(place.get("what")), **where, "radius": radius}), "done", False
+        if name == "set_house_rule":
+            problem = house_rule_problem(args)
+            if problem:
+                return None, f"not set: {problem}", True
+            keys = ("text", "kind", "activity", "room", "from", "to", "at")
+            return Command("house_rule", {k: args[k] for k in keys if args.get(k) is not None}), "done", False
+        if name == "drop_house_rule":
+            rule_id = str(args.get("id", ""))
+            if not any(r.get("id") == rule_id for r in self.house_rules):
+                rules = "; ".join(f"{r.get('id')}: {r.get('text')}" for r in self.house_rules) or "none"
+                return None, f"no house rule {rule_id!r}; the house rules are: {rules}", True
+            return Command("drop_house_rule", {"id": rule_id}), "done", False
         make = TOOL_COMMANDS.get(name)
         if make is None:
             return None, f"unknown tool {name}", True

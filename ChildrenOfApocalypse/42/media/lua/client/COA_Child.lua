@@ -9,6 +9,7 @@
 require "COA/app/ChildService"
 require "COA/domain/Templates"
 require "COA/domain/Places"
+require "COA/domain/HouseRules"
 require "COA/adapters/PZBody"
 require "COA/adapters/PZWorld"
 require "COA/adapters/PZStore"
@@ -59,6 +60,17 @@ function C.hide() try("hide", function() service:order({ kind = "hide" }) end) e
 function C.goTo(x, y, z) try("goTo", function() service:order({ kind = "goto", x = x, y = y, z = z }) end) end
 function C.say(text) try("say", function() service:say(text) end) end
 function C.sayLine(key, vars) try("sayLine", function() service:sayLine(key, vars) end) end
+
+-- House rules (the mind's set_house_rule / drop_house_rule). A rule the
+-- domain cannot follow is an error, which goes back to the mind.
+function C.addHouseRule(rule)
+  local _, err = service:addHouseRule(rule)
+  if err then error("house rule: " .. err) end
+end
+
+function C.dropHouseRule(id)
+  if not service:dropHouseRule(id) then error("no house rule " .. tostring(id)) end
+end
 
 -- His name: the mind tells it (set_name); kept in the save's identity
 -- record and given to his body. "Child" until then.
@@ -175,6 +187,17 @@ function C.status()
   end)
   pcall(function() -- his places, and the places the mind can pick from (COA_Places)
     if COA.Places then status.places = COA.Places.forMind() end
+  end)
+  pcall(function() -- home life: what he is doing, the house rules, the ones he broke unseen
+    status.home_activity = service:homeActivity()
+    status.house_rules = COA.Domain.HouseRules.forMind(service:houseRules())
+    local secrets = {}
+    for i, s in ipairs(service:secrets()) do
+      local h = s.hour or 0
+      secrets[i] = { rule = s.rule, activity = s.activity,
+                     at = string.format("%02d:%02d", math.floor(h), math.floor((h % 1) * 60)) }
+    end
+    if #secrets > 0 then status.secrets = secrets end
   end)
   pcall(function()
     local g = C.gauges()

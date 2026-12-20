@@ -1,0 +1,296 @@
+-- Template spec: cautious_smart's home life. Staying inside his home, he
+-- lives there: by day one activity after another (roam to another room, look
+-- out of a window, sit, read, watch TV); at night he sleeps in a bed; a
+-- zombie about, he hides in the house. House rules (COA/domain/HouseRules)
+-- forbid or favour activities and set his bedtime; he keeps them, mostly
+-- (his obedience), and the game hears when he breaks one, seen or not.
+local Child = require "COA/domain/Child"
+local Templates = require "COA/domain/Templates"
+local Places = require "COA/domain/Places"
+local HouseRules = require "COA/domain/HouseRules"
+local describe, it, eq, truthy, falsy = T.describe, T.it, T.eq, T.truthy, T.falsy
+
+local CFG = Templates.cautious_smart:configFor()
+
+local HOME = { name = "home", x = 5, y = 5, z = 0, bounds = { x1 = 0, y1 = 0, x2 = 20, y2 = 20 } }
+local LAYOUT = {
+  rooms = { { name = "kitchen", x = 3, y = 3, z = 0 }, { name = "bedroom", x = 15, y = 15, z = 0 } },
+  windows = { { x = 10, y = 1, z = 0, faceX = 10.5, faceY = 0, room = "livingroom" } },
+  seats = { { x = 8, y = 8, z = 0, room = "livingroom" } },
+  beds = { { x = 16, y = 16, z = 0, room = "bedroom" } },
+  tvs = { { x = 12, y = 8, z = 0, spotX = 12, spotY = 10, room = "livingroom" } },
+}
+
+local function world(o)
+  o = o or {}
+  return {
+    now = o.now or 0,
+    hour = o.hour or 12,
+    player = { x = o.px or 100.5, y = o.py or 100.5, z = 0, sneaking = false },
+    child = { x = o.cx or 5.5, y = o.cy or 5.5, z = 0, walking = o.walking or false, dead = false, panic = 0,
+              room = o.room or "kitchen", path = {} },
+    zombies = o.zombies or {},
+    places = Places.withHome(Places.empty(), HOME),
+    home = o.layout == nil and LAYOUT or (o.layout or nil),
+    houseRules = o.rules,
+  }
+end
+
+local function only(name) return { homeActivities = { { name = name, weight = 1 } } } end
+
+local function child(o)
+  o = o or {}
+  local r = o.random or 0
+  local c = Child.new({ template = Templates.cautious_smart, config = o.config,
+                        random = type(r) == "function" and r or function() return r end })
+  c:order({ kind = "stay", x = 5, y = 5, z = 0 })
+  return c
+end
+
+local function rules(...)
+  local r = HouseRules.normalize(nil)
+  for _, rule in ipairs({ ... }) do r = HouseRules.with(r, rule) end
+  return r
+end
+
+-- Walk to (x, y): a tick walking there, then one standing there. Returns the
+-- intent of the second.
+local function arrive(c, x, y, o)
+  o = o or {}
+  local function w(walking)
+    local ww = world({ now = o.now or 0, hour = o.hour, cx = x + 0.5, cy = y + 0.5, walking = walking,
+                       rules = o.rules, px = o.px, py = o.py, room = o.room })
+    return ww
+  end
+  c:decide(w(true))
+  return c:decide(w(false))
+end
+
+local function news(c, type)
+  local out = {}
+  for _, n in ipairs(c:takeNews()) do if n.type == type then out[#out + 1] = n.data end end
+  return out
+end
+
+describe("cautious_smart home life: by day", function()
+  it("staying at home, he goes off to an activity instead of hiding", function()
+    local c = child({ config = only("tv") })
+    eq(c:decide(world()).move, { kind = "goto", x = 12, y = 10, z = 0 })
+    eq(c.homeActivity, "tv")
+  end)
+
+  it("there, he sits facing the TV and turns it on", function()
+    local c = child({ config = only("tv") })
+    c:decide(world())
+    local i = arrive(c, 12, 10)
+    eq(i.posture, "sit")
+    eq(i.face, { x = 12.5, y = 8.5 })
+    eq(i.device, { kind = "tv", x = 12, y = 8, z = 0, on = true })
+  end)
+
+  it("when its time is up he turns it off and picks the next one", function()
+    local c = child({ config = only("tv") })
+    c:decide(world())
+    arrive(c, 12, 10)
+    local done = c:decide(world({ now = CFG.homeActivityMinMs, cx = 12.5, cy = 10.5 }))
+    eq(done.device, { kind = "tv", x = 12, y = 8, z = 0, on = false })
+    eq(c:decide(world({ now = CFG.homeActivityMinMs + 1 })).move,
+       { kind = "goto", x = 12, y = 10, z = 0 }, "the next activity")
+  end)
+
+  it("roams to another room than the one he is in", function()
+    local c = child({ config = only("roam") })
+    eq(c:decide(world({ room = "kitchen" })).move, { kind = "goto", x = 15, y = 15, z = 0 })
+    local i = arrive(c, 15, 15, { room = "bedroom" })
+    eq(i.posture, "stand")
+  end)
+
+  it("looks out of a window", function()
+    local c = child({ config = only("window") })
+    eq(c:decide(world()).move, { kind = "goto", x = 10, y = 1, z = 0 })
+    local i = arrive(c, 10, 1)
+    eq(i.posture, "stand")
+    eq(i.face, { x = 10.5, y = 0 })
+  end)
+
+  it("reads, sitting", function()
+    local c = child({ config = only("read") })
+    eq(c:decide(world()).move, { kind = "goto", x = 8, y = 8, z = 0 }, "to a seat")
+    local i = arrive(c, 8, 8)
+    eq(i.posture, "sit")
+    eq(i.anim, "read")
+  end)
+
+  it("with nowhere to go for it, does it where he is", function()
+    local c = child({ config = only("read") })
+    local i = c:decide(world({ layout = { rooms = {}, windows = {}, seats = {}, beds = {}, tvs = {} } }))
+    eq(i.move, nil)
+    eq(i.posture, "sit")
+    eq(i.anim, "read")
+  end)
+
+  it("skips what the house does not have", function()
+    local c = child({ config = { homeActivities = { { name = "tv", weight = 1 }, { name = "read", weight = 1 } } } })
+    c:decide(world({ layout = { rooms = {}, windows = {}, seats = {}, beds = {}, tvs = {} } }))
+    eq(c.homeActivity, "read")
+  end)
+
+  it("a gave-up walk still ends in the activity, where he is", function()
+    local c = child({ config = only("read") })
+    c:decide(world({ now = 0 }))
+    local i = c:decide(world({ now = CFG.gotoGiveUpMs }))
+    eq(i.posture, "sit")
+  end)
+end)
+
+describe("cautious_smart home life: not at home, or not yet known", function()
+  it("staying away from home, he hides as always", function()
+    local c = child()
+    c:order({ kind = "stay", x = 50, y = 50, z = 0 })
+    eq(c:decide(world({ cx = 50.5, cy = 50.5 })).move.kind, "hide")
+  end)
+
+  it("at home without its layout, he hides as always", function()
+    local c = child()
+    eq(c:decide(world({ layout = false })).move.kind, "hide")
+  end)
+end)
+
+describe("cautious_smart home life: danger", function()
+  it("a zombie about (not close enough to flee): he hides in the house, crouched", function()
+    local c = child({ config = only("tv") })
+    c:decide(world())
+    local z = { id = "z", x = 5.5 + CFG.fleeDistance + 2, y = 5.5, z = 0, seen = true }
+    local i = c:decide(world({ zombies = { z } }))
+    eq(i.move, { kind = "hide", x = 5, y = 5, z = 0, radius = CFG.stayRadius })
+    eq(i.posture, "crouch")
+  end)
+end)
+
+describe("cautious_smart home life: night", function()
+  it("from his bedtime he goes to bed and sleeps there", function()
+    local c = child()
+    local hour = CFG.bedtimeHour + 0.5
+    eq(c:decide(world({ hour = hour })).move, { kind = "goto", x = 16, y = 16, z = 0 })
+    eq(c.homeActivity, "sleep")
+    eq(arrive(c, 16, 16, { hour = hour }).posture, "sleep")
+  end)
+
+  it("sleeps until he wakes up", function()
+    local c = child()
+    eq(c:decide(world({ hour = CFG.wakeHour - 1 })).move, { kind = "goto", x = 16, y = 16, z = 0 })
+    local d = child({ config = only("read") })
+    d:decide(world({ hour = CFG.wakeHour }))
+    eq(d.homeActivity, "read")
+  end)
+
+  it("no bed: he sleeps where he is", function()
+    local c = child()
+    local i = c:decide(world({ hour = CFG.bedtimeHour, layout = { rooms = {}, windows = {}, seats = {}, beds = {}, tvs = {} } }))
+    eq(i.move, nil)
+    eq(i.posture, "sleep")
+  end)
+end)
+
+describe("cautious_smart home life: house rules", function()
+  local BED_AT_8 = { kind = "bedtime", text = "bed by 8", at = 20 }
+
+  it("a bedtime rule he keeps: in bed at that hour", function()
+    local c = child({ random = 0 })
+    eq(c:decide(world({ hour = 20.1, rules = rules(BED_AT_8) })).move, { kind = "goto", x = 16, y = 16, z = 0 })
+  end)
+
+  it("a bedtime rule he breaks: he stays up a while longer", function()
+    local c = child({ random = 0.99, config = only("read") })
+    local r = rules(BED_AT_8)
+    c:decide(world({ hour = 20.1, rules = r }))
+    eq(c.homeActivity, "read", "still up")
+    local late = 20 + 0.99 * CFG.lateMaxMinutes / 60
+    c:decide(world({ hour = late + 0.01, rules = r }))
+    eq(c.homeActivity, "sleep", "but not all night")
+  end)
+
+  it("staying up against the rule, seen by the player, is news", function()
+    local c = child({ random = 0.99, config = only("read") })
+    local r = rules(BED_AT_8)
+    c:decide(world({ hour = 20.1, rules = r }))
+    c:takeNews()
+    c:decide(world({ hour = 20.2, rules = r, px = 6.5, py = 5.5 }))
+    eq(news(c, "broke_rule"), { { id = "r1", rule = "bed by 8", activity = "sleep", caught = true } })
+  end)
+
+  it("staying up against the rule unseen, then off to bed: his secret", function()
+    local c = child({ random = 0.99, config = only("read") })
+    local r = rules(BED_AT_8)
+    c:decide(world({ hour = 20.1, rules = r }))
+    c:decide(world({ hour = 21.5, rules = r }))
+    eq(news(c, "rule_secret"), { { id = "r1", rule = "bed by 8", activity = "sleep" } })
+  end)
+
+  it("his activity is only his home life's: away from home, none", function()
+    local c = child({ config = only("read") })
+    c:decide(world())
+    eq(c.homeActivity, "read")
+    c:order({ kind = "follow" })
+    c:decide(world())
+    eq(c.homeActivity, nil)
+  end)
+
+  it("a forbidden activity he keeps away from", function()
+    local c = child({ random = 0, config = { homeActivities = { { name = "tv", weight = 1 }, { name = "read", weight = 1 } } } })
+    c:decide(world({ hour = 13, rules = rules({ kind = "forbid", text = "no TV at lunch", activity = "tv", from = 12, to = 14 }) }))
+    eq(c.homeActivity, "read")
+  end)
+
+  it("a forbidden room he keeps out of", function()
+    local c = child({ random = 0, config = only("roam") })
+    c:decide(world({ room = "kitchen", rules = rules({ kind = "forbid", text = "not in my bedroom", room = "Bedroom" }) }))
+    eq(c.homeActivity, "idle", "nothing else to do: he idles where he is")
+  end)
+
+  it("a forbidden activity he does anyway: unseen, it is his secret", function()
+    local c = child({ random = 0.99, config = only("tv") })
+    local r = rules({ kind = "forbid", text = "no TV", activity = "tv" })
+    c:decide(world({ rules = r }))
+    eq(c.homeActivity, "tv")
+    arrive(c, 12, 10, { rules = r })
+    eq(news(c, "broke_rule"), {}, "nobody saw")
+    c:decide(world({ now = CFG.homeActivityMaxMs, cx = 12.5, cy = 10.5, rules = r }))
+    eq(news(c, "rule_secret"), { { id = "r1", rule = "no TV", activity = "tv" } })
+  end)
+
+  it("seen doing it, once", function()
+    local c = child({ random = 0.99, config = only("tv") })
+    local r = rules({ kind = "forbid", text = "no TV", activity = "tv" })
+    c:decide(world({ rules = r }))
+    arrive(c, 12, 10, { rules = r, px = 13.5, py = 10.5 })
+    eq(news(c, "broke_rule"), { { id = "r1", rule = "no TV", activity = "tv", caught = true } })
+    c:decide(world({ now = 1, cx = 12.5, cy = 10.5, rules = r, px = 13.5, py = 10.5 }))
+    eq(news(c, "broke_rule"), {}, "once")
+    c:decide(world({ now = CFG.homeActivityMaxMs, cx = 12.5, cy = 10.5, rules = r }))
+    eq(news(c, "rule_secret"), {}, "no secret: he was seen")
+  end)
+
+  it("low hope makes him less obedient", function()
+    local r = rules({ kind = "forbid", text = "no TV", activity = "tv" })
+    local roll = CFG.obedience - CFG.lowHopeObedienceDrop / 2
+    local c = child({ random = roll, config = only("tv") })
+    c:decide(world({ rules = r }))
+    eq(c.homeActivity, "idle", "keeps the rule")
+    local d = child({ random = roll, config = only("tv") })
+    d.moodData.hope = CFG.lowHope - 1
+    d:decide(world({ rules = r }))
+    eq(d.homeActivity, "tv", "breaks it")
+  end)
+
+  it("a preferred activity comes up more often", function()
+    local two = { homeActivities = { { name = "read", weight = 1 }, { name = "sit", weight = 1 } } }
+    local c = child({ random = 0.5, config = two })
+    c:decide(world({ hour = 15 }))
+    eq(c.homeActivity, "sit", "even odds: the second half")
+    local d = child({ random = 0.5, config = two })
+    d:decide(world({ hour = 15, rules = rules({ kind = "prefer", text = "read in the afternoon", activity = "read",
+                                                from = 14, to = 17 }) }))
+    eq(d.homeActivity, "read")
+  end)
+end)

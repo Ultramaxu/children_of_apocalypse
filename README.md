@@ -192,7 +192,11 @@ later, and he still remembers both, and acts on them.
       injured; you came back after a long time. Still to do: a TV or radio
       playing; he's hungry; it's thundering
 - [ ] Simple autonomy at home: wander between rooms, sleep at night, hide
-      when there's danger
+      when there's danger. Built in the domain (cautious_smart home life:
+      roam, window, sit, read, TV; bed at night; hiding in the house) with
+      **house rules** set in words ("no TV after 10 pm"), which he mostly
+      keeps ([docs/templates.md](docs/templates.md)). Still to do in the
+      body: lying on a bed, the reading animation (he sits for both)
 - [x] **Budget:** a cap on LLM calls per in-game hour and per real-time day,
       shown in a debug panel with the cost so far (`coa_sidecar/budget.py`:
       4 calls he starts himself per game hour, 300 calls in all per day,
