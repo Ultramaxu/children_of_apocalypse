@@ -10,6 +10,9 @@ One Memory per save (the game's save_id), saved as a ChildMemory record
   a sidecar restart loses nothing (it gets folded at the next start).
 - recent: the last lines of the chunk folded last, word for word, so the
   next chunk picks up where the talk left off (the episode is a summary).
+- long_ago: when episodes pile up, the oldest are folded into this one
+  summary; folded keeps them (out of the prompt), so an older save than
+  long_ago can rebuild it from the ones before the save.
 - died_at: when he died, if he did (a save from before brings him back).
 
 Everything is stamped with the game's world hours, so reloading an older save
@@ -59,11 +62,18 @@ class Memory:
     episodes: list[Episode] = field(default_factory=list)
     transcript: list[Line] = field(default_factory=list)
     recent: list[Line] = field(default_factory=list)
+    long_ago: Episode | None = None
+    folded: list[Episode] = field(default_factory=list)
     died_at: float | None = None
 
     def forget_after(self, hours: float) -> int:
         """An older save was loaded: drop what is stamped after it. Returns how much."""
         before = self._count()
+        if self.long_ago is not None and self.long_ago.to_hours > hours:
+            # It knew of things after the save: back to the episodes it was made of.
+            self.long_ago = None
+            self.episodes = self.folded + self.episodes
+            self.folded = []
         self.facts = [f for f in self.facts if f.hours <= hours]
         self.episodes = [e for e in self.episodes if e.to_hours <= hours]
         self.transcript = [line for line in self.transcript if line.hours <= hours]
@@ -73,15 +83,18 @@ class Memory:
         return before - self._count()
 
     def _count(self) -> int:
-        return len(self.facts) + len(self.episodes) + len(self.transcript) + len(self.recent)
+        return (len(self.facts) + len(self.episodes) + len(self.transcript) + len(self.recent)
+                + (self.long_ago is not None))
 
     def block(self, max_episodes: int = 12, max_facts: int = 60) -> str:
         """The memories for the system prompt: the latest episodes, facts, then the last lines."""
-        if not self.episodes and not self.facts and not self.recent:
+        if not self.episodes and not self.facts and not self.recent and self.long_ago is None:
             return ""
         lines = ["<memories>",
                  "Your memories from before this conversation. They are yours: let them shape",
                  "what you say and do; don't recite them."]
+        if self.long_ago is not None:
+            lines.append(f"Long ago ({self.long_ago.when} on): {self.long_ago.text}")
         if self.episodes:
             lines.append("What happened (oldest first):")
             lines += [f"- {e.when}: {e.text}" for e in self.episodes[-max_episodes:]]
@@ -103,7 +116,9 @@ class Memory:
             facts=[Fact(**f) for f in spec.get("facts", [])],
             episodes=[Episode(**e) for e in spec.get("episodes", [])],
             transcript=[Line(**line) for line in spec.get("transcript", [])],
-            recent=[Line(**line) for line in spec.get("recent", [])],  # since coa/v1 (added, optional)
+            recent=[Line(**line) for line in spec.get("recent", [])],  # added within coa/v1: optional
+            long_ago=Episode(**spec["long_ago"]) if spec.get("long_ago") else None,  # likewise
+            folded=[Episode(**e) for e in spec.get("folded", [])],  # likewise
             died_at=spec.get("died_at"),
         )
 

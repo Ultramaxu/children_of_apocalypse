@@ -175,7 +175,9 @@ The reason for an LLM-first design: plain-language instructions that stick.
       brings him back); a new child after it starts afresh, the old memory
       kept aside
 - [ ] Places in memory (home, places to avoid), with the items above
-- [ ] When episodes pile up: fold the oldest into a "long ago" summary
+- [x] When episodes pile up (more than 12), the oldest fold into one "long
+      ago" summary (keeping the last 6). The folded episodes stay on file,
+      out of the prompt, so an older save than the summary rebuilds it
 
 **Done when:** you set a home and an area to avoid, quit, come back days
 later, and he still remembers both, and acts on them.

@@ -133,3 +133,48 @@ def test_older_records_without_recent_lines_still_read(tmp_path):
     spec = a_memory().to_spec()
     del spec["recent"]
     assert Memory.from_spec(spec).recent == []
+
+
+# --- long ago: old episodes folded into one summary ---------------------------------
+
+def test_long_ago_comes_first_in_the_block():
+    m = Memory(long_ago=Episode("Long ago I lost my mom.", 1, 40, "day 1, 08:00"),
+               episodes=[Episode("We hid in a barn.", 50, 52, "day 3, 10:00")])
+    block = m.block()
+    assert "Long ago (day 1, 08:00 on): Long ago I lost my mom." in block
+    assert block.index("lost my mom") < block.index("barn")
+
+
+def test_long_ago_alone_makes_a_block():
+    assert Memory(long_ago=Episode("x", 1, 2, "day 1")).block() != ""
+
+
+def test_an_older_save_than_long_ago_rebuilds_it_from_the_folded_episodes():
+    folded = [Episode("early", 1, 5, "day 1"), Episode("middle", 10, 15, "day 1"), Episode("late", 20, 30, "day 2")]
+    m = Memory(long_ago=Episode("everything", 1, 30, "day 1"), folded=folded,
+               episodes=[Episode("after", 40, 45, "day 2")])
+    m.forget_after(18)
+    assert m.long_ago is None, "it knew of things after the save"
+    assert [e.text for e in m.episodes] == ["early", "middle"], "back from the folded ones, up to the save"
+    assert m.folded == []
+
+
+def test_a_long_ago_before_the_save_is_kept():
+    m = Memory(long_ago=Episode("everything", 1, 30, "day 1"), folded=[Episode("early", 1, 30, "day 1")])
+    m.forget_after(35)
+    assert m.long_ago is not None and len(m.folded) == 1
+
+
+def test_long_ago_and_folded_read_from_older_records_as_empty():
+    spec = Memory().to_spec()
+    del spec["long_ago"], spec["folded"]
+    m = Memory.from_spec(spec)
+    assert m.long_ago is None and m.folded == []
+
+
+def test_long_ago_round_trips(tmp_path):
+    from coa_sidecar.memory import FileMemoryStore
+    store = FileMemoryStore(tmp_path)
+    m = Memory(long_ago=Episode("x", 1, 2, "day 1"), folded=[Episode("y", 1, 2, "day 1")])
+    store.save("s1", m)
+    assert store.load("s1") == m

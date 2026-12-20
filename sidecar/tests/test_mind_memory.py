@@ -209,3 +209,40 @@ def test_the_rules_ask_him_to_remember_plans():
     from coa_sidecar.minds import RULES, TOOLS
     remember = next(t for t in TOOLS if t.name == "remember")
     assert "plan" in RULES and "plan" in remember.description
+
+
+def test_when_episodes_pile_up_the_oldest_fold_into_long_ago():
+    store = InMemoryStore()
+    store.save("s1", Memory(episodes=[Episode(f"episode {i}", i, i + 0.5, f"day {i}") for i in range(5)],
+                            transcript=[Line("Bob", "Hi", 9, "day 9")]))
+    llm = FakeLLM(([], "We said hi.", "done"), ([], "Long ago: episodes 0 to 2.", "done"), ([], "", "done"))
+    m, _ = make(llm, store, max_episodes=5, keep_episodes=3)
+    m.handle(hello(hours=10))  # folds the transcript: 6 episodes, more than 5
+    memory = store.load("s1")
+    assert memory.long_ago.text == "Long ago: episodes 0 to 2."
+    assert (memory.long_ago.from_hours, memory.long_ago.to_hours, memory.long_ago.when) == (0, 2.5, "day 0")
+    assert [e.text for e in memory.episodes] == ["episode 3", "episode 4", "We said hi."]
+    assert [e.text for e in memory.folded] == ["episode 0", "episode 1", "episode 2"]
+    long_ago_request = folds(llm)[1]
+    assert "episode 0" in long_ago_request.turns[0].text and "episode 3" not in long_ago_request.turns[0].text
+
+
+def test_the_previous_long_ago_is_folded_in_too():
+    store = InMemoryStore()
+    store.save("s1", Memory(long_ago=Episode("The very start.", 0, 1, "day 0"),
+                            episodes=[Episode(f"episode {i}", i + 2, i + 2.5, f"day {i}") for i in range(6)]))
+    llm = FakeLLM(([], "New long ago.", "done"), ([], "", "done"))
+    m, _ = make(llm, store, max_episodes=5, keep_episodes=3)
+    m.handle(hello(hours=10))
+    assert "The very start." in folds(llm)[0].turns[0].text
+    memory = store.load("s1")
+    assert memory.long_ago.from_hours == 0 and memory.long_ago.when == "day 0", "it still starts at the start"
+
+
+def test_if_long_ago_fails_the_episodes_stay():
+    from test_talking_mind import BrokenLLM
+    store = InMemoryStore()
+    store.save("s1", Memory(episodes=[Episode(f"e{i}", i, i, "d") for i in range(6)]))
+    m, _ = make(BrokenLLM(), store, max_episodes=5, keep_episodes=3)
+    m.handle(hello(hours=10))
+    assert len(store.load("s1").episodes) == 6 and store.load("s1").long_ago is None

@@ -43,5 +43,5 @@ Migrations are pure functions of the spec, tested like the rest.
 | `ChildOrders` | game ModData | `coa/v1` | v0 (bare orders table) -> v1 |
 | `ChildMood` | game ModData | `coa/v1` | v0 (bare mood table) -> v1 |
 | `NpcBodies` | `coa_npcs.json` in the save folder | `coa/v1` | v0 (the binary `coa_npcs.bin`, left in place) -> v1; bodies are `IsoPlayer.save` bytes in base64 |
-| `ChildMemory` | sidecar: `~/.local/share/coa-sidecar/saves/<save id>/memory.json` | `coa/v1` | (none yet) `{ facts, episodes, transcript, recent, died_at }`, each stamped with world hours (`recent` added within v1: optional, read as empty) |
+| `ChildMemory` | sidecar: `~/.local/share/coa-sidecar/saves/<save id>/memory.json` | `coa/v1` | (none yet) `{ facts, episodes, transcript, recent, long_ago, folded, died_at }`, each stamped with world hours (`recent`, `long_ago`, `folded` added within v1: optional, read as empty) |
 | `ChildIdentity` | game ModData | `coa/v1` | v0 (loose `name`, `town` fields) -> v1; adds `saveId` |

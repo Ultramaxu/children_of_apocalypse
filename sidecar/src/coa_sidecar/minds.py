@@ -87,6 +87,14 @@ will remember of it: in the first person, as {name}, in two to five short
 sentences. Keep names, promises, plans, what happened and how {name} felt.
 Leave out small talk. Write only the memory."""
 
+# Folding the oldest episodes (and the previous long-ago summary) into one.
+LONG_AGO_SYSTEM = """\
+You keep the memories of {name}, a child surviving a zombie apocalypse with an
+adult, {player}. You are given {name}'s oldest memories, oldest first. Write
+them as one memory of "long ago": in the first person, as {name}, in at most
+eight short sentences. Keep what still matters: names, places, promises,
+plans, losses, and how {name} came to feel about {player}. Write only the memory."""
+
 REFUSAL_LINE = "I... don't want to talk about that."
 DISTRACTED_LINE = "Huh? Sorry, I wasn't listening."  # the model could not be reached
 
@@ -145,12 +153,14 @@ class TalkingMind:
 
     def __init__(self, llm: LLM, persona: str, log: Callable[[str], None] = print,
                  max_exchanges: int = 40, name: str | None = None, memory: MemoryStore | None = None,
-                 carry_lines: int = 6):
+                 carry_lines: int = 6, max_episodes: int = 12, keep_episodes: int = 6):
         self.llm = llm
         self.persona_template = persona
         self.log = log
         self.max_exchanges = max_exchanges
         self.carry_lines = carry_lines  # the last lines of a closed chunk, kept word for word
+        self.max_episodes = max_episodes  # more than this: the oldest fold into long ago...
+        self.keep_episodes = keep_episodes  # ...all but these
         self.store: MemoryStore = memory if memory is not None else InMemoryStore()
         self.context: dict = {}
         self.status: dict = {}
@@ -243,6 +253,7 @@ class TalkingMind:
     def start_chunk(self) -> None:
         """Close the conversation: fold its lines into memory, start afresh with them."""
         self.fold()
+        self.fold_long_ago()
         self.system = self.build_system()
         self.turns = []
         self.pending = []
@@ -265,6 +276,32 @@ class TalkingMind:
         self.memory.episodes.append(Episode(reply.text.strip(), lines[0].hours, lines[-1].hours, lines[0].when))
         self.memory.recent = lines[-self.carry_lines:] if self.carry_lines > 0 else []
         self.memory.transcript = []
+        self.persist()
+
+    def fold_long_ago(self) -> None:
+        """Too many episodes: fold the oldest (and the last long ago) into one summary."""
+        episodes = self.memory.episodes
+        if len(episodes) <= self.max_episodes:
+            return
+        oldest = episodes[:len(episodes) - self.keep_episodes]
+        previous = self.memory.long_ago
+        parts = ([f"Long ago ({previous.when} on): {previous.text}"] if previous else []) + \
+                [f"{e.when}: {e.text}" for e in oldest]
+        system = LONG_AGO_SYSTEM.format(name=self.child_label(), player=self.player_label())
+        try:
+            reply = self.llm.complete(LlmRequest(system=system, tools=(),
+                                                 turns=(Turn(role="user", text="\n".join(parts)),)))
+        except LlmError as e:
+            self.log(f"memory: folding long ago failed ({e}); the episodes wait for the next time")
+            return
+        self.account(reply.usage, "long ago")
+        if reply.stop != "done" or not reply.text.strip():
+            self.log(f"memory: folding long ago gave nothing ({reply.stop})")
+            return
+        start = previous or oldest[0]
+        self.memory.long_ago = Episode(reply.text.strip(), start.from_hours, oldest[-1].to_hours, start.when)
+        self.memory.folded += oldest
+        self.memory.episodes = episodes[len(oldest):]
         self.persist()
 
     def persist(self) -> None:
