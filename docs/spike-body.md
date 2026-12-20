@@ -21,6 +21,8 @@ attack flags onto the NPC every frame). B42 animals (`IsoAnimal`) are also
 
 ### What works
 
+- Survives save and load with position and injuries (`NpcStore.java`).
+
 - Spawns with a body (random survivor: skin, hair; no clothes yet).
 - Walks along paths with the normal walk animation.
 - Opens doors and climbs over fences on its own (vanilla pathfinding).
@@ -42,15 +44,20 @@ attack flags onto the NPC every frame). B42 animals (`IsoAnimal`) are also
 
 ### Open questions
 
-- Saving and loading: does the NPC persist, vanish, or duplicate? Not tested
-  yet. Plan: ModData is the truth, the body is rebuilt on load.
+- Saving and loading: vanilla does not save the NPC (it vanished on reload,
+  no duplicate). `NpcStore.java` saves it with the game's own
+  `IsoPlayer.save` into `coa_npcs.bin` in the save folder on `OnSave`, and
+  rebuilds it on game start like a multiplayer client builds a remote player
+  (`new IsoPlayer(cell)` + `load`). Tested: after quit and reload he is
+  back once, in the same spot, with his injuries.
 - Running when far behind (`AIBrainPlayerControlVars.running`, set with
   `coaNpcSetRunning`).
 - Stairs, windows, getting unstuck: not tested yet.
 - Right-click "medical check" on the NPC shows up but does nothing.
 - The NPC reports `getPlayerNum() == 0`, the same as the real player. Watch
   for UI or input meant for player 0 reaching it.
-- Zombie targeting is a game rule to choose (`setZombiesDontAttack` exists).
+- Decided: he takes harm from every damage source, zombies included, so no
+  `setZombiesDontAttack`.
 
 ## Option A: a zombie as the body
 

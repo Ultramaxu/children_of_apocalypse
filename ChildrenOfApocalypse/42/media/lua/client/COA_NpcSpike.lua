@@ -192,3 +192,37 @@ local function tick()
 end
 
 Events.OnTick.Add(tick)
+
+-- Persistence (Java NpcStore): bodies are saved with the game's own
+-- IsoPlayer.save into coa_npcs.bin in the save folder, and rebuilt on load.
+Events.OnSave.Add(function()
+  if coaNpcSaveAll then
+    log("saved " .. tostring(coaNpcSaveAll()) .. " NPC(s)")
+  end
+end)
+
+local function adoptLoaded()
+  if not S.npc and coaNpcGet then
+    local npc = coaNpcGet(0)
+    if npc then
+      S.npc = npc
+      S.mode = "idle"
+      log("NPC back from the save: " .. tostring(npc))
+    end
+  end
+end
+
+Events.OnGameStart.Add(function()
+  if not coaNpcLoadAll then return end
+  log("loaded " .. tostring(coaNpcLoadAll()) .. " NPC(s), pending " .. tostring(coaNpcPendingCount()))
+  adoptLoaded()
+end)
+
+-- NPCs whose square was not loaded yet at game start: try again each second.
+local nextPendingCheck = 0
+Events.OnTick.Add(function()
+  if not coaNpcPendingCount or coaNpcPendingCount() == 0 then return end
+  if now() < nextPendingCheck then return end
+  nextPendingCheck = now() + 1000
+  if coaNpcPlacePending() > 0 then adoptLoaded() end
+end)

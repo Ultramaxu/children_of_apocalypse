@@ -13,6 +13,7 @@ Written from scratch. It shares no code or assets with other NPC mods.
 | NPC body  | Our own, built from scratch (spawning, walking, following, doors, saving) |
 | LLM       | Through an adapter so the model can change; the Claude API comes first |
 | Character | A kid the player looks after |
+| Harm      | He takes harm from every damage source (zombies included); his injuries persist |
 
 ## Architecture
 
