@@ -17,13 +17,14 @@ Written from scratch. It shares no code or assets with other NPC mods.
 
 ## Architecture
 
-Project Zomboid's Lua has no network access, so the game and the LLM talk
-through files in `~/Zomboid/Lua/`:
+Project Zomboid's Lua has no network access, but the mod's Java half does:
+it serves a small bridge on 127.0.0.1 that the sidecar polls
+([docs/protocol.md](docs/protocol.md)):
 
 ```
-Game (Lua mod)                        Sidecar (Python, on the same PC)
- senses + events  ──► coa_out.jsonl ──►  agent loop: LLM + tool calls
- runs actions     ◄── coa_in.jsonl  ◄──  say / set_home / avoid_area / go_to ...
+Game (Lua mod + Java bridge)               Sidecar (Python, on the same PC)
+ senses + events  ──► GET /events (long-poll) ──►  agent loop: LLM + tool calls
+ runs actions     ◄── POST /commands         ◄──  say / follow / stay / go_to ...
 ```
 
 - **Lua = body and reflexes.** Following, pathfinding, doors, danger, and
@@ -66,7 +67,7 @@ ChildrenOfApocalypse/     the mod (copy or symlink into ~/Zomboid/mods/)
   42/mod.info
   42/media/lua/client/    game-side code
   common/                 required by B42 (may stay empty)
-sidecar/                  the Python "mind" (not written yet)
+sidecar/                  the Python "mind": uv run coa-sidecar --echo
 blender/                  .blend source files for models
 ```
 
@@ -109,17 +110,22 @@ and is still there, unchanged, after quitting and loading.
 
 ### Phase 2: The bridge (game ↔ sidecar)
 
-- [ ] JSONL protocol through `~/Zomboid/Lua/`:
-  - `coa_out.jsonl` (game → mind): `{id, t, type, data}` events
-  - `coa_in.jsonl` (mind → game): `{id, reply_to, action, args}` commands
-- [ ] Lua: append events, poll commands every ~0.5 s of real time, apply
-      each once (track the last applied `id`), truncate when consumed
+- [x] Protocol over local HTTP served by the game's Java half
+      ([docs/protocol.md](docs/protocol.md)), instead of the JSONL files
+      first planned: the game serves, the sidecar long-polls
+  - `GET /events` (game → mind): `{id, t, type, data}` events
+  - `POST /commands` (mind → game): `{session, id, action, args}` commands
+- [x] Lua: emit events, take commands each tick, apply each once (per
+      sidecar session), drop stale ones (`COA/app/Bridge.lua`, specs)
 - [ ] Heartbeat both ways. If the mind goes quiet he falls back to
       built-in lines and simple behavior, with no errors and no stalls
-- [ ] Sidecar skeleton (Python + uv): tail the events, dispatch them, write
-      commands. An echo mode for testing without an LLM
+      *(written: game heartbeat every 10 s, mind online while it polls; to
+      test in the game)*
+- [x] Sidecar skeleton (Python + uv, standard library only): poll the events,
+      dispatch them to a mind, send commands; an echo mode without an LLM
+      (`uv run coa-sidecar --echo`; tests: `uv run pytest`)
 - [ ] Pause awareness: no events while the game is paused, and stale
-      commands are dropped
+      commands are dropped *(written and specified; to test in the game)*
 
 **Done when:** an event raised in the game reaches the sidecar and a
 command comes back and runs, with the sidecar started, stopped, and
@@ -221,4 +227,4 @@ later, and he still remembers both, and acts on them.
 
 ## Status
 
-Phase 1 done: the child's body (an `IsoPlayer` NPC). Phase 1.5 far enough: behaviour templates on behaviour trees (basic, cautious_smart), mood, voice lines, the child panel; home and quiet steps for cautious_smart wait. Next: Phase 2, the bridge to the mind.
+Phase 1 done: the child's body (an `IsoPlayer` NPC). Phase 1.5 far enough: behaviour templates on behaviour trees (basic, cautious_smart), mood, voice lines, the child panel; home and quiet steps for cautious_smart wait. Phase 2 (the bridge) written, to test in the game.

@@ -1,0 +1,46 @@
+"""The sidecar's loop: poll the game, let the mind think, send its commands."""
+from __future__ import annotations
+
+import time
+from typing import Callable
+
+from .game import GameLink, GameUnavailable
+from .minds import Mind
+
+BACKOFF_S = [1, 2, 4, 8, 10]  # while the game is away: wait this long between tries
+
+
+class Runner:
+    def __init__(self, game: GameLink, mind: Mind,
+                 sleep: Callable[[float], None] = time.sleep,
+                 log: Callable[[str], None] = print):
+        self.game, self.mind, self.sleep, self.log = game, mind, sleep, log
+        self.failures = 0
+        self.connected = False
+
+    def step(self) -> None:
+        """One poll (it waits for events), then the mind's answers."""
+        try:
+            events = self.game.poll()
+        except GameUnavailable as e:
+            if self.connected or self.failures == 0:
+                self.log(f"game not reachable ({e}); retrying")
+            self.connected = False
+            self.sleep(BACKOFF_S[min(self.failures, len(BACKOFF_S) - 1)])
+            self.failures += 1
+            return
+        if not self.connected:
+            self.log(f"connected to the game (session {self.game.game_session})")
+            self.connected, self.failures = True, 0
+        for event in events:
+            self.log(f"event {event.get('id')} {event.get('type')} {event.get('data')}")
+            for command in self.mind.handle(event):
+                try:
+                    sent = self.game.send(command.action, **command.args)
+                    self.log(f"command {sent['id']} {command.action} {command.args}")
+                except GameUnavailable as e:
+                    self.log(f"could not send {command.action}: {e}")
+
+    def run(self) -> None:
+        while True:
+            self.step()

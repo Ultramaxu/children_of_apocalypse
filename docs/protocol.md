@@ -1,0 +1,61 @@
+# The bridge: game <-> mind
+
+The game serves, the mind (the sidecar) polls. The game never calls out, so
+it never waits on the network; the sidecar can start, stop or crash at any
+time. 127.0.0.1 only, port 7124 (Java `BridgeServer`; the dev server is 7123).
+
+```
+Game (Java BridgeServer)                    Sidecar (Python)
+  GET  /events?after=N&wait=S  <-- long-poll --  GameLink.poll()
+  POST /commands               <-- commands ---  GameLink.send()
+  GET  /status                                   (debugging)
+```
+
+## Events (game -> mind)
+
+`GET /events?after=N&wait=S` returns the events with `id > N`, waiting up to
+`S` seconds (at most 30) for one:
+
+```json
+{ "session": "<game session id>",
+  "events": [ { "id": 7, "t": 1734700000000, "type": "ping", "data": {} } ] }
+```
+
+- `id` counts up from 1 in each game session. A new `session` (a new game,
+  or the game restarted) means: start over with `after=0`.
+- `t` is the game's clock in ms.
+- No events are made while the game is paused. At most 1000 are kept.
+
+| type | data |
+|---|---|
+| `hello` | `{ game_session, child }`: the game started (child: see heartbeat) |
+| `heartbeat` | every 10 s: `{ present, template, orders, pos, alert, hope }` (or `{ present = false }`) |
+| `ping` | from the debug panel's "Ping mind" |
+| `child_spawned`, `child_despawned`, `child_died` | `{}` |
+| `orders_changed` | the new orders: `{ kind, x?, y?, z? }` |
+| `command_done` | `{ reply_to, ok, error? }` |
+| `command_failed` | `{ reply_to?, error }`: unknown action, bad JSON |
+| `command_dropped` | `{ reply_to, reason = "stale" }`: it waited over 10 s (e.g. the game was paused) |
+
+## Commands (mind -> game)
+
+`POST /commands` with one command:
+
+```json
+{ "session": "<sidecar session id>", "id": 1, "action": "say", "args": { "text": "Hi!" } }
+```
+
+- `id` counts up from 1 in each sidecar session; the game applies each
+  `(session, id)` once. A restarted sidecar uses a new session.
+- Applied on the game's Lua thread, at most 10 per tick, never while paused.
+
+| action | args |
+|---|---|
+| `say` | `{ text }` |
+| `follow`, `stay`, `hide` | `{}` |
+| `goto` | `{ x, y, z }` |
+
+## The mind online
+
+The game counts the mind as online while a poll is waiting, or for 5 s after
+one ended (`coaBridgeMindOnline`). The debug panel shows it.
