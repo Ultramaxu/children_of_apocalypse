@@ -9,13 +9,19 @@
 --
 -- WorldPort snapshot (plain tables, no game objects):
 --   { now = ms,
---     player = { x, y, z, sneaking },
---     child  = { x, y, z, walking, dead } }
+--     player = { x, y, z, sneaking,
+--                lastWindow = nil | { x, y, z, north, safe, at } },
+--     child  = { x, y, z, walking, dead, panic } }
+--   lastWindow: the last window the player climbed through. (x, y) is the
+--   window's tile; north = on the tile's north edge (between y-1 and y), else
+--   on its west edge (between x-1 and x). safe = no broken glass. at = when.
+--   panic: 0..100.
 --
 -- BodyPort intent:
 --   { move    = nil                                  -- keep doing what he does
 --             | { kind = "approach", x, y, z [, attempt] } -- walk next to that tile
 --             | { kind = "goto", x, y, z [, attempt] }     -- walk to that tile
+--             | { kind = "climbWindow", x, y, z, north }  -- climb through that window
 --             | { kind = "stop" },
 --     gait    = "walk" | "run",
 --     posture = "stand" | "sit" | "crouch",
@@ -40,6 +46,9 @@ Child.DEFAULTS = {
   stuckMinMove = 0.5,  -- tiles: less than this is no progress
   stuckAttempts = 3,   -- retries with other squares before giving up
   stuckPauseMs = 5000, -- follow: after giving up, wait this long, then start over
+  windowMemoryMs = 15000,      -- follow through a window the player used this recently
+  windowClimbTimeoutMs = 10000, -- not through by then: give up on that window
+  panicThreshold = 50, -- panic at or above this counts as panicked
 }
 
 Child.LINES = {
@@ -70,6 +79,7 @@ function Child.new(opts)
   c.cfg = copy(Child.DEFAULTS)
   for k, v in pairs(opts.config or {}) do c.cfg[k] = v end
   c.postureRules = {}  -- added rules, newest first
+  c.windowRules = {}   -- added rules, newest first
   c.running = false
   c:order(Child.restoreOrders(opts.orders))
   return c
@@ -92,6 +102,12 @@ function Child:order(o)
   self.attempt = 0
   self.pauseUntil = 0
   self.progress = nil
+  self.climbing = nil       -- the window he is climbing through after the player
+  self.avoidedWindow = nil  -- the window climb he decided against
+end
+
+function Child:isPanicked(w)
+  return (w.child.panic or 0) >= self.cfg.panicThreshold
 end
 
 -- The current orders, as a plain table (safe to save).
@@ -103,6 +119,74 @@ end
 -- nil for no opinion. Rules added later are asked first, then the built-ins.
 function Child:addPostureRule(name, fn)
   table.insert(self.postureRules, 1, { name = name, fn = fn })
+end
+
+-- A window rule: fn(world, window, child) returns "climb" | "avoid", or nil
+-- for no opinion. Rules added later are asked first, then the built-ins.
+function Child:addWindowRule(name, fn)
+  table.insert(self.windowRules, 1, { name = name, fn = fn })
+end
+
+local BUILTIN_WINDOW_RULES = {
+  { name = "panicked: no time to check the window", fn = function(w, _, child)
+      if child:isPanicked(w) then return "climb" end
+    end },
+  { name = "calm: only through a safe window", fn = function(_, win)
+      return win.safe and "climb" or "avoid"
+    end },
+}
+
+local function sideOf(win, p)
+  if win.north then return p.y < win.y and "north" or "south" end
+  return p.x < win.x and "west" or "east"
+end
+
+local function windowKey(win)
+  return win.x .. "," .. win.y .. "," .. win.z .. "@" .. tostring(win.at)
+end
+
+function Child:windowDecision(w, win)
+  for _, rule in ipairs(self.windowRules) do
+    local d = rule.fn(w, win, self)
+    if d then return d end
+  end
+  for _, rule in ipairs(BUILTIN_WINDOW_RULES) do
+    local d = rule.fn(w, win, self)
+    if d then return d end
+  end
+  return "avoid"
+end
+
+-- Following through a window the player climbed. Returns the move (or nil),
+-- and true while a climb is under way (nothing else moves him then).
+function Child:windowMove(w)
+  local climbing = self.climbing
+  if climbing then
+    local through = sideOf(climbing, w.child) == climbing.toSide
+    if through or w.now - climbing.startedAt >= self.cfg.windowClimbTimeoutMs then
+      if not through then self.avoidedWindow = climbing.key end
+      self.climbing = nil
+      self.lastTarget = nil
+      self.repathAt = 0
+      return nil, false
+    end
+    return nil, true
+  end
+  local win = w.player.lastWindow
+  if not win or w.now - win.at > self.cfg.windowMemoryMs then return nil, false end
+  if math.floor(w.child.z) ~= win.z or math.floor(w.player.z) ~= win.z then return nil, false end
+  local toSide = sideOf(win, w.player)
+  if sideOf(win, w.child) == toSide then return nil, false end
+  local key = windowKey(win)
+  if self.avoidedWindow == key then return nil, false end
+  if self:windowDecision(w, win) ~= "climb" then
+    self.avoidedWindow = key
+    return nil, false
+  end
+  self.climbing = { x = win.x, y = win.y, z = win.z, north = win.north, key = key,
+                    toSide = toSide, startedAt = w.now }
+  self:startedMoving(w)
+  return { kind = "climbWindow", x = win.x, y = win.y, z = win.z, north = win.north }, true
 end
 
 local BUILTIN_POSTURE_RULES = {
@@ -207,16 +291,21 @@ function Child:decide(w)
     local dx, dy = w.player.x - w.child.x, w.player.y - w.child.y
     local dist = math.sqrt(dx * dx + dy * dy)
     local otherFloor = math.floor(w.player.z) ~= math.floor(w.child.z)
-    local target = self.lastTarget or tileOf(w.player)
-    local move, gaveUp = self:unstuck(w, { kind = "approach", x = target.x, y = target.y, z = target.z })
-    if gaveUp then
-      intent.say = Child.LINES.stuckFollowing
-      self.pauseUntil = w.now + self.cfg.stuckPauseMs
-      self.lastTarget = nil
-      self.repathAt = 0
-    end
-    intent.move = move or self:followMove(w, dist, otherFloor)
     intent.gait = self:followGait(dist)
+    local windowMove, climbing = self:windowMove(w)
+    if climbing then
+      intent.move = windowMove
+    else
+      local target = self.lastTarget or tileOf(w.player)
+      local move, gaveUp = self:unstuck(w, { kind = "approach", x = target.x, y = target.y, z = target.z })
+      if gaveUp then
+        intent.say = Child.LINES.stuckFollowing
+        self.pauseUntil = w.now + self.cfg.stuckPauseMs
+        self.lastTarget = nil
+        self.repathAt = 0
+      end
+      intent.move = move or self:followMove(w, dist, otherFloor)
+    end
   elseif kind == "goto" then
     self.running = false
     local move, gaveUp = self:unstuck(w, { kind = "goto", x = self.ord.x, y = self.ord.y, z = self.ord.z })

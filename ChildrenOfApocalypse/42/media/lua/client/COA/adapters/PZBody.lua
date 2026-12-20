@@ -8,6 +8,7 @@
 --   the pathfinder inside the NPC's own update, where root motion is applied.
 -- - Running is vanilla's AI flag (Java: coaNpcSetRunning).
 -- - Sitting is the EventSitOnGround event; getting up is forceGetUp.
+-- - Climbing through a window: vanilla's walkAdjWindowOrDoor + ISClimbThroughWindow.
 -- - Speech goes straight to his own chat element: Say() on an IsoPlayer is
 --   routed through the chat by player and showed over the real player.
 -- - Java (Npcs.java, NpcStore.java) draws the body and saves it.
@@ -136,10 +137,37 @@ function PZBody:setPosture(posture)
   end
 end
 
+-- The window (or frame, or built window) on the north or west edge of sq.
+local function windowOn(sq, north)
+  local objects = sq:getObjects()
+  for i = 0, objects:size() - 1 do
+    local o = objects:get(i)
+    local isWindow = instanceof(o, "IsoWindow") or instanceof(o, "IsoWindowFrame")
+      or (instanceof(o, "IsoThumpable") and o:isWindow())
+    if isWindow and o:getNorth() == north then return o end
+  end
+  return nil
+end
+
+function PZBody:climbWindow(m)
+  local npc = self.body
+  local sq = getCell():getGridSquare(m.x, m.y, m.z)
+  local win = sq and windowOn(sq, m.north)
+  if not win then self.log("climbWindow: no window at " .. m.x .. "," .. m.y .. "," .. m.z); return end
+  if luautils.walkAdjWindowOrDoor(npc, sq, win) then
+    ISTimedActionQueue.add(ISClimbThroughWindow:new(npc, win, 0))
+    self.log("climbing through the window at " .. m.x .. "," .. m.y .. "," .. m.z)
+  else
+    self.log("climbWindow: cannot reach the window")
+  end
+end
+
 function PZBody:move(m)
   local npc = self.body
   if m.kind == "stop" then
     stopWalking(npc)
+  elseif m.kind == "climbWindow" then
+    self:climbWindow(m)
   else
     local sq = getCell():getGridSquare(m.x, m.y, m.z)
     if not sq then self.log("move: square not loaded " .. m.x .. "," .. m.y .. "," .. m.z); return end
