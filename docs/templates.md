@@ -74,3 +74,37 @@ seconds):
 - **sit**
 
 Starting odds: wander 40%, idle 40%, sit 20%.
+
+## Mood (alert and hope)
+
+Mood is the child's emotional state, separate from behaviour: it updates
+every tick from what happens, and behaviour reads it. Rules are per template.
+
+- **Alert (panic)**, 0 to 100.
+  - basic: does not rise on its own.
+  - cautious_smart: every 5 s, +0.5 x (zombies he sees, or saw in the last
+    10 s, at most 10) x his hardship efficiency.
+  - Decay, every 10 s: -1 x (1 + ln(100 / panic)): slow at high panic,
+    quick at low panic (-1 at 100, -1.7 at 50, -2.6 at 20, -4 at 5).
+  - Damage: from anything but a zombie, alert goes up to at least 45; from a
+    zombie, to at least 85.
+- **Hardship**: the total time he has spent with alert above 50, over the
+  whole game. It wears down how much a sighting rattles him (efficiency):
+  0.95 after 5 minutes, then -0.05 per further 10 minutes, down to 0.8.
+  For now it never recovers.
+- **Hope**: shown, fixed for now; its rules come later.
+
+## Hurt-flight (cautious_smart)
+
+Each time a zombie injures him there is a 5% chance he bolts: he sprints to a
+random tile within 30 tiles. The flight ends when he is hit again (that new
+injury rolls again) or his alert drops below 80; then he goes back to his
+orders.
+
+## How behaviours are built
+
+Behaviours are behaviour trees (`media/lua/shared/COA/domain/bt/`):
+sequences (do this, then that), priorities (the first branch that applies
+wins), conditions, actions, and guards. The tree is evaluated from the top
+every tick, so a higher-priority branch interrupts a lower one (damage,
+a close zombie), and the interrupted branch is aborted to clean up.
