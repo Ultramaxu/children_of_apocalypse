@@ -55,6 +55,7 @@ Base.config = {
 Base.LINES = {
   stuckFollowing = { "I can't get through!", "Wait, I'm stuck!" },
   stuckGoing = { "I can't get there.", "There's no way through." },
+  unheard = { "Huh?", "What?", "...", "Did you say something?" },  -- talked to, but no mind to answer
 }
 
 -- A new behaviour based on this one: spec = { name, config, LINES, ... }.

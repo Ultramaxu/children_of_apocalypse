@@ -14,7 +14,9 @@
 --   log:   function(message)
 
 require "COA/domain/Child"
+require "COA/domain/Lines"
 local Child = COA.Domain.Child -- by global: PZ's require may not return the module
+local Lines = COA.Domain.Lines
 
 COA.App = COA.App or {}
 
@@ -105,6 +107,13 @@ end
 function ChildService:say(text)
   if not self.body:exists() then return end
   self.body:say(text)
+end
+
+-- A line for a moment (COA/domain/Lines), from his template's dictionary.
+function ChildService:sayLine(key)
+  if not self.body:exists() then return end
+  local line = Lines.pick(self.child, key)
+  if line then self.body:say(line) end
 end
 
 function ChildService:orders()

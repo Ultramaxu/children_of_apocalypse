@@ -53,6 +53,7 @@ function C.sit() try("sit", function() service:order({ kind = "sit" }) end) end
 function C.hide() try("hide", function() service:order({ kind = "hide" }) end) end
 function C.goTo(x, y, z) try("goTo", function() service:order({ kind = "goto", x = x, y = y, z = z }) end) end
 function C.say(text) try("say", function() service:say(text) end) end
+function C.sayLine(key) try("sayLine", function() service:sayLine(key) end) end
 
 -- Switch to the next template (debug).
 function C.nextTemplate()
@@ -76,12 +77,25 @@ Events.OnTick.Add(function()
   end
 end)
 
--- A short status for the mind (the bridge's heartbeat).
+-- Zombies within range tiles of him, on his floor.
+local function zombiesNear(npc, range)
+  local n, list = 0, getCell():getZombieList()
+  for i = 0, list:size() - 1 do
+    local z = list:get(i)
+    if not z:isDead() and math.floor(z:getZ()) == math.floor(npc:getZ())
+        and math.abs(z:getX() - npc:getX()) <= range and math.abs(z:getY() - npc:getY()) <= range then
+      n = n + 1
+    end
+  end
+  return n
+end
+
+-- A short status for the mind (heartbeats, and what goes with each player line).
 function C.status()
   local npc = body:npc()
   if not npc then return { present = false } end
   local m = service:mood()
-  return {
+  local status = {
     present = true,
     template = service.template and service.template.name,
     orders = service:orders(),
@@ -89,6 +103,19 @@ function C.status()
     alert = m.alert,
     hope = m.hope,
   }
+  -- The rest is nice to have: a failure must not cost the mind its status.
+  pcall(function()
+    local gt = getGameTime()
+    status.time = { day = gt:getNightsSurvived() + 1, hour = gt:getHour(), minute = gt:getMinutes() }
+    local g = C.gauges()
+    if g then status.health, status.food, status.water = g.health, g.food, g.water end
+    local sq = npc:getCurrentSquare()
+    status.outside = sq ~= nil and sq:isOutside()
+    status.zombies_near = zombiesNear(npc, 15)
+    local p = getPlayer()
+    status.player_distance = math.sqrt((npc:getX() - p:getX()) ^ 2 + (npc:getY() - p:getY()) ^ 2)
+  end)
+  return status
 end
 
 -- The gauges for the child panel, 0..100 each; nil when there is no child.

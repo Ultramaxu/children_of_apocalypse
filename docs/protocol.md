@@ -29,8 +29,9 @@ Game (Java BridgeServer)                    Sidecar (Python)
 | type | data |
 |---|---|
 | `hello` | `{ game_session, child }`: the game started (child: see heartbeat) |
-| `heartbeat` | every 10 s: `{ present, template, orders, pos, alert, hope }` (or `{ present = false }`) |
+| `heartbeat` | every 10 s: `{ present, template, orders, pos, alert, hope, time, health, food, water, outside, zombies_near, player_distance }` (or `{ present = false }`) |
 | `ping` | from the debug panel's "Ping mind" |
+| `player_said` | `{ text, state }`: the player talked to him (the talk box); `state` as in heartbeat |
 | `child_spawned`, `child_despawned`, `child_died` | `{}` |
 | `orders_changed` | the new orders: `{ kind, x?, y?, z? }` |
 | `command_done` | `{ reply_to, ok, error? }` |

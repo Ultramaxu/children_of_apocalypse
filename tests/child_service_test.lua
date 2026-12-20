@@ -211,10 +211,20 @@ describe("ChildService", function()
     eq(sent[3].data, { kind = "stay" }, "the new orders")
   end)
 
+  it("says a line for a moment from his template's dictionary", function()
+    local Templates = require "COA/domain/Templates"
+    local body = fakeBody({ present = true })
+    local s = ChildService.new({ world = fakeWorld(snapshot()), body = body, store = fakeStore() },
+                               { template = Templates.cautious_smart, random = function() return 0.0 end })
+    s:sayLine("unheard")
+    eq(body.said, { Templates.cautious_smart.LINES.unheard[1] })
+  end)
+
   it("ignores orders and speech while there is no child", function()
     local s, p = service()
     s:order({ kind = "follow" })
     s:say("hi")
+    s:sayLine("unheard")
     eq(p.store.saves, 0, "no save")
     eq(#p.body.said, 0, "no speech")
   end)

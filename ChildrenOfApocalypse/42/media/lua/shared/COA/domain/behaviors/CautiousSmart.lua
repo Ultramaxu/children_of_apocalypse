@@ -34,6 +34,7 @@ local CautiousSmart = Base:extend({
     fightOver = { "Is it over?", "Are they gone?", "Is it safe now?", "Can I come out?" },
     stuckFollowing = { "I can't get through!", "Wait for me!", "I'm stuck!", "Which way?" },
     stuckGoing = { "I can't get there.", "There's no way.", "It's blocked.", "I can't reach it." },
+    unheard = { "Huh?", "Talking to yourself again?", "What?", "...Sure." },
   },
   config = {
     panicThreshold = 80,      -- windows: at 80+ he does not check them
