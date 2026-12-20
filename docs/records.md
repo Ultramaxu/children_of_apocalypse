@@ -32,6 +32,8 @@ Migrations are pure functions of the spec, tested like the rest.
 
 - Game (Lua): `COA/lib/Records.lua`; kinds in the adapters that save them
   (`COA/adapters/PZStore.lua`).
+- Game (Java): `Records.java` (org.json, shipped with the game); the body
+  file in `NpcFile.java`, saved by `NpcStore.java`. Tests: `java/build.sh test`.
 - Sidecar (Python): `coa_sidecar/records.py`.
 
 ## Kinds
@@ -40,4 +42,5 @@ Migrations are pure functions of the spec, tested like the rest.
 |---|---|---|---|
 | `ChildOrders` | game ModData | `coa/v1` | v0 (bare orders table) -> v1 |
 | `ChildMood` | game ModData | `coa/v1` | v0 (bare mood table) -> v1 |
+| `NpcBodies` | `coa_npcs.json` in the save folder | `coa/v1` | v0 (the binary `coa_npcs.bin`, left in place) -> v1; bodies are `IsoPlayer.save` bytes in base64 |
 | `ChildIdentity` | game ModData | `coa/v1` | v0 (loose `name`, `town` fields) -> v1; adds `saveId` |

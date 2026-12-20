@@ -52,7 +52,7 @@ attack flags onto the NPC every frame). B42 animals (`IsoAnimal`) are also
 
 - Saving and loading: vanilla does not save the NPC (it vanished on reload,
   no duplicate). `NpcStore.java` saves it with the game's own
-  `IsoPlayer.save` into `coa_npcs.bin` in the save folder on `OnSave`, and
+  `IsoPlayer.save` into `coa_npcs.json` (was `coa_npcs.bin`; docs/records.md) in the save folder on `OnSave`, and
   rebuilds it on game start like a multiplayer client builds a remote player
   (`new IsoPlayer(cell)` + `load`). Tested: after quit and reload he is
   back once, in the same spot, with his injuries.

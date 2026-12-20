@@ -221,8 +221,8 @@ later, and he still remembers both, and acts on them.
 Not planned in detail yet; noted so they shape what we build.
 
 - **Versioned persistent data, with migrations.** *(Built:
-  [docs/records.md](docs/records.md); the game's orders, mood and identity
-  are records. Still to convert: the Java body file.)* Everything we save
+  [docs/records.md](docs/records.md); the game's orders, mood and identity,
+  and the NPC body file, are records.)* Everything we save
   (orders, mood, memories, behaviours, the body file) is a record annotated
   like a Kubernetes object: `apiVersion` (e.g. `coa/v1`) and `kind` (e.g.
   `Mood`). On load, an older record goes through migrations up to the
