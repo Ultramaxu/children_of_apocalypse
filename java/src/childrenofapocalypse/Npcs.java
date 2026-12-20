@@ -1,11 +1,13 @@
 package childrenofapocalypse;
 
 import java.lang.reflect.Method;
+import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
 import se.krka.kahlua.integration.annotations.LuaMethod;
 import zombie.ai.AIBrainPlayerControlVars;
 import zombie.characters.IsoPlayer;
 import zombie.characters.component.AIComponent;
+import zombie.iso.fboRenderChunk.FBORenderCell;
 
 /**
  * Our NPC bodies (IsoPlayer with setNpc(true)), and what the vanilla engine
@@ -14,15 +16,30 @@ import zombie.characters.component.AIComponent;
  *
  * Methods called from patches are public: patch code is inlined into game
  * classes in other packages.
+ *
+ * No nulls of our own here. Values from Lua or the game that can be nil/null
+ * are checked where they come in.
  */
 public class Npcs {
     static final CopyOnWriteArrayList<IsoPlayer> all = new CopyOnWriteArrayList<>();
-    private static Method renderPlayer;
-    private static boolean renderFailed;
+    /** FBORenderCell.renderPlayer(int, IsoPlayer), private; empty if the game changed it. */
+    private static final Optional<Method> renderPlayer = findRenderPlayer();
+    private static volatile boolean renderFailed;
+
+    private static Optional<Method> findRenderPlayer() {
+        try {
+            Method m = FBORenderCell.class.getDeclaredMethod("renderPlayer", int.class, IsoPlayer.class);
+            m.setAccessible(true);
+            return Optional.of(m);
+        } catch (Throwable t) {
+            LogOnce.error("finding FBORenderCell.renderPlayer (NPCs will be invisible)", t);
+            return Optional.empty();
+        }
+    }
 
     @LuaMethod(name = "coaNpcRegister", global = true)
     public static void register(IsoPlayer npc) {
-        if (npc != null && !all.contains(npc)) all.add(npc);
+        if (npc != null && !all.contains(npc)) all.add(npc); // npc can be nil from Lua
     }
 
     @LuaMethod(name = "coaNpcUnregister", global = true)
@@ -39,50 +56,42 @@ public class Npcs {
         return o instanceof IsoPlayer && all.contains(o);
     }
 
-    /** Vanilla's AI input for NPCs. Null if the NPC has no AIComponent. */
-    public static AIBrainPlayerControlVars controls(IsoPlayer npc) {
-        AIComponent ai = npc.getECSComponent(AIComponent.class);
-        return ai == null ? null : ai.getHumanControlVars();
+    /** Vanilla's AI input for NPCs; empty if the NPC has no AIComponent. */
+    public static Optional<AIBrainPlayerControlVars> controls(IsoPlayer npc) {
+        // getECSComponent returns null when the component is missing.
+        return Optional.ofNullable(npc.getECSComponent(AIComponent.class))
+                .map(AIComponent::getHumanControlVars);
     }
 
     @LuaMethod(name = "coaNpcHasAI", global = true)
     public static boolean hasAI(IsoPlayer npc) {
-        return controls(npc) != null;
+        return controls(npc).isPresent();
     }
 
     /** Tell the NPC's animation it is moving (vanilla AIComponent justMoved). */
     @LuaMethod(name = "coaNpcSetMoving", global = true)
     public static boolean setMoving(IsoPlayer npc, boolean moving) {
-        AIBrainPlayerControlVars c = controls(npc);
-        if (c == null) return false;
-        c.justMoved = moving;
-        return true;
+        controls(npc).ifPresent(c -> c.justMoved = moving);
+        return hasAI(npc);
     }
 
+    /** Run instead of walk (vanilla AIComponent running). */
     @LuaMethod(name = "coaNpcSetRunning", global = true)
     public static boolean setRunning(IsoPlayer npc, boolean running) {
-        AIBrainPlayerControlVars c = controls(npc);
-        if (c == null) return false;
-        c.running = running;
-        return true;
+        controls(npc).ifPresent(c -> c.running = running);
+        return hasAI(npc);
     }
 
     /** Called after FBORenderCell.renderPlayers(playerIndex). */
     public static void renderAfterPlayers(Object fboRenderCell, int playerIndex) {
-        if (all.isEmpty() || renderFailed) return;
+        if (all.isEmpty() || renderFailed || renderPlayer.isEmpty()) return;
         try {
-            if (renderPlayer == null) {
-                renderPlayer = fboRenderCell.getClass()
-                        .getDeclaredMethod("renderPlayer", int.class, IsoPlayer.class);
-                renderPlayer.setAccessible(true);
-            }
             for (IsoPlayer npc : all) {
-                renderPlayer.invoke(fboRenderCell, playerIndex, npc);
+                renderPlayer.get().invoke(fboRenderCell, playerIndex, npc);
             }
         } catch (Throwable t) {
-            renderFailed = true; // log once, then stop trying every frame
-            System.out.println("[COA-Java] NPC render failed, disabled: " + t);
-            t.printStackTrace(System.out);
+            renderFailed = true; // stop trying every frame
+            LogOnce.error("NPC render (disabled)", t);
         }
     }
 }

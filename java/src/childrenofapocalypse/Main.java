@@ -20,7 +20,7 @@ public class Main {
      */
     private static void exposeLuaNow() {
         try {
-            if (LuaManager.exposer != null) {
+            if (LuaManager.exposer != null) { // the game sets it once Lua is up
                 LuaManager.exposer.exposeGlobalFunctions(new LuaApi());
                 LuaManager.exposer.exposeGlobalFunctions(new DevServer());
                 LuaManager.exposer.exposeGlobalFunctions(new Npcs());

@@ -1,6 +1,7 @@
 package childrenofapocalypse;
 
 import java.lang.reflect.Field;
+import java.util.Optional;
 import se.krka.kahlua.integration.annotations.LuaMethod;
 
 /** Dev helpers callable from Lua, mostly for live inspection via tools/pzlua. */
@@ -8,25 +9,27 @@ public class DevTools {
     /** Read any field (private too, inherited too) of a Java object. */
     @LuaMethod(name = "coaDevField", global = true)
     public static Object field(Object obj, String name) {
-        if (obj == null) return "nil object";
-        Field f = findField(obj.getClass(), name);
-        if (f == null) return "no field " + name + " on " + obj.getClass().getName();
-        try {
-            return f.get(obj);
-        } catch (Throwable t) {
-            return "error: " + t;
-        }
+        if (obj == null) return "nil object"; // obj can be nil from Lua
+        return findField(obj.getClass(), name)
+                .map(f -> {
+                    try {
+                        return f.get(obj);
+                    } catch (Throwable t) {
+                        return "error: " + t;
+                    }
+                })
+                .orElse("no field " + name + " on " + obj.getClass().getName());
     }
 
-    public static Field findField(Class<?> c, String name) {
-        for (; c != null; c = c.getSuperclass()) {
+    public static Optional<Field> findField(Class<?> c, String name) {
+        for (; c != null; c = c.getSuperclass()) { // getSuperclass() ends the chain with null
             try {
                 Field f = c.getDeclaredField(name);
                 f.setAccessible(true);
-                return f;
+                return Optional.of(f);
             } catch (NoSuchFieldException ignored) {
             }
         }
-        return null;
+        return Optional.empty();
     }
 }

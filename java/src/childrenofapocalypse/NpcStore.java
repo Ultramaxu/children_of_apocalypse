@@ -8,6 +8,7 @@ import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import se.krka.kahlua.integration.annotations.LuaMethod;
 import zombie.ZomboidFileSystem;
 import zombie.characters.IsoPlayer;
@@ -55,10 +56,10 @@ public class NpcStore {
         List<float[]> positions = new ArrayList<>();
         for (IsoPlayer npc : Npcs.all) {
             if (npc.isDead()) continue;
-            byte[] blob = saveOne(npc);
-            if (blob == null) continue;
-            blobs.add(blob);
-            positions.add(new float[] { npc.getX(), npc.getY(), npc.getZ() });
+            saveOne(npc).ifPresent(blob -> {
+                blobs.add(blob);
+                positions.add(new float[] { npc.getX(), npc.getY(), npc.getZ() });
+            });
         }
         // NPCs still waiting to be placed must not be lost by this save.
         for (Pending p : pending) {
@@ -87,7 +88,7 @@ public class NpcStore {
         }
     }
 
-    private static byte[] saveOne(IsoPlayer npc) {
+    private static Optional<byte[]> saveOne(IsoPlayer npc) {
         for (int size = 64 * 1024; size <= 64 * 1024 * 1024; size *= 2) {
             ByteBuffer buf = ByteBuffer.allocate(size);
             try {
@@ -95,17 +96,16 @@ public class NpcStore {
                 byte[] blob = new byte[buf.position()];
                 buf.flip();
                 buf.get(blob);
-                return blob;
+                return Optional.of(blob);
             } catch (BufferOverflowException e) {
                 // a big inventory: try a bigger buffer
             } catch (Throwable t) {
-                System.out.println("[COA-Java] saving NPC " + npc + " failed: " + t);
-                t.printStackTrace(System.out);
-                return null;
+                LogOnce.error("saving NPC " + npc, t);
+                return Optional.empty();
             }
         }
         System.out.println("[COA-Java] NPC " + npc + " too big to save");
-        return null;
+        return Optional.empty();
     }
 
     /** Lua, at game start: read the file and place what can be placed. */
@@ -144,10 +144,9 @@ public class NpcStore {
         for (int i = pending.size() - 1; i >= 0; i--) {
             Pending p = pending.get(i);
             IsoGridSquare sq = cell.getGridSquare((int) p.x, (int) p.y, (int) p.z);
-            if (sq == null) continue;
+            if (sq == null) continue; // the game returns null for squares not loaded yet
             pending.remove(i);
-            IsoPlayer npc = build(cell, sq, p);
-            if (npc != null) placed++;
+            if (build(cell, sq, p).isPresent()) placed++;
         }
         return placed;
     }
@@ -157,13 +156,13 @@ public class NpcStore {
         return pending.size();
     }
 
-    /** The i-th registered NPC (0-based), or nil. */
+    /** The i-th registered NPC (0-based). Returns nil to Lua when there is none: Lua's "nothing". */
     @LuaMethod(name = "coaNpcGet", global = true)
     public static IsoPlayer get(int i) {
         return i >= 0 && i < Npcs.all.size() ? Npcs.all.get(i) : null;
     }
 
-    private static IsoPlayer build(IsoCell cell, IsoGridSquare sq, Pending p) {
+    private static Optional<IsoPlayer> build(IsoCell cell, IsoGridSquare sq, Pending p) {
         try {
             IsoPlayer npc = new IsoPlayer(cell);
             npc.load(ByteBuffer.wrap(p.data), p.worldVersion, false);
@@ -182,11 +181,10 @@ public class NpcStore {
             npc.setSceneCulled(false);
             Npcs.register(npc);
             System.out.println("[COA-Java] placed NPC " + npc + " at " + p.x + "," + p.y + "," + p.z);
-            return npc;
+            return Optional.of(npc);
         } catch (Throwable t) {
-            System.out.println("[COA-Java] rebuilding an NPC failed: " + t);
-            t.printStackTrace(System.out);
-            return null;
+            LogOnce.error("rebuilding an NPC", t);
+            return Optional.empty();
         }
     }
 }

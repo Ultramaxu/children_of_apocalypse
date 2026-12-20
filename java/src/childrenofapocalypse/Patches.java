@@ -10,14 +10,9 @@ import me.zed_0xff.zombie_buddy.Patch;
  * in try/catch: an exception there breaks the game method it sits in.
  */
 public class Patches {
-    /** Set when an advice failed, so it is logged once, not every frame. */
-    public static volatile boolean adviceFailed = false;
-
+    /** Each distinct error is logged once (see LogOnce), not every frame. */
     public static void adviceError(String where, Throwable t) {
-        if (adviceFailed) return;
-        adviceFailed = true;
-        System.out.println("[COA-Java] patch " + where + " failed: " + t);
-        t.printStackTrace(System.out);
+        LogOnce.error("patch " + where, t);
     }
 
     /** Set once the first IsoPlayer.update() has run through our patch. */

@@ -7,10 +7,14 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicBoolean;
 import se.krka.kahlua.integration.annotations.LuaMethod;
 
 /**
@@ -21,8 +25,9 @@ import se.krka.kahlua.integration.annotations.LuaMethod;
 public class DevServer {
     public static final int PORT = 7123;
     private static final ConcurrentLinkedQueue<Task> queue = new ConcurrentLinkedQueue<>();
-    private static Task current;
-    private static HttpServer server;
+    /** Handed to Lua by coaDevNext, waiting for coaDevDone. Lua thread only. */
+    private static final Deque<Task> inFlight = new ArrayDeque<>();
+    private static final AtomicBoolean started = new AtomicBoolean(false);
 
     private static final class Task {
         final String code;
@@ -36,14 +41,15 @@ public class DevServer {
             System.out.println("[COA-Java] dev server off (no " + flag + ")");
             return;
         }
-        if (server != null) return;
+        if (!started.compareAndSet(false, true)) return;
         try {
-            server = HttpServer.create(new InetSocketAddress("127.0.0.1", PORT), 0);
+            HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", PORT), 0);
             server.createContext("/lua", DevServer::handleLua);
-            server.setExecutor(null);
+            server.setExecutor(null); // JDK API: null means the default executor
             server.start();
             System.out.println("[COA-Java] dev server listening on 127.0.0.1:" + PORT);
         } catch (IOException e) {
+            started.set(false);
             System.out.println("[COA-Java] dev server failed to start: " + e);
         }
     }
@@ -75,19 +81,17 @@ public class DevServer {
         try (OutputStream os = ex.getResponseBody()) { os.write(bytes); }
     }
 
-    /** Lua thread: the next code to run, or nil. */
+    /** Lua thread: the next code to run. Returns nil to Lua when there is none: Lua's "nothing". */
     @LuaMethod(name = "coaDevNext", global = true)
     public static String coaDevNext() {
-        current = queue.poll();
-        return current == null ? null : current.code;
+        Optional<Task> task = Optional.ofNullable(queue.poll()); // poll() gives null when empty
+        task.ifPresent(inFlight::push);
+        return task.map(t -> t.code).orElse(null);
     }
 
-    /** Lua thread: the result of the code coaDevNext returned. */
+    /** Lua thread: the result of the code coaDevNext returned last. */
     @LuaMethod(name = "coaDevDone", global = true)
     public static void coaDevDone(String result) {
-        if (current != null) {
-            current.result.complete(result);
-            current = null;
-        }
+        if (!inFlight.isEmpty()) inFlight.pop().result.complete(result);
     }
 }
