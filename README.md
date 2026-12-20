@@ -175,8 +175,12 @@ later, and he still remembers both, and acts on them.
 ### Phase 5: A life of his own
 
 - [ ] Needs: hunger, thirst, sleep, fear, boredom (simulated in Lua)
-- [ ] Events that wake the mind on their own (with limits): he's hungry, it's
-      thundering, a zombie got close, you were hurt, you came back after a long time
+- [ ] Events that wake the mind on their own (with limits): the game emits
+      an event, the mind reacts with an LLM call (he says something, changes
+      what he does). For example: seeing more than 10 zombies within 20
+      tiles; the player getting injured; the child getting injured; a TV or
+      radio playing; he's hungry; it's thundering; you came back after a
+      long time
 - [ ] Simple autonomy at home: wander between rooms, sleep at night, hide
       when there's danger
 - [ ] **Budget:** a cap on LLM calls per in-game hour and per real-time day,
