@@ -91,9 +91,8 @@ real presence in the world that survives saving and loading.
 - [ ] Not hostile: zombies don't target him (or he can be bitten, but only
       as a game rule we choose), and he never attacks the player
 - [x] Follow the player at a set distance, run when the player runs
-- [ ] Pathfinding: doors, windows, stairs, getting unstuck *(doors, fences
-      and stairs work; he gets unstuck; following through a window is
-      written, to test: calm he only uses a safe window, panicked any)*
+- [x] Pathfinding: doors, windows, stairs, getting unstuck. Through a window
+      only by the child's rules: calm, a safe window only; panicked, any
 - [x] Action primitives that Lua exposes: `follow`, `stay`, `go_to(x,y,z)`,
       `sit`, `hide`, `say(text)` (a speech bubble), in `COA.Child`
 - [x] Death and loss handled cleanly: no ghost bodies, no duplicates after
