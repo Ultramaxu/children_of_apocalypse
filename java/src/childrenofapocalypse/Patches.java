@@ -41,4 +41,23 @@ public class Patches {
             }
         }
     }
+
+    /**
+     * IsoPlayer.updateLOS sets every moving object's alpha for viewer
+     * playerIndex from this player's line of sight. Our NPCs have playerIndex
+     * 0, the real player's, so they hid the player (and showed or hid
+     * zombies) by what the NPC could see. NPCs skip it.
+     */
+    @Patch(className = "zombie.characters.IsoPlayer", methodName = "updateLOS")
+    public static class NpcSkipsLOS {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter(@Patch.This Object self) {
+            try {
+                return Npcs.isOurs(self);
+            } catch (Throwable t) {
+                Patches.adviceError("NpcSkipsLOS", t);
+                return false;
+            }
+        }
+    }
 }

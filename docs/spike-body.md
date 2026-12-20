@@ -21,6 +21,8 @@ attack flags onto the NPC every frame). B42 animals (`IsoAnimal`) are also
 
 ### What works
 
+- Follows, runs when far behind, takes stairs (`COA_Body.lua`).
+
 - Survives save and load with position and injuries (`NpcStore.java`).
 
 - Spawns with a body (random survivor: skin, hair; no clothes yet).
@@ -54,8 +56,11 @@ attack flags onto the NPC every frame). B42 animals (`IsoAnimal`) are also
   `coaNpcSetRunning`).
 - Stairs, windows, getting unstuck: not tested yet.
 - Right-click "medical check" on the NPC shows up but does nothing.
-- The NPC reports `getPlayerNum() == 0`, the same as the real player. Watch
-  for UI or input meant for player 0 reaching it.
+- The NPC has `playerIndex` 0, the same as the real player. Found so far:
+  `IsoPlayer.updateLOS` set every character's alpha for viewer 0 from the
+  NPC's line of sight, which made the player invisible when the NPC could not
+  see them (another floor). Patched: NPCs skip `updateLOS`. Watch for more
+  per-player-index code (UI, input, sound, lighting).
 - Decided: he takes harm from every damage source, zombies included, so no
   `setZombiesDontAttack`.
 
