@@ -1,6 +1,6 @@
 -- COA_DebugPanel.lua
--- A small debug window for the NPC spike. Open it from the right-click menu
--- in the world: "COA debug panel".
+-- A small debug window over COA.Body (COA_Body.lua). Open it from the
+-- right-click menu in the world: "COA debug panel".
 
 require "ISUI/ISCollapsableWindow"
 require "ISUI/ISButton"
@@ -9,13 +9,18 @@ COA = COA or {}
 
 COADebugPanel = ISCollapsableWindow:derive("COADebugPanel")
 
+local mark = nil -- a spot for "Go to mark", set with "Mark this spot"
+
 local BUTTONS = {
-  { "Spawn NPC next to me",   function() COA.Spike.spawn() end },
-  { "Mark this spot",         function() COA.Spike.markSpot() end },
-  { "Walk to mark",           function() COA.Spike.walkToMark() end },
-  { "Follow me",              function() COA.Spike.follow() end },
-  { "Stop",                   function() COA.Spike.stop() end },
-  { "Despawn",                function() COA.Spike.despawn() end },
+  { "Spawn child next to me", function() COA.Body.spawn() end },
+  { "Follow me",              function() COA.Body.follow() end },
+  { "Stay here",              function() COA.Body.stay() end },
+  { "Mark this spot",         function()
+      local p = getPlayer()
+      mark = { math.floor(p:getX()), math.floor(p:getY()), math.floor(p:getZ()) }
+    end },
+  { "Go to mark",             function() if mark then COA.Body.goTo(mark[1], mark[2], mark[3]) end end },
+  { "Despawn",                function() COA.Body.despawn() end },
 }
 
 local PAD, BTN_H, GAP, LINE_H, STATUS_LINES = 10, 24, 4, 18, 6
@@ -38,7 +43,9 @@ function COADebugPanel:render()
   ISCollapsableWindow.render(self)
   if self.isCollapsed then return end
   local y = self.statusY
-  for _, line in ipairs(COA.Spike.statusLines()) do
+  local lines = COA.Body.statusLines()
+  if mark then lines[#lines + 1] = string.format("mark %d, %d, %d", mark[1], mark[2], mark[3]) end
+  for _, line in ipairs(lines) do
     local isError = line:sub(1, 5) == "ERROR"
     self:drawText(line, PAD, y, 1, isError and 0.4 or 1, isError and 0.4 or 1, 1, UIFont.Small)
     y = y + LINE_H

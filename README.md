@@ -61,18 +61,17 @@ core. The model and look (phase 6) can run in parallel with them in Blender.
 The hardest part, and everything else depends on it. The child must be a
 real presence in the world that survives saving and loading.
 
-- [ ] **Spike: choose the body tech.** In B42, NPC mods usually build the
-      body from a zombie and override its behavior. The other option is an
-      extra `IsoPlayer`/survivor. Prototype both for a day, then pick.
-      Criteria: zombies ignore him, he can't hurt the player, animations,
-      pathfinding, and saving. *In progress: an `IsoPlayer` NPC walks, opens
-      doors and climbs fences, with two Java patches via ZombieBuddy. See
-      [docs/spike-body.md](docs/spike-body.md).*
-- [ ] Spawn him near the player in a new game. Respawn him on load from saved
-      state (position, health, outfit), stored in global ModData
+- [x] **Spike: choose the body tech.** Chosen: an `IsoPlayer` marked as NPC
+      (option B). It walks, opens doors, climbs fences and survives saving,
+      with two Java patches through [ZombieBuddy](https://github.com/zed-0xff/ZombieBuddy).
+      See [docs/spike-body.md](docs/spike-body.md).
+- [x] Spawn him near the player. Respawn him on load from saved state
+      (position, health, injuries, outfit): the body is saved with the game's
+      own `IsoPlayer.save` into the save folder, his mode in ModData
 - [ ] Not hostile: zombies don't target him (or he can be bitten, but only
       as a game rule we choose), and he never attacks the player
 - [ ] Follow the player at a set distance, run when the player runs
+      *(written in `COA_Body.lua`, being tested)*
 - [ ] Pathfinding: doors, windows, stairs, getting unstuck
 - [ ] Action primitives that Lua exposes: `follow`, `stay`, `go_to(x,y,z)`,
       `sit`, `hide`, `say(text)` (a speech bubble)
@@ -185,6 +184,14 @@ later, and he still remembers both, and acts on them.
 - Voice: text bubbles only, or local TTS later?
 - Multiplayer: out of scope for now (single player only)
 
+## Requirements
+
+- Project Zomboid Build 42, single player
+- [ZombieBuddy](https://steamcommunity.com/sharedfiles/filedetails/?id=3619862853)
+  installed as a Java agent (`-javaagent:ZombieBuddy.jar --` in the launch
+  options). The mod's Java half (`java/`, built with `java/build.sh`, JDK 25)
+  needs it.
+
 ## Status
 
-Phase 0: scaffold done, tools next.
+Phase 1: body chosen (an `IsoPlayer` NPC), following and staying in progress.
