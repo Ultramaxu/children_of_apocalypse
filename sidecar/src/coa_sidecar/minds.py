@@ -1,8 +1,11 @@
 """Minds: what the child thinks. A mind gets one event and returns commands."""
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass, field
-from typing import Any, Protocol
+from typing import Any, Callable, Protocol
+
+from .llm import LLM, LlmError, LlmRequest, ToolResult, ToolSpec, Turn
 
 
 @dataclass(frozen=True)
@@ -27,3 +30,110 @@ class EchoMind:
         if kind == "hello" and (data.get("child") or {}).get("present"):
             return [Command("say", {"text": "I'm back."})]
         return []
+
+
+# --- The talking mind --------------------------------------------------------
+
+NO_ARGS = {"type": "object", "properties": {}, "required": [], "additionalProperties": False}
+
+TOOLS = (
+    ToolSpec("say", "Say something out loud: one or two short sentences, the way you talk.",
+             {"type": "object", "properties": {"text": {"type": "string", "description": "What you say."}},
+              "required": ["text"], "additionalProperties": False}),
+    ToolSpec("follow", "Follow the player.", NO_ARGS),
+    ToolSpec("stay_here", "Stay where you are (you hide nearby and keep yourself busy).", NO_ARGS),
+    ToolSpec("hide", "Take cover near where you are, and stay hidden.", NO_ARGS),
+)
+
+# Tool name -> game command (docs/protocol.md).
+TOOL_COMMANDS: dict[str, Callable[[dict], Command]] = {
+    "say": lambda args: Command("say", {"text": str(args.get("text", "")).strip()}),
+    "follow": lambda args: Command("follow"),
+    "stay_here": lambda args: Command("stay"),
+    "hide": lambda args: Command("hide"),
+}
+
+RULES = """\
+You are playing this child in a zombie survival game (Project Zomboid). The
+player is the adult looking after you. Stay in character at all times.
+
+How to act:
+- Speak only through the say tool: one or two short sentences, in your own
+  voice. Never narrate or describe actions in plain text.
+- Use follow, stay_here and hide when the player asks you to, or when the
+  situation clearly calls for it. You may refuse or argue, in character.
+- Each player message comes with <game_state>: your situation right now
+  (your orders, position, alert = how scared you are from 0 to 100, ...).
+  Let it colour what you say, but don't recite it.
+"""
+
+REFUSAL_LINE = "I... don't want to talk about that."
+DISTRACTED_LINE = "Huh? Sorry, I wasn't listening."  # the model could not be reached
+
+
+class TalkingMind:
+    """The child's mind on an LLM (through the LLM port).
+
+    One request per thing the player says. The child answers by calling tools,
+    which become game commands; the results ("done") go back at the start of
+    the next user turn. The conversation is append-only (cache-friendly, and
+    providers like Claude need their turns unchanged); after max_exchanges it
+    starts fresh.
+    """
+
+    def __init__(self, llm: LLM, persona: str, log: Callable[[str], None] = print,
+                 max_exchanges: int = 40):
+        self.llm = llm
+        self.system = persona.strip() + "\n\n" + RULES
+        self.log = log
+        self.max_exchanges = max_exchanges
+        self.status: dict = {}
+        self.cost_usd = 0.0
+        self.fresh_conversation()
+
+    def fresh_conversation(self) -> None:
+        self.turns: list[Turn] = []
+        self.pending: list[ToolResult] = []
+
+    def handle(self, event: dict) -> list[Command]:
+        kind, data = event.get("type"), event.get("data") or {}
+        if kind == "heartbeat":
+            self.status = data
+        elif kind == "hello":
+            self.status = data.get("child") or {}
+        elif kind in ("child_died", "child_despawned", "child_spawned"):
+            self.fresh_conversation()
+        elif kind == "player_said":
+            return self.reply(str(data.get("text", "")), data.get("state") or self.status)
+        return []
+
+    def reply(self, text: str, state: dict) -> list[Command]:
+        if len(self.turns) >= 2 * self.max_exchanges:
+            self.fresh_conversation()
+        framed = (f"<game_state>{json.dumps(state, sort_keys=True)}</game_state>\n"
+                  f"<player>{text}</player>")
+        user = Turn(role="user", text=framed, tool_results=tuple(self.pending))
+        try:
+            reply = self.llm.complete(LlmRequest(system=self.system, tools=TOOLS, turns=tuple(self.turns) + (user,)))
+        except LlmError as e:
+            self.log(f"llm failed: {e}")
+            return [Command("say", {"text": DISTRACTED_LINE})]  # nothing of it is kept
+        self.pending = []
+        self.turns += [user, reply.assistant_turn]
+        self.cost_usd += reply.usage.cost_usd
+        u = reply.usage
+        self.log(f"llm: in {u.input_tokens} (+{u.cache_read_tokens} cached, {u.cache_write_tokens} written) "
+                 f"out {u.output_tokens}, ${u.cost_usd:.4f}, total ${self.cost_usd:.4f}")
+        if reply.stop == "refused":
+            return [Command("say", {"text": REFUSAL_LINE})]
+        commands = []
+        for call in reply.tool_calls:
+            make = TOOL_COMMANDS.get(call.name)
+            if make is None:
+                self.pending.append(ToolResult(call.id, f"unknown tool {call.name}", is_error=True))
+                continue
+            commands.append(make(call.args))
+            self.pending.append(ToolResult(call.id, "done"))
+        if not any(c.action == "say" for c in commands) and reply.text.strip():
+            commands.insert(0, Command("say", {"text": reply.text.strip()}))
+        return commands
