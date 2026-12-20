@@ -13,8 +13,9 @@ def runner(http, sleeps, logs):
 def test_a_step_turns_events_into_commands():
     http = FakeHttp([{"session": "g1", "events": [event(1, "ping")]}])
     runner(http, [], []).step()
-    assert http.posts == [("http://game/commands",
-                           {"session": "side1", "id": 1, "action": "say", "args": {"text": "pong"}})]
+    pong = [body for _, body in http.posts if body["action"] == "say"]
+    assert pong == [{"session": "side1", "id": 2, "action": "say", "args": {"text": "pong"}}], \
+        "after asking for the hello it missed"
 
 
 def test_waits_longer_and_longer_while_the_game_is_away_then_recovers():
@@ -32,3 +33,28 @@ def test_waits_longer_and_longer_while_the_game_is_away_then_recovers():
     http.down = True
     r.step()
     assert sleeps[-1] == 1, "starts over at 1 s"
+
+
+def actions(http):
+    return [body["action"] for _, body in http.posts]
+
+
+def test_a_sidecar_that_missed_the_games_hello_asks_for_it():
+    # Restarted while the game runs: the game's hello is long gone.
+    http = FakeHttp([{"session": "g1", "events": [event(5, "heartbeat")]}])
+    runner(http, [], []).step()
+    assert actions(http) == ["hello"]
+
+
+def test_no_need_to_ask_when_the_hello_is_there():
+    http = FakeHttp([{"session": "g1", "events": [event(1, "hello")]}])
+    runner(http, [], []).step()
+    assert "hello" not in actions(http)
+
+
+def test_asks_once_per_game_session():
+    http = FakeHttp([{"session": "g1", "events": []}, {"session": "g1", "events": [event(1, "heartbeat")]}])
+    r = runner(http, [], [])
+    r.step()
+    r.step()
+    assert actions(http) == ["hello"]

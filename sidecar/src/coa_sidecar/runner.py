@@ -32,6 +32,14 @@ class Runner:
         if not self.connected:
             self.log(f"connected to the game (session {self.game.game_session})")
             self.connected, self.failures = True, 0
+        if self.game.just_connected and not any(e.get("type") == "hello" for e in events):
+            # The game says hello once per game; a sidecar started (or restarted)
+            # later missed it, and the mind needs it (which save, its memories).
+            try:
+                self.game.send("hello")
+                self.log("asked the game for its hello")
+            except GameUnavailable as e:
+                self.log(f"could not ask for hello: {e}")
         for event in events:
             self.log(f"event {event.get('id')} {event.get('type')} {event.get('data')}")
             for command in self.mind.handle(event):

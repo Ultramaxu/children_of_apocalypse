@@ -63,11 +63,13 @@ class GameLink:
         self.history_ms = history_ms
         self.clock_ms = clock_ms
         self.first_contact = True
+        self.just_connected = False  # this poll was the first contact with a game session
 
     def poll(self) -> list[dict[str, Any]]:
         """New events (waits up to wait_s for one)."""
         url = f"{self.base_url}/events?after={self.after}&wait={self.wait_s}"
         reply = self.http.get(url, timeout=self.wait_s + 5)
+        self.just_connected = False
         session, events = reply.get("session"), reply.get("events", [])
         if session != self.game_session:
             started_over = self.after != 0
@@ -80,6 +82,7 @@ class GameLink:
             self.after = max(self.after, max(e["id"] for e in events))
         if self.first_contact:
             self.first_contact = False
+            self.just_connected = True
             now = self.clock_ms()
             events = [e for e in events if now - e.get("t", 0) <= self.history_ms]
         return events

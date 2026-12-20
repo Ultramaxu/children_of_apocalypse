@@ -56,6 +56,7 @@ Game (Java BridgeServer)                    Sidecar (Python)
 | `follow`, `stay`, `hide` | `{}` |
 | `goto` | `{ x, y, z }` |
 | `set_name` | `{ name }`: his name (shown in the chat log, given to his body) |
+| `hello` | `{}`: send `hello` again. The sidecar asks when it reaches a game whose hello it missed (it started, or restarted, after the game) |
 
 ## The mind online
 

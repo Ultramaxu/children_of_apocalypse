@@ -17,6 +17,8 @@ local HANDLERS = {
   hide = function() COA.Child.hide() end,
   ["goto"] = function(a) COA.Child.goTo(a.x, a.y, a.z) end,
   set_name = function(a) COA.Child.setName(a.name) end,
+  -- A mind that missed hello (started after the game) asks for it: sent next tick.
+  hello = function() COA.Bridge.helloSent = false end,
 }
 
 local transport = {
