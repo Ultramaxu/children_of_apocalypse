@@ -41,6 +41,21 @@ function PZWorld:watchPlayerWindow(p, now)
   }
 end
 
+local ZOMBIE_RANGE = 20 -- tiles: zombies farther from the child are left out
+
+-- Living zombies near the child, as plain positions.
+local function zombiesNear(npc)
+  local list, zombies = {}, getCell():getZombieList()
+  local cx, cy = npc:getX(), npc:getY()
+  for i = 0, zombies:size() - 1 do
+    local z = zombies:get(i)
+    if not z:isDead() and math.abs(z:getX() - cx) <= ZOMBIE_RANGE and math.abs(z:getY() - cy) <= ZOMBIE_RANGE then
+      list[#list + 1] = { x = z:getX(), y = z:getY(), z = z:getZ() }
+    end
+  end
+  return list
+end
+
 local function panicOf(npc)
   local ok, v = pcall(function() return npc:getStats():get(CharacterStat.PANIC) end)
   return ok and v or 0
@@ -64,6 +79,7 @@ function PZWorld:snapshot()
       dead = npc:isDead(),
       panic = panicOf(npc),
     },
+    zombies = zombiesNear(npc),
   }
 end
 

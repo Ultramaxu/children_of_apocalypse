@@ -6,7 +6,8 @@
 -- How PZ needs things done:
 -- - Walking goes through vanilla timed actions (ISWalkToTimedAction). They run
 --   the pathfinder inside the NPC's own update, where root motion is applied.
--- - Running is vanilla's AI flag (Java: coaNpcSetRunning).
+-- - Running is vanilla's AI flag (Java: coaNpcSetRunning); sprinting adds
+--   setSprinting.
 -- - Sitting is the EventSitOnGround event; getting up is forceGetUp.
 -- - Climbing through a window: vanilla's walkAdjWindowOrDoor + ISClimbThroughWindow.
 -- - Speech goes straight to his own chat element: Say() on an IsoPlayer is
@@ -162,8 +163,34 @@ function PZBody:climbWindow(m)
   end
 end
 
+-- Where to flee: of the free squares within radius of the anchor, the one
+-- farthest from the zombie (sampled in rings around the child).
+function PZBody:fleeSquare(m)
+  local npc, cell = self.body, getCell()
+  local cx, cy, z = npc:getX(), npc:getY(), math.floor(npc:getZ())
+  local best, bestScore
+  for _, r in ipairs({ 4, 6, 8, 10 }) do
+    for step = 0, 15 do
+      local a = step * math.pi / 8
+      local x, y = math.floor(cx + r * math.cos(a)), math.floor(cy + r * math.sin(a))
+      local inReach = (x - m.anchorX) ^ 2 + (y - m.anchorY) ^ 2 <= m.radius ^ 2
+      local sq = inReach and cell:getGridSquare(x, y, z)
+      if sq and sq:isFree(false) then
+        local score = (x - m.x) ^ 2 + (y - m.y) ^ 2
+        if not bestScore or score > bestScore then best, bestScore = sq, score end
+      end
+    end
+  end
+  return best
+end
+
 function PZBody:move(m)
   local npc = self.body
+  if m.kind == "flee" then
+    local sq = self:fleeSquare(m)
+    if sq then self:walkTo(sq) else self.log("flee: nowhere to go") end
+    return
+  end
   if m.kind == "stop" then
     stopWalking(npc)
   elseif m.kind == "climbWindow" then
@@ -188,7 +215,8 @@ function PZBody:apply(intent)
     self.posture = intent.posture
   end
   if intent.gait ~= self.gait then
-    if coaNpcSetRunning then coaNpcSetRunning(npc, intent.gait == "run") end
+    if coaNpcSetRunning then coaNpcSetRunning(npc, intent.gait ~= "walk") end
+    npc:setSprinting(intent.gait == "sprint")
     self.gait = intent.gait
   end
   if intent.move then self:move(intent.move) end

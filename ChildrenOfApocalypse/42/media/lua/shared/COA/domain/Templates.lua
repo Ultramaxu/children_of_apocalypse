@@ -22,6 +22,7 @@ Templates.cautious_smart = {
     crouchRollMs = 5000,   -- ...rolled again every 5 s
   },
   crouches = true,         -- crouches unless told to sit (or panic slips)
+  flees = true,            -- sprints away from close zombies
 }
 
 COA.Domain.Templates = Templates

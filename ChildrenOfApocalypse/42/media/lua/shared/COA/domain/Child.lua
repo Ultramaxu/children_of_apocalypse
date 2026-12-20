@@ -11,7 +11,8 @@
 --   { now = ms,
 --     player = { x, y, z, sneaking,
 --                lastWindow = nil | { x, y, z, north, safe, at } },
---     child  = { x, y, z, walking, dead, panic } }
+--     child  = { x, y, z, walking, dead, panic },
+--     zombies = { { x, y, z }, ... } }               -- living zombies near him
 --   lastWindow: the last window the player climbed through. (x, y) is the
 --   window's tile; north = on the tile's north edge (between y-1 and y), else
 --   on its west edge (between x-1 and x). safe = no broken glass. at = when.
@@ -22,8 +23,10 @@
 --             | { kind = "approach", x, y, z [, attempt] } -- walk next to that tile
 --             | { kind = "goto", x, y, z [, attempt] }     -- walk to that tile
 --             | { kind = "climbWindow", x, y, z, north }  -- climb through that window
+--             | { kind = "flee", x, y, z, anchorX, anchorY, radius } -- away from
+--                 the zombie at (x, y, z), staying within radius of the anchor
 --             | { kind = "stop" },
---     gait    = "walk" | "run",
+--     gait    = "walk" | "run" | "sprint",
 --     posture = "stand" | "sit" | "crouch",
 --     say     = nil | text }                         -- a speech bubble
 --   attempt (1, 2, 3) means "the last try got stuck": use the attempt-th best
@@ -51,6 +54,10 @@ Child.DEFAULTS = {
   panicThreshold = 50, -- panic at or above this counts as panicked
   crouchSlipChance = 0, -- templates that crouch: chance, when panicked, he does not
   crouchRollMs = 5000,  -- how often that chance is rolled again
+  fleeDistance = 4,     -- templates that flee: a zombie this close (tiles) sends him off
+  fleeSafeDistance = 6, -- ...and he stops fleeing once it is this far
+  fleeRadius = 10,      -- ...staying within this many tiles of his anchor
+  fleeRepathMs = 1000,  -- ...re-aiming at most this often
 }
 
 Child.LINES = {
@@ -112,6 +119,47 @@ function Child:order(o)
   self.progress = nil
   self.climbing = nil       -- the window he is climbing through after the player
   self.avoidedWindow = nil  -- the window climb he decided against
+  self.fleeing = nil        -- { repathAt } while he runs from a zombie
+end
+
+-- The nearest zombie on his floor, and its distance; nil when there is none.
+local function nearestZombie(w)
+  local best, bestD
+  for _, z in ipairs(w.zombies or {}) do
+    if math.floor(z.z) == math.floor(w.child.z) then
+      local dx, dy = z.x - w.child.x, z.y - w.child.y
+      local d = math.sqrt(dx * dx + dy * dy)
+      if not bestD or d < bestD then best, bestD = z, d end
+    end
+  end
+  return best, bestD
+end
+
+-- Where he keeps close to: the player while following, else the point of
+-- his orders (or the player, if they have none).
+function Child:anchor(w)
+  if self.ord.kind ~= "follow" and self.ord.x then return { x = self.ord.x, y = self.ord.y } end
+  return { x = w.player.x, y = w.player.y }
+end
+
+-- Templates that flee: a move (or nil) and whether he is fleeing at all.
+function Child:fleeMove(w)
+  local cfg = self.cfg
+  local z, d = nearestZombie(w)
+  if self.fleeing and (not z or d >= cfg.fleeSafeDistance) then
+    self.fleeing = nil
+    self.lastTarget = nil -- whatever he was doing starts over
+    self.repathAt = 0
+    self.progress = nil
+    return nil, false
+  end
+  if not self.fleeing and not (z and d <= cfg.fleeDistance) then return nil, false end
+  self.fleeing = self.fleeing or { repathAt = 0 }
+  if d > cfg.fleeDistance or w.now < self.fleeing.repathAt then return nil, true end
+  self.fleeing.repathAt = w.now + cfg.fleeRepathMs
+  local a = self:anchor(w)
+  return { kind = "flee", x = math.floor(z.x), y = math.floor(z.y), z = math.floor(z.z),
+           anchorX = math.floor(a.x), anchorY = math.floor(a.y), radius = cfg.fleeRadius }, true
 end
 
 function Child:isPanicked(w)
@@ -308,6 +356,14 @@ end
 function Child:decide(w)
   local intent = { gait = "walk", posture = "stand" }
   if w.child.dead then return intent end
+
+  if self.template.flees then
+    local move, fleeing = self:fleeMove(w)
+    if fleeing then
+      intent.move, intent.gait, intent.posture = move, "sprint", "stand"
+      return intent
+    end
+  end
 
   local kind = self.ord.kind
   if kind == "follow" then
