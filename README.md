@@ -209,6 +209,25 @@ later, and he still remembers both, and acts on them.
 | `remember(fact)` / `forget(fact)` | Long-term memory (stored in the sidecar) |
 | `emote(kind)` | Small animations: wave, hug, hide, cry, laugh |
 
+## Ideas for later
+
+Not planned in detail yet; noted so they shape what we build.
+
+- **Versioned persistent data, with migrations.** Everything we save (orders,
+  mood, memories, behaviours, the body file) is a record annotated like a
+  Kubernetes object: `apiVersion` (e.g. `coa/v1`) and `kind` (e.g. `Mood`).
+  On load, an older record goes through migrations up to the current
+  version, so saves survive the mod changing.
+- **Memories.** He remembers important events in a few sentences each:
+  getting hurt, what you talked about ("you told me the world is doomed"),
+  places, promises. A loop lets him, when he is not alert, sometimes start a
+  conversation about one of those memories himself. (Builds on Phase 4's
+  memory store and Phase 5's events that wake the mind.)
+- **Character growth: the mind edits his behaviour.** The LLM can change his
+  template at run time, so what you tell him in plain words becomes part of
+  who he is. Say "go to bed after 10 pm": he does it, and his "at home"
+  behaviours now include it, saved with him (as a versioned record, above).
+
 ## Open questions
 
 - Which body tech? (phase 1 spike)
