@@ -77,8 +77,8 @@ real presence in the world that survives saving and loading.
       `sit`, `hide`, `say(text)` (a speech bubble)
 - [ ] Death and loss handled cleanly: no ghost bodies, no duplicates after reload
       *(death works the vanilla way: bitten, he dies and rises as a zombie.
-      Fixed: NPCs leaking into another save loaded in the same session;
-      to retest)*
+      NPCs no longer leak into another save loaded in the same session.
+      Still to check: he stays dead after a reload)*
 
 **Done when:** he follows you across a town, through doors and up stairs,
 and is still there, unchanged, after quitting and loading.
