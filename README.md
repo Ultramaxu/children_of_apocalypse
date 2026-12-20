@@ -50,6 +50,7 @@ media/lua/client/COA/adapters/ Project Zomboid side of the ports:
                                PZWorld (reads the game into a snapshot),
                                PZBody (carries out intents), PZStore (ModData)
 media/lua/client/COA_Child.lua wiring and game events; COA.Child is the API
+media/lua/client/COA_ChildPanel.lua the player's panel (sidebar button): gauges, orders
 java/                          what Lua cannot reach (draw, save, input patches)
 tests/                         specs for domain and app, with fake ports
 ```
@@ -220,4 +221,4 @@ later, and he still remembers both, and acts on them.
 
 ## Status
 
-Phase 1 done: the child's body (an `IsoPlayer` NPC). Next: behaviour templates.
+Phase 1 done: the child's body (an `IsoPlayer` NPC). Phase 1.5 in progress: behaviour templates (behaviour trees), mood, the child panel.

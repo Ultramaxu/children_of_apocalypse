@@ -76,6 +76,29 @@ Events.OnTick.Add(function()
   end
 end)
 
+-- The gauges for the child panel, 0..100 each; nil when there is no child.
+-- Health, food and water are the game's; alert and hope his mood (alert as
+-- he acts on it: his own or the game's panic, whichever is higher).
+function C.gauges()
+  local npc = body:npc()
+  if not npc then return nil end
+  local stats, m = npc:getStats(), service:mood()
+  local ok, g = pcall(function()
+    return {
+      health = npc:getBodyDamage():getOverallBodyHealth(),
+      food = (1 - stats:get(CharacterStat.HUNGER)) * 100,
+      water = (1 - stats:get(CharacterStat.THIRST)) * 100,
+      alert = math.max(m.alert, stats:get(CharacterStat.PANIC)),
+      hope = m.hope,
+    }
+  end)
+  if not ok then
+    C.lastError = "gauges: " .. tostring(g)
+    return nil
+  end
+  return g
+end
+
 -- Status lines, for the debug panel.
 function C.statusLines()
   local lines = {}
