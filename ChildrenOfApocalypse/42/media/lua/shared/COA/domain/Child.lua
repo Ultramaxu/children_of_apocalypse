@@ -14,8 +14,10 @@
 --     player = { x, y, z, sneaking,
 --                lastWindow = nil | { x, y, z, north, safe, at } },
 --     child  = { x, y, z, walking, dead, panic,
+--                hearing,                           -- tiles he hears through walls
 --                path = { { x, y, z }, ... } },     -- his current path (empty: none yet)
---     zombies = { { x, y, z }, ... } }               -- living zombies near him
+--     zombies = { { x, y, z, seen }, ... } }         -- living zombies near him;
+--                                                    -- seen: in his line of sight
 --   lastWindow: the last window the player climbed through. (x, y) is the
 --   window's tile; north = on the tile's north edge (between y-1 and y), else
 --   on its west edge (between x-1 and x). safe = no broken glass. at = when.

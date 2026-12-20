@@ -50,6 +50,10 @@ A cautious and smart child.
   radius is rejected, even when its target is inside: he tries another spot
   (3 tries), then gives it up (a wander becomes hiding; with no way to a
   hiding spot he stays put). Coming back from outside (after fleeing) is fine.
+  No wandering while he perceives a zombie: he hears it (within his vanilla
+  hearing range, 3.5 tiles through walls, adjusted by traits) or sees it
+  (clear line of sight, within 15 tiles). A wander roll becomes idle, and if
+  he is wandering he goes back to hiding. He may still sit or idle.
 - **This is our home**: walks freely around the home building, assuming it is
   secure, but goes back to hiding when there is danger:
   - a zombie within 10 tiles

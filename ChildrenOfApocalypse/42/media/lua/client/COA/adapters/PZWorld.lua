@@ -42,18 +42,29 @@ function PZWorld:watchPlayerWindow(p, now)
 end
 
 local ZOMBIE_RANGE = 20 -- tiles: zombies farther from the child are left out
+local SIGHT_TEST_RANGE = 16 -- tiles: line of sight is only tested this close (it costs)
 
--- Living zombies near the child, as plain positions.
+-- Living zombies near the child, as plain positions. seen: a clear line of
+-- sight from him (CanSee is LosUtil.lineClear: geometry only, no player view).
 local function zombiesNear(npc)
   local list, zombies = {}, getCell():getZombieList()
   local cx, cy = npc:getX(), npc:getY()
   for i = 0, zombies:size() - 1 do
     local z = zombies:get(i)
-    if not z:isDead() and math.abs(z:getX() - cx) <= ZOMBIE_RANGE and math.abs(z:getY() - cy) <= ZOMBIE_RANGE then
-      list[#list + 1] = { x = z:getX(), y = z:getY(), z = z:getZ() }
+    local dx, dy = math.abs(z:getX() - cx), math.abs(z:getY() - cy)
+    if not z:isDead() and dx <= ZOMBIE_RANGE and dy <= ZOMBIE_RANGE then
+      local seen = dx <= SIGHT_TEST_RANGE and dy <= SIGHT_TEST_RANGE and npc:CanSee(z)
+      list[#list + 1] = { x = z:getX(), y = z:getY(), z = z:getZ(), seen = seen }
     end
   end
   return list
+end
+
+-- How far he hears through walls: vanilla getDetectionRange (3.5 tiles,
+-- adjusted by hearing traits, helmets, fatigue, drunkenness).
+local function hearingOf(npc)
+  local ok, v = pcall(function() return npc:getDetectionRange() end)
+  return ok and v or nil
 end
 
 local function panicOf(npc)
@@ -78,6 +89,7 @@ function PZWorld:snapshot()
       walking = npc:getCharacterActions():size() > 0,
       dead = npc:isDead(),
       panic = panicOf(npc),
+      hearing = hearingOf(npc),
       path = self.body:currentPath(),
     },
     zombies = zombiesNear(npc),

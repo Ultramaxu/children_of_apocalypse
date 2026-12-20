@@ -6,7 +6,8 @@
 --                   staying is hiding: crouched, or sitting as an activity
 --   windowDecision  calm, only a safe window; panicked (80+), any
 --   stay            hides near the point, by a wall; activities (wander, idle,
---                   sit); paths that leave the radius are rejected
+--                   sit); paths that leave the radius are rejected; no
+--                   wandering while he perceives a zombie
 
 require "COA/domain/Geo"
 require "COA/domain/behaviors/Base"
@@ -25,6 +26,8 @@ local CautiousSmart = Base:extend({
     fleeRepathMs = 1000,     -- ...re-aiming at most this often
     stayRadius = 3,          -- "stay here" keeps within this many tiles
     stayPathAttempts = 3,    -- ...rejecting at most this many paths that leave it
+    sightRange = 15,         -- tiles: a zombie he sees within this is perceived
+    defaultHearing = 3.5,    -- tiles, when the snapshot has no hearing range
     activityMinMs = 15000,   -- an activity lasts from this...
     activityMaxMs = 40000,   -- ...to this
     activityWeights = {      -- odds of each activity when staying
@@ -111,6 +114,22 @@ function CautiousSmart:windowDecision(c, w, win)
   return win.safe and "climb" or "avoid"
 end
 
+-- Perception ------------------------------------------------------------------
+
+-- Does he perceive a zombie? He hears one within his hearing range (vanilla
+-- getDetectionRange: through walls, his floor only) or sees one within
+-- sightRange (clear line of sight).
+function CautiousSmart:perceivesZombie(c, w)
+  local hearing = w.child.hearing or c.cfg.defaultHearing
+  for _, z in ipairs(w.zombies or {}) do
+    if math.floor(z.z) == math.floor(w.child.z) then
+      local d = Geo.dist(z.x, z.y, w.child.x, w.child.y)
+      if d <= hearing or (z.seen and d <= c.cfg.sightRange) then return true end
+    end
+  end
+  return false
+end
+
 -- Staying: hiding and activities ------------------------------------------------
 
 function CautiousSmart:activityPeriod(c)
@@ -187,6 +206,12 @@ function CautiousSmart:stay(c, w, intent)
     intent.move = self:stayIssue(c, w, "hide")
     return
   end
+  local alert = self:perceivesZombie(c, w)
+  if alert and c.activity == "wander" then
+    c.activity = "idle" -- a zombie about: back to hiding
+    intent.move = self:stayIssue(c, w, "hide")
+    return
+  end
   local retry = self:stayPathCheck(c, w)
   if retry then
     intent.move = retry
@@ -194,6 +219,7 @@ function CautiousSmart:stay(c, w, intent)
   end
   if w.now < c.nextActivityAt then return end
   c.activity = self:pickActivity(c)
+  if alert and c.activity == "wander" then c.activity = "idle" end -- not with a zombie about
   c.nextActivityAt = w.now + self:activityPeriod(c)
   -- idle and sit happen at the hiding spot
   intent.move = self:stayIssue(c, w, c.activity == "wander" and "wander" or "hide")

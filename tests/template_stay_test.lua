@@ -104,3 +104,67 @@ describe("cautious_smart: stay here", function()
     eq(c:decide(world()).move, { kind = "stop" })
   end)
 end)
+
+describe("cautious_smart: no wandering while he perceives a zombie", function()
+  -- He stays at (4, 6). The snapshot gives his hearing range (vanilla
+  -- getDetectionRange, through walls) and, per zombie, whether he sees it.
+  local function zworld(now, zombies, o)
+    local w = world({ now = now, zombies = zombies, walking = o and o.walking })
+    w.child.hearing = (o and o.hearing) or 3.5
+    return w
+  end
+  local function z(x, y, seen) return { x = x, y = y, z = 0, seen = seen or false } end
+
+  -- Rolls: first activity at 15 s, then a wander roll, then long periods.
+  local function readyToWander()
+    local c = staying(rolls(0.0, 0.1, 1.0))
+    c:decide(zworld(0, {}))
+    return c
+  end
+
+  -- Default hearing (3.5) is inside the flee distance (4): what he hears
+  -- that close he flees. Keen hearing (+3) reaches past it.
+  it("does not wander while he hears a zombie (through walls): he idles", function()
+    local c = readyToWander()
+    local i = c:decide(zworld(15000, { z(4.5, 11.5) }, { hearing = 6.5 })) -- 5 tiles, unseen
+    eq(i.move, HIDE_HERE, "move")
+    eq(c.activity, "idle", "activity")
+  end)
+
+  it("does not wander while he sees a zombie within 15 tiles", function()
+    local c = readyToWander()
+    c:decide(zworld(15000, { z(4.5, 20.5, true) }))           -- 14 tiles, seen
+    eq(c.activity, "idle")
+  end)
+
+  it("wanders when the zombie is neither heard nor seen", function()
+    local c = readyToWander()
+    eq(c:decide(zworld(15000, { z(4.5, 12.5) })).move.kind, "wander") -- 6 tiles, unseen
+  end)
+
+  it("wanders when the only zombie he sees is over 15 tiles away", function()
+    local c = readyToWander()
+    eq(c:decide(zworld(15000, { z(4.5, 22.5, true) })).move.kind, "wander") -- 16 tiles
+  end)
+
+  it("ignores a zombie he hears on another floor", function()
+    local c = readyToWander()
+    local w = zworld(15000, { { x = 4.5, y = 7.5, z = 1, seen = false } })
+    eq(c:decide(w).move.kind, "wander")
+  end)
+
+  it("stops wandering and goes back to hiding when a zombie shows up", function()
+    local c = readyToWander()
+    c:decide(zworld(15000, {}))                               -- wandering
+    local i = c:decide(zworld(16000, { z(4.5, 15.5, true) }, { walking = true }))
+    eq(i.move, HIDE_HERE, "move")
+    eq(c.activity, "idle", "activity")
+  end)
+
+  it("may still sit while he perceives a zombie", function()
+    local c = staying(rolls(0.0, 0.9, 1.0))                   -- sit roll
+    c:decide(zworld(0, {}))
+    c:decide(zworld(15000, { z(4.5, 15.5, true) }))
+    eq(c.activity, "sit")
+  end)
+end)
