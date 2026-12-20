@@ -18,17 +18,22 @@
 --                   there crouched (no activities)
 
 require "COA/domain/Geo"
+require "COA/domain/Lines"
 require "COA/domain/bt/BT"
 require "COA/domain/behaviors/Base"
 local Geo = COA.Domain.Geo
+local Lines = COA.Domain.Lines
 local BT = COA.Domain.BT
 local Base = COA.Domain.Behaviors.Base
 
 local CautiousSmart = Base:extend({
   name = "cautious_smart",
   LINES = {
-    help = "Help!",
-    fightOver = "Is it over?",
+    scared = { "Ahh!", "Get away!", "No no no!", "Stay back!", "It's coming!" },
+    help = { "Help!", "Help me!", "It's after me!", "Please, help!", "It sees me!" },
+    fightOver = { "Is it over?", "Are they gone?", "Is it safe now?", "Can I come out?" },
+    stuckFollowing = { "I can't get through!", "Wait for me!", "I'm stuck!", "Which way?" },
+    stuckGoing = { "I can't get there.", "There's no way.", "It's blocked.", "I can't reach it." },
   },
   config = {
     panicThreshold = 80,     -- windows: at 80+ he does not check them
@@ -49,6 +54,7 @@ local CautiousSmart = Base:extend({
     watchCycleMs = 8000,     -- watching a fight, he looks behind him...
     lookBackMs = 2000,       -- ...for this long, every cycle
     fightOverWaitMs = 3000,  -- no zombies left: wait this long, then ask and follow
+    scaredCooldownMs = 8000, -- cries out at most this often
     defaultHearing = 3.5,    -- tiles, when the snapshot has no hearing range
     activityMinMs = 15000,   -- an activity lasts from this...
     activityMaxMs = 40000,   -- ...to this
@@ -159,9 +165,17 @@ local function behind(w)
   return { x = w.child.x + (w.child.x - w.player.x), y = w.child.y + (w.child.y - w.player.y) }
 end
 
--- Sprint away from the zombie that came close (re-aiming every fleeRepathMs).
+-- Sprint away from the zombie that came close (re-aiming every fleeRepathMs),
+-- crying out as he sets off (at most every scaredCooldownMs).
 function CautiousSmart:sprintAway(c, w, intent, st)
   intent.gait, intent.posture = "sprint", "stand"
+  if not st.cried then
+    st.cried = true
+    if not c.scaredAt or w.now - c.scaredAt >= c.cfg.scaredCooldownMs then
+      c.scaredAt = w.now
+      intent.say = Lines.pick(c, "scared")
+    end
+  end
   if w.now >= (st.repathAt or 0) then
     st.repathAt = w.now + c.cfg.fleeRepathMs
     local zz = Geo.nearestZombie(w)
@@ -176,7 +190,7 @@ end
 function CautiousSmart:escape(c, w, intent, st)
   local zz, d = targetingZombie(w)
   if not c.fight.helped then
-    intent.say = self.LINES.help
+    intent.say = Lines.pick(c, "help")
     c.fight.helped = true
   end
   st.mode = st.mode or (d <= c.cfg.escapeSprintDistance and "sprint" or "cover")
@@ -220,7 +234,7 @@ function CautiousSmart:fightOver(c, w, intent, st)
   intent.face = { x = w.player.x, y = w.player.y }
   st.since = st.since or w.now
   if w.now - st.since < c.cfg.fightOverWaitMs then return BT.RUNNING end
-  intent.say = self.LINES.fightOver
+  intent.say = Lines.pick(c, "fightOver")
   c.fight = nil
   return BT.FAILURE
 end

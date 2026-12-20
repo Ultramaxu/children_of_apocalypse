@@ -24,9 +24,11 @@
 
 require "COA/domain/Geo"
 require "COA/domain/Mood"
+require "COA/domain/Lines"
 require "COA/domain/bt/BT"
 local Geo = COA.Domain.Geo
 local Mood = COA.Domain.Mood
+local Lines = COA.Domain.Lines
 local BT = COA.Domain.BT
 
 COA.Domain.Behaviors = COA.Domain.Behaviors or {}
@@ -49,9 +51,10 @@ Base.config = {
   panicThreshold = 50, -- panic at or above this counts as panicked
 }
 
+-- What he says, by moment: a line or a list to pick from (COA/domain/Lines).
 Base.LINES = {
-  stuckFollowing = "I can't get through!",
-  stuckGoing = "I can't get there.",
+  stuckFollowing = { "I can't get through!", "Wait, I'm stuck!" },
+  stuckGoing = { "I can't get there.", "There's no way through." },
 }
 
 -- A new behaviour based on this one: spec = { name, config, LINES, ... }.
@@ -208,7 +211,7 @@ function Base:follow(c, w, intent)
   local target = c.lastTarget or Geo.tileOf(w.player)
   local move, gaveUp = self:unstuck(c, w, { kind = "approach", x = target.x, y = target.y, z = target.z })
   if gaveUp then
-    intent.say = self.LINES.stuckFollowing
+    intent.say = Lines.pick(c, "stuckFollowing")
     c.pauseUntil = w.now + c.cfg.stuckPauseMs
     c.lastTarget = nil
     c.repathAt = 0
@@ -221,7 +224,7 @@ Base["goto"] = function(self, c, w, intent)
   local o = c.ord
   local move, gaveUp = self:unstuck(c, w, { kind = "goto", x = o.x, y = o.y, z = o.z })
   if gaveUp then
-    intent.say = self.LINES.stuckGoing
+    intent.say = Lines.pick(c, "stuckGoing")
     c:order({ kind = "stay" })
     c.pendingStop = false -- the stop goes out now
   end

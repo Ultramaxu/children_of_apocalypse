@@ -90,6 +90,16 @@ seconds):
 
 Starting odds: wander 40%, idle 40%, sit 20%.
 
+## Voice lines
+
+Each template's `LINES` maps a moment to a list of lines (or one line); one
+is picked at random, never the same twice in a row
+(`COA/domain/Lines.lua`). A template without a moment falls back to the
+basic child's. Moments so far: `scared` (a zombie gets close; at most every
+8 s), `help` (a zombie targets him), `fightOver`, `stuckFollowing`,
+`stuckGoing`. These are placeholders for the mind (Phase 3), which will
+speak in his own words.
+
 ## Mood (alert and hope)
 
 Mood is the child's emotional state, separate from behaviour: it updates

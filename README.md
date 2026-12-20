@@ -221,4 +221,4 @@ later, and he still remembers both, and acts on them.
 
 ## Status
 
-Phase 1 done: the child's body (an `IsoPlayer` NPC). Phase 1.5 in progress: behaviour templates (behaviour trees), mood, the child panel.
+Phase 1 done: the child's body (an `IsoPlayer` NPC). Phase 1.5 far enough: behaviour templates on behaviour trees (basic, cautious_smart), mood, voice lines, the child panel; home and quiet steps for cautious_smart wait. Next: Phase 2, the bridge to the mind.

@@ -8,6 +8,14 @@ local Child = require "COA/domain/Child"
 local Templates = require "COA/domain/Templates"
 local describe, it, eq, truthy, falsy = T.describe, T.it, T.eq, T.truthy, T.falsy
 
+-- Is the line one of the template's lines for that moment?
+local function oneOf(line, key)
+  for _, l in ipairs(Templates.cautious_smart.LINES[key]) do
+    if l == line then return true end
+  end
+  return false
+end
+
 -- Child at (0.5, 0.5), player at (10.5, 0.5).
 local function world(now, o)
   o = o or {}
@@ -37,11 +45,20 @@ end
 local NEAR_PLAYER = { z(9.5) } -- 9 tiles from him, 1 from the player: not targeting him
 
 describe("cautious_smart: a fight while following", function()
-  it("a zombie within 4 tiles: he sprints away, standing", function()
+  it("a zombie within 4 tiles: he cries out and sprints away, standing", function()
     local i = following():decide(world(0, { zombies = { z(3.5) } }))
     eq(i.move.kind, "flee", "move")
     eq(i.gait, "sprint", "gait")
     eq(i.posture, "stand", "posture")
+    truthy(oneOf(i.say, "scared"), "a scared line: " .. tostring(i.say))
+  end)
+
+  it("cries out at most once every 8 s", function()
+    local c = inFight()
+    c:decide(world(1000, { zombies = NEAR_PLAYER }))                   -- watching
+    eq(c:decide(world(3000, { zombies = { z(2.5) } })).say, nil, "close again at 3 s: no cry")
+    c:decide(world(5000, { zombies = NEAR_PLAYER }))
+    truthy(oneOf(c:decide(world(9000, { zombies = { z(2.5) } })).say, "scared"), "at 9 s: a cry")
   end)
 
   it("then, not targeted, he watches the fight: stops, crouched, facing the player", function()
@@ -72,7 +89,7 @@ describe("cautious_smart: a fight while following", function()
   it("targeted by a zombie farther than 6 tiles: calls for help and takes cover", function()
     local c = inFight()
     local i = c:decide(world(1000, { zombies = { z(7.5, true) } }))
-    eq(i.say, "Help!", "say")
+    truthy(oneOf(i.say, "help"), "calls for help: " .. tostring(i.say))
     eq(i.move, { kind = "hide", x = 0, y = 0, z = 0, radius = 3 }, "move")
     eq(i.posture, "crouch", "posture")
   end)
@@ -80,7 +97,7 @@ describe("cautious_smart: a fight while following", function()
   it("targeted by a zombie within 6 tiles: calls for help and sprints elsewhere", function()
     local c = inFight()
     local i = c:decide(world(1000, { zombies = { z(5.5, true) } }))
-    eq(i.say, "Help!", "say")
+    truthy(oneOf(i.say, "help"), "calls for help: " .. tostring(i.say))
     eq(i.move.kind, "flee", "move")
     eq(i.gait, "sprint", "gait")
   end)
@@ -104,7 +121,7 @@ describe("cautious_smart: a fight while following", function()
     eq(quiet.move, nil, "waits")
     eq(c:decide(world(4000)).say, nil, "still waiting at 2 s")
     local i = c:decide(world(5000))
-    eq(i.say, "Is it over?", "asks")
+    truthy(oneOf(i.say, "fightOver"), "asks: " .. tostring(i.say))
     eq(i.move, { kind = "approach", x = 10, y = 0, z = 0 }, "and follows")
   end)
 
@@ -112,7 +129,7 @@ describe("cautious_smart: a fight while following", function()
     local c = inFight()
     c:decide(world(1000, { zombies = { z(-15.5) } }))   -- 16 tiles behind him, 26 from the player
     c:decide(world(2000, { zombies = { z(-15.5) } }))
-    eq(c:decide(world(5000, { zombies = { z(-15.5) } })).say, "Is it over?")
+    truthy(oneOf(c:decide(world(5000, { zombies = { z(-15.5) } })).say, "fightOver"))
   end)
 
   it("the basic child never does any of this", function()
