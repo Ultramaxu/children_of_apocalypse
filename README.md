@@ -220,11 +220,13 @@ later, and he still remembers both, and acts on them.
 
 Not planned in detail yet; noted so they shape what we build.
 
-- **Versioned persistent data, with migrations.** Everything we save (orders,
-  mood, memories, behaviours, the body file) is a record annotated like a
-  Kubernetes object: `apiVersion` (e.g. `coa/v1`) and `kind` (e.g. `Mood`).
-  On load, an older record goes through migrations up to the current
-  version, so saves survive the mod changing.
+- **Versioned persistent data, with migrations.** *(Built:
+  [docs/records.md](docs/records.md); the game's orders, mood and identity
+  are records. Still to convert: the Java body file.)* Everything we save
+  (orders, mood, memories, behaviours, the body file) is a record annotated
+  like a Kubernetes object: `apiVersion` (e.g. `coa/v1`) and `kind` (e.g.
+  `Mood`). On load, an older record goes through migrations up to the
+  current version, so saves survive the mod changing.
 - **Memories.** He remembers important events in a few sentences each:
   getting hurt, what you talked about ("you told me the world is doomed"),
   places, promises. A loop lets him, when he is not alert, sometimes start a
