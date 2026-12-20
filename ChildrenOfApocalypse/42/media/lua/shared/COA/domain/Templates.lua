@@ -18,10 +18,10 @@ Templates.cautious_smart = {
   name = "cautious_smart",
   config = {
     panicThreshold = 80,   -- windows: at 80+ he does not check them
-    crouchSlipChance = 0.05, -- panicked: chance he does not crouch...
+    crouchSlipChance = 0.05, -- panicked, the player crouching: chance he does not follow...
     crouchRollMs = 5000,   -- ...rolled again every 5 s
   },
-  crouches = true,         -- crouches unless told to sit (or panic slips)
+  crouchLead = true,       -- follows the player's lead on crouching; hides crouched when staying
   flees = true,            -- sprints away from close zombies
 }
 

@@ -15,7 +15,7 @@ local function snapshot(o)
   o = o or {}
   return {
     now = o.now or 0,
-    player = { x = o.px or 10.5, y = 0.5, z = 0, sneaking = false },
+    player = { x = o.px or 10.5, y = 0.5, z = 0, sneaking = o.sneaking or false },
     child = { x = 0.5, y = 0.5, z = 0, walking = o.walking or false, dead = o.dead or false },
   }
 end
@@ -137,17 +137,17 @@ describe("ChildService", function()
   it("gives spawned and loaded children the service's template", function()
     local Templates = require "COA/domain/Templates"
     local body = fakeBody()
-    local s = ChildService.new({ world = fakeWorld(snapshot()), body = body, store = fakeStore() },
+    local s = ChildService.new({ world = fakeWorld(snapshot({ sneaking = true })), body = body, store = fakeStore() },
                                { template = Templates.cautious_smart })
     s:spawn()
     s:tick()
-    eq(body.applied[1].posture, "crouch", "spawned child crouches")
+    eq(body.applied[1].posture, "crouch", "spawned child follows the player's crouch")
     local loaded = fakeBody({ loaded = true })
     local s2 = ChildService.new({ world = fakeWorld(snapshot()), body = loaded, store = fakeStore({ kind = "stay" }) },
                                 { template = Templates.cautious_smart })
     s2:adoptLoaded()
     s2:tick()
-    eq(loaded.applied[1].posture, "crouch", "loaded child crouches")
+    eq(loaded.applied[1].posture, "crouch", "loaded child hides crouched while staying")
   end)
 
   it("ignores orders and speech while there is no child", function()

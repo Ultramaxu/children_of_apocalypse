@@ -52,7 +52,7 @@ Child.DEFAULTS = {
   windowMemoryMs = 15000,      -- follow through a window the player used this recently
   windowClimbTimeoutMs = 10000, -- not through by then: give up on that window
   panicThreshold = 50, -- panic at or above this counts as panicked
-  crouchSlipChance = 0, -- templates that crouch: chance, when panicked, he does not
+  crouchSlipChance = 0, -- crouch-lead templates: chance, panicked, he does not follow the lead
   crouchRollMs = 5000,  -- how often that chance is rolled again
   fleeDistance = 4,     -- templates that flee: a zombie this close (tiles) sends him off
   fleeSafeDistance = 6, -- ...and he stops fleeing once it is this far
@@ -245,10 +245,19 @@ function Child:windowMove(w)
   return { kind = "climbWindow", x = win.x, y = win.y, z = win.z, north = win.north }, true
 end
 
--- Templates that crouch: always, except that when panicked a roll every
--- crouchRollMs may make him forget (crouchSlipChance).
+-- Templates that follow the player's lead on crouching: while following he
+-- crouches when the player does. Panicked while the player crouches, a roll
+-- every crouchRollMs may make him not follow (crouchSlipChance). Staying is
+-- hiding: crouched.
 function Child:templateCrouch(w)
-  if not self.template.crouches then return nil end
+  if not self.template.crouchLead then return nil end
+  local kind = self.ord.kind
+  if kind == "stay" then return "crouch" end
+  if kind ~= "follow" then return nil end
+  if not w.player.sneaking then
+    self.slip = nil
+    return "stand"
+  end
   if not self:isPanicked(w) then
     self.slip = nil
     return "crouch"

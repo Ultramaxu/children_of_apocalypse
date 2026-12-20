@@ -18,8 +18,11 @@ A cautious and smart child.
   stands up and sprints away, but stays within 10 tiles of the player
   (following) or of his anchor (staying, home). Once the zombie is 6+ tiles
   away he goes back to what he was doing.
-- **Crouches.** Unless his panic is 80+: then every 5 seconds there is a 5%
-  chance he does not crouch (until the next check).
+- **Follows the player's lead on crouching** (while following): the player
+  crouches, he crouches; the player stands, he stands. Panicked (80+) while
+  the player crouches, every 5 seconds there is a 5% chance he does not follow
+  that lead and stays standing (until the next check). Staying is hiding, so
+  he crouches then.
 - **Windows.** Same as before, at a higher threshold: below panic 80 he only
   uses a safe window (no broken glass); at 80+ he does not check.
 - **Quiet steps.** While the player crouches, he avoids tiles that make noise:
