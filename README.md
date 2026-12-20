@@ -88,8 +88,8 @@ real presence in the world that survives saving and loading.
 - [x] Spawn him near the player. Respawn him on load from saved state
       (position, health, injuries, outfit): the body is saved with the game's
       own `IsoPlayer.save` into the save folder, his mode in ModData
-- [ ] Not hostile: zombies don't target him (or he can be bitten, but only
-      as a game rule we choose), and he never attacks the player
+- [x] Not hostile: he never attacks the player. Zombies target him and he
+      takes harm from every damage source (a game rule we chose)
 - [x] Follow the player at a set distance, run when the player runs
 - [x] Pathfinding: doors, windows, stairs, getting unstuck. Through a window
       only by the child's rules: calm, a safe window only; panicked, any
@@ -216,4 +216,4 @@ later, and he still remembers both, and acts on them.
 
 ## Status
 
-Phase 1: body chosen (an `IsoPlayer` NPC), following and staying in progress.
+Phase 1 done: the child's body (an `IsoPlayer` NPC). Next: behaviour templates.
