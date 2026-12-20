@@ -198,17 +198,54 @@ describe("a dead child", function()
   end)
 end)
 
-describe("posture rules", function()
-  it("a later added rule takes priority over the built-in ones", function()
+describe("the basic child's stance", function()
+  it("stays in whatever stance he was in: crouched", function()
     local c = following()
-    c:addPostureRule("always sits", function() return "sit" end)
-    eq(c:decide(world({ sneaking = true })).posture, "sit")
+    c:decide(world({ sneaking = true }))               -- crouched, following the player
+    c:order({ kind = "stay" })
+    eq(c:decide(world({ now = 100, sneaking = false })).posture, "crouch")
   end)
 
-  it("a rule that returns nil defers to the next one", function()
+  it("stays in whatever stance he was in: upright", function()
     local c = following()
-    c:addPostureRule("no opinion", function() return nil end)
-    eq(c:decide(world({ sneaking = true })).posture, "crouch")
+    c:decide(world({ sneaking = false }))
+    c:order({ kind = "stay" })
+    eq(c:decide(world({ now = 100, sneaking = true })).posture, "stand")
+  end)
+end)
+
+describe("behaviours", function()
+  local Base = require "COA/domain/behaviors/Base"
+
+  it("a behaviour overrides only what it changes", function()
+    local Sitter = Base:extend({ name = "sitter" })
+    function Sitter:posture() return "sit" end
+    local c = Child.new({ template = Sitter })
+    c:order({ kind = "follow" })
+    local i = c:decide(world({ sneaking = true }))
+    eq(i.posture, "sit", "its own posture")
+    eq(i.move, { kind = "approach", x = 10, y = 0, z = 0 }, "the base's following")
+  end)
+
+  it("a behaviour's config overrides the base's", function()
+    local Clingy = Base:extend({ name = "clingy", config = { followStart = 20 } })
+    local c = Child.new({ template = Clingy })
+    c:order({ kind = "follow" })
+    eq(c:decide(world()).move, nil, "10 tiles is close enough for him")
+  end)
+
+  it("an extended behaviour can call the one it extends", function()
+    local Loud = Base:extend({ name = "loud" })
+    function Loud:decide(c, w)
+      local intent = Base.decide(self, c, w)
+      intent.say = "hi"
+      return intent
+    end
+    local c = Child.new({ template = Loud })
+    c:order({ kind = "follow" })
+    local i = c:decide(world())
+    eq(i.say, "hi", "own")
+    eq(i.move.kind, "approach", "base")
   end)
 end)
 

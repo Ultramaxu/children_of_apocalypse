@@ -1,0 +1,276 @@
+-- COA/domain/behaviors/Base.lua
+-- The basic child: the default behaviour, and the one every template extends.
+-- Deliberately simple:
+--   follow  follows the player (mirroring their stance), through any window
+--           they used, without checking it
+--   stay    stops where he is, in whatever stance he is in
+--   sit, hide (crouch), goto
+--   no care for zombies, noise or cover
+-- Plus the mechanics every child needs: re-aiming while following, running to
+-- catch up, getting unstuck, climbing through a window.
+--
+-- A template extends it and overrides only the hooks it changes:
+--   local Mine = Base:extend({ name = "mine", config = { ... } })
+--   function Mine:posture(c, w) ... end      -- may call Base.posture(self, c, w)
+-- Hooks: decide, reactToDanger, follow, stay, sit, hide, goto, posture,
+-- windowDecision, onOrder. A behaviour keeps no state of its own: the state
+-- lives on the child (c), so one behaviour serves any number of children.
+--
+-- The snapshot (w) and intent formats are described in COA/domain/Child.lua.
+
+require "COA/domain/Geo"
+local Geo = COA.Domain.Geo
+
+COA.Domain.Behaviors = COA.Domain.Behaviors or {}
+
+local Base = { name = "basic" }
+
+Base.config = {
+  followStart = 3,     -- tiles: start walking after the player beyond this
+  followStop = 2,      -- tiles: stop when this close
+  runStart = 8,        -- tiles: run when farther than this
+  runStop = 4,         -- tiles: walk again when closer than this
+  repathMs = 1000,     -- follow: re-aim at most this often
+  gotoGiveUpMs = 2000, -- goto: stay if he has not started walking by then
+  stuckMs = 3000,      -- walking without progress this long means stuck
+  stuckMinMove = 0.5,  -- tiles: less than this is no progress
+  stuckAttempts = 3,   -- retries with other squares before giving up
+  stuckPauseMs = 5000, -- follow: after giving up, wait this long, then start over
+  windowMemoryMs = 15000,       -- follow through a window the player used this recently
+  windowClimbTimeoutMs = 10000, -- not through by then: give up on that window
+  panicThreshold = 50, -- panic at or above this counts as panicked
+}
+
+Base.LINES = {
+  stuckFollowing = "I can't get through!",
+  stuckGoing = "I can't get there.",
+}
+
+-- A new behaviour based on this one: spec = { name, config, LINES, ... }.
+-- Its config and LINES add to (and override) this one's.
+function Base:extend(spec)
+  spec = spec or {}
+  spec.super = self
+  spec.config = spec.config or {}
+  spec.LINES = setmetatable(spec.LINES or {}, { __index = self.LINES })
+  return setmetatable(spec, { __index = self })
+end
+
+-- The settings for a child: base first, then each extension down to this one.
+function Base:configFor()
+  local cfg = self.super and self.super:configFor() or {}
+  for k, v in pairs(rawget(self, "config") or {}) do cfg[k] = v end
+  return cfg
+end
+
+-- Orders changed: reset what the old orders were doing.
+function Base:onOrder(c, o)
+  c.pendingStop = o.kind == "stay" or o.kind == "sit" or o.kind == "hide"
+  c.pendingGoto = o.kind == "goto"
+  c.gotoStartedWalking = false
+  c.lastTarget = nil
+  c.repathAt = 0
+  c.attempt = 0
+  c.pauseUntil = 0
+  c.progress = nil
+  c.climbing = nil      -- the window he is climbing through after the player
+  c.avoidedWindow = nil -- the window climb he decided against
+end
+
+function Base:isPanicked(c, w)
+  return (w.child.panic or 0) >= c.cfg.panicThreshold
+end
+
+-- The orders a behaviour handles, each by the method of the same name.
+Base.ORDERS = { follow = true, stay = true, sit = true, hide = true, ["goto"] = true }
+
+-- One tick: what does he intend to do?
+function Base:decide(c, w)
+  local intent = { gait = "walk", posture = "stand" }
+  if w.child.dead then return intent end
+  local danger = self:reactToDanger(c, w)
+  if danger then return danger end
+  local kind = c.ord.kind
+  c.running = c.running and kind == "follow"
+  if self.ORDERS[kind] then self[kind](self, c, w, intent) end
+  intent.posture = self:posture(c, w)
+  if intent.posture ~= "sit" then c.stance = intent.posture else c.stance = "stand" end
+  return intent
+end
+
+-- Danger first: an intent that replaces the orders for now, or nil. The basic
+-- child does not care.
+function Base:reactToDanger(c, w)
+  return nil
+end
+
+-- Posture. Following: the player's stance. Staying: whatever he was in.
+function Base:posture(c, w)
+  local kind = c.ord.kind
+  if kind == "sit" then return "sit" end
+  if kind == "hide" then return "crouch" end
+  if kind == "follow" then return w.player.sneaking and "crouch" or "stand" end
+  return c.stance or "stand"
+end
+
+-- Climb after the player through this window? "climb" | "avoid". The basic
+-- child does not check.
+function Base:windowDecision(c, w, win)
+  return "climb"
+end
+
+-- Orders -------------------------------------------------------------------
+
+local function stopOnce(c, intent)
+  if c.pendingStop then
+    c.pendingStop = false
+    intent.move = { kind = "stop" }
+  end
+end
+
+function Base:stay(c, w, intent) stopOnce(c, intent) end
+function Base:sit(c, w, intent) stopOnce(c, intent) end
+function Base:hide(c, w, intent) stopOnce(c, intent) end
+
+function Base:follow(c, w, intent)
+  local dist = Geo.dist(w.player.x, w.player.y, w.child.x, w.child.y)
+  local otherFloor = math.floor(w.player.z) ~= math.floor(w.child.z)
+  intent.gait = self:followGait(c, dist)
+  local windowMove, climbing = self:windowMove(c, w)
+  if climbing then
+    intent.move = windowMove
+    return
+  end
+  local target = c.lastTarget or Geo.tileOf(w.player)
+  local move, gaveUp = self:unstuck(c, w, { kind = "approach", x = target.x, y = target.y, z = target.z })
+  if gaveUp then
+    intent.say = self.LINES.stuckFollowing
+    c.pauseUntil = w.now + c.cfg.stuckPauseMs
+    c.lastTarget = nil
+    c.repathAt = 0
+  end
+  intent.move = move or self:followMove(c, w, dist, otherFloor)
+end
+
+-- "goto" is a Lua keyword, so the handler is looked up by name.
+Base["goto"] = function(self, c, w, intent)
+  local o = c.ord
+  local move, gaveUp = self:unstuck(c, w, { kind = "goto", x = o.x, y = o.y, z = o.z })
+  if gaveUp then
+    intent.say = self.LINES.stuckGoing
+    c:order({ kind = "stay" })
+    c.pendingStop = false -- the stop goes out now
+  end
+  intent.move = move or self:gotoMove(c, w)
+end
+
+-- Mechanics ------------------------------------------------------------------
+
+-- A move that sets off somewhere: progress is measured from here.
+function Base:startedMoving(c, w)
+  c.progress = { x = w.child.x, y = w.child.y, at = w.now }
+end
+
+-- While walking: no progress for stuckMs means stuck. Retry with the next
+-- square (attempt 1..stuckAttempts), then give up. Returns a move (or nil),
+-- and true when he gave up.
+function Base:unstuck(c, w, target)
+  local cfg, ch = c.cfg, w.child
+  if not ch.walking or not c.progress then
+    c.progress = { x = ch.x, y = ch.y, at = w.now } -- time only counts while walking
+    return nil
+  end
+  if Geo.dist(ch.x, ch.y, c.progress.x, c.progress.y) >= cfg.stuckMinMove then
+    c.attempt = 0
+    c.progress = { x = ch.x, y = ch.y, at = w.now }
+    return nil
+  end
+  if w.now - c.progress.at < cfg.stuckMs then return nil end
+  if c.attempt < cfg.stuckAttempts then
+    c.attempt = c.attempt + 1
+    self:startedMoving(c, w)
+    return { kind = target.kind, x = target.x, y = target.y, z = target.z, attempt = c.attempt }
+  end
+  c.attempt = 0
+  c.progress = nil
+  return { kind = "stop" }, true
+end
+
+function Base:followMove(c, w, dist, otherFloor)
+  local cfg = c.cfg
+  if w.now < c.pauseUntil then return nil end
+  if dist > cfg.followStart or otherFloor then
+    if w.now < c.repathAt then return nil end
+    c.repathAt = w.now + cfg.repathMs
+    local target = Geo.tileOf(w.player)
+    if Geo.sameTile(target, c.lastTarget) and w.child.walking then return nil end
+    c.lastTarget = target
+    c.attempt = 0
+    self:startedMoving(c, w)
+    return { kind = "approach", x = target.x, y = target.y, z = target.z }
+  end
+  if dist <= cfg.followStop and w.child.walking then return { kind = "stop" } end
+  return nil
+end
+
+-- Running to catch up, with some slack so he does not flip every step.
+function Base:followGait(c, dist)
+  if dist > c.cfg.runStart then
+    c.running = true
+  elseif dist < c.cfg.runStop then
+    c.running = false
+  end
+  return c.running and "run" or "walk"
+end
+
+function Base:gotoMove(c, w)
+  local o = c.ord
+  if c.pendingGoto then
+    c.pendingGoto = false
+    c.gotoIssuedAt = w.now
+    self:startedMoving(c, w)
+    return { kind = "goto", x = o.x, y = o.y, z = o.z }
+  end
+  if w.child.walking then
+    c.gotoStartedWalking = true
+  elseif c.gotoStartedWalking or w.now - c.gotoIssuedAt >= c.cfg.gotoGiveUpMs then
+    c:order({ kind = "stay" })
+    c.pendingStop = false -- he is already standing still
+  end
+  return nil
+end
+
+-- Following through a window the player climbed. Returns the move (or nil),
+-- and true while a climb is under way (nothing else moves him then).
+function Base:windowMove(c, w)
+  local climbing = c.climbing
+  if climbing then
+    local through = Geo.sideOf(climbing, w.child) == climbing.toSide
+    if through or w.now - climbing.startedAt >= c.cfg.windowClimbTimeoutMs then
+      if not through then c.avoidedWindow = climbing.key end
+      c.climbing = nil
+      c.lastTarget = nil
+      c.repathAt = 0
+      return nil, false
+    end
+    return nil, true
+  end
+  local win = w.player.lastWindow
+  if not win or w.now - win.at > c.cfg.windowMemoryMs then return nil, false end
+  if math.floor(w.child.z) ~= win.z or math.floor(w.player.z) ~= win.z then return nil, false end
+  local toSide = Geo.sideOf(win, w.player)
+  if Geo.sideOf(win, w.child) == toSide then return nil, false end
+  local key = Geo.windowKey(win)
+  if c.avoidedWindow == key then return nil, false end
+  if self:windowDecision(c, w, win) ~= "climb" then
+    c.avoidedWindow = key
+    return nil, false
+  end
+  c.climbing = { x = win.x, y = win.y, z = win.z, north = win.north, key = key,
+                 toSide = toSide, startedAt = w.now }
+  self:startedMoving(c, w)
+  return { kind = "climbWindow", x = win.x, y = win.y, z = win.z, north = win.north }, true
+end
+
+COA.Domain.Behaviors.Base = Base
+return Base

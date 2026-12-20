@@ -4,7 +4,7 @@
 -- domain (COA/domain/Child), PZ details in the adapters (COA/adapters/*).
 --
 -- COA.Child is the API for the debug panel, and later the mind:
---   spawn() despawn() follow() stay() sit() hide() standUp() goTo(x, y, z) say(text)
+--   spawn() despawn() follow() stay() sit() hide() goTo(x, y, z) say(text) nextTemplate()
 
 require "COA/app/ChildService"
 require "COA/domain/Templates"
@@ -17,8 +17,9 @@ COA = COA or {}
 local function log(msg) print("[COA-Child] " .. msg) end
 
 local body = COA.Adapters.PZBody.new(log)
--- The child's personality (docs/templates.md).
-local TEMPLATE = COA.Domain.Templates.cautious_smart
+-- The child's personality (docs/templates.md). The debug panel can switch it.
+local TEMPLATE_ORDER = { "cautious_smart", "basic" }
+local TEMPLATE = COA.Domain.Templates[TEMPLATE_ORDER[1]]
 
 local service = COA.App.ChildService.new({
   world = COA.Adapters.PZWorld.new(body),
@@ -50,9 +51,18 @@ function C.follow() try("follow", function() service:order({ kind = "follow" }) 
 function C.stay() try("stay", function() service:order({ kind = "stay" }) end) end
 function C.sit() try("sit", function() service:order({ kind = "sit" }) end) end
 function C.hide() try("hide", function() service:order({ kind = "hide" }) end) end
-function C.standUp() C.stay() end
 function C.goTo(x, y, z) try("goTo", function() service:order({ kind = "goto", x = x, y = y, z = z }) end) end
 function C.say(text) try("say", function() service:say(text) end) end
+
+-- Switch to the next template (debug).
+function C.nextTemplate()
+  local current = service.template and service.template.name
+  local nextName = TEMPLATE_ORDER[1]
+  for i, name in ipairs(TEMPLATE_ORDER) do
+    if name == current then nextName = TEMPLATE_ORDER[i % #TEMPLATE_ORDER + 1] end
+  end
+  try("template", function() service:setTemplate(COA.Domain.Templates[nextName]) end)
+end
 
 -- Every tick: snapshot, decide, apply. A failing tick is reported once per
 -- distinct error and does not stop the next one.
@@ -77,7 +87,7 @@ function C.statusLines()
     local dist = math.sqrt((npc:getX() - p:getX()) ^ 2 + (npc:getY() - p:getY()) ^ 2)
     local i = service.lastIntent or {}
     lines[#lines + 1] = string.format("pos %.1f, %.1f, %d   dist %.1f", npc:getX(), npc:getY(), math.floor(npc:getZ()), dist)
-    lines[#lines + 1] = string.format("%s: orders %s   activity %s", TEMPLATE.name,
+    lines[#lines + 1] = string.format("%s: orders %s   activity %s", tostring(service.template and service.template.name),
       tostring(service:orders().kind), tostring(service.child.activity or "-"))
     lines[#lines + 1] = string.format("posture %s   gait %s", tostring(i.posture), tostring(i.gait))
     lines[#lines + 1] = string.format("health %.2f   state %s", npc:getHealth(), npc:getActionStateName())

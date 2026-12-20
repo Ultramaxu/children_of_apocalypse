@@ -1,9 +1,22 @@
 # Behaviour templates (Phase 1.5)
 
-A template is a personality for the child: a set of settings and rules in the
-domain (`media/lua/shared/COA/domain/`). The child is created with one:
+A template is a personality for the child: a behaviour in the domain
+(`media/lua/shared/COA/domain/behaviors/`). The child is created with one:
 `Child.new({ template = Templates.cautious_smart })`. Every rule is written
 test-first (`tests/`).
+
+Every template extends **basic** (`behaviors/Base.lua`), the default child,
+and overrides only the hooks it changes (`decide`, `reactToDanger`, `follow`,
+`stay`, `sit`, `hide`, `goto`, `posture`, `windowDecision`, `onOrder`) and
+the settings it changes (`config`). So templates can differ as much as
+needed without one class knowing them all.
+
+## basic (the default)
+
+Dead simple: follows the player (mirroring their stance), through any window
+they used without checking it. "Stay" stops him where he is, in whatever
+stance he is in. Sit, hide (crouch), go to. No care for zombies, noise or
+cover. He still gets unstuck (that is body mechanics, not personality).
 
 The domain decides *when* and *what* (flee, hide, wander, sit), and the body
 adapter decides *where* (which square, by PZ geometry).

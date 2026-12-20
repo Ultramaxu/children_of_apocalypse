@@ -41,6 +41,10 @@ test-first and runs outside Project Zomboid:
 
 ```
 media/lua/shared/COA/domain/   the child's decisions: orders + world snapshot -> intent
+  Child.lua                    his orders and state; a behaviour decides
+  behaviors/Base.lua           the basic child (the default) and the hooks
+  behaviors/CautiousSmart.lua  a template: overrides only what it changes
+  Templates.lua                templates by name
 media/lua/shared/COA/app/      ChildService: wires the domain to its ports
 media/lua/client/COA/adapters/ Project Zomboid side of the ports:
                                PZWorld (reads the game into a snapshot),

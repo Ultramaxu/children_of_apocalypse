@@ -3,6 +3,8 @@
 -- rules decide whether he climbs after them. Built-in: calm, he only uses a
 -- safe window (no broken glass); panicked, he does not stop to check.
 local Child = require "COA/domain/Child"
+local Templates = require "COA/domain/Templates"
+local Base = require "COA/domain/behaviors/Base"
 local describe, it, eq, truthy, falsy = T.describe, T.it, T.eq, T.truthy, T.falsy
 
 -- A window on the north edge of tile (5, 5): it separates y < 5 (north) from
@@ -24,8 +26,9 @@ end
 
 local CLIMB = { kind = "climbWindow", x = 5, y = 5, z = 0, north = true }
 
-local function following()
-  local c = Child.new()
+-- The window rules here are cautious_smart's (calm: safe windows only).
+local function following(template)
+  local c = Child.new({ template = template or Templates.cautious_smart, random = function() return 0.5 end })
   c:order({ kind = "follow" })
   return c
 end
@@ -40,8 +43,12 @@ describe("following through a window", function()
        { kind = "approach", x = 5, y = 7, z = 0 })
   end)
 
-  it("panicked, he climbs through even with broken glass", function()
+  it("panicked (80+), he climbs through even with broken glass", function()
     eq(following():decide(world({ window = window({ safe = false }), panic = 80 })).move, CLIMB)
+  end)
+
+  it("the basic child climbs through any window, without checking", function()
+    eq(following(Templates.basic):decide(world({ window = window({ safe = false }) })).move, CLIMB)
   end)
 
   it("ignores the window when he is already on the player's side", function()
@@ -55,7 +62,7 @@ describe("following through a window", function()
   end)
 
   it("ignores windows when not following", function()
-    local c = Child.new()
+    local c = Child.new({ template = Templates.basic })
     c:order({ kind = "stay" })
     c:decide(world())
     eq(c:decide(world({ now = 1100, window = window() })).move, nil)
@@ -88,9 +95,9 @@ describe("following through a window", function()
     eq(i.move, { kind = "climbWindow", x = 5, y = 5, z = 0, north = false })
   end)
 
-  it("a later added window rule takes priority", function()
-    local c = following()
-    c:addWindowRule("never windows", function() return "avoid" end)
-    eq(c:decide(world({ window = window() })).move, { kind = "approach", x = 5, y = 7, z = 0 })
+  it("a behaviour can override the window decision", function()
+    local NoWindows = Base:extend({ name = "no windows" })
+    function NoWindows:windowDecision() return "avoid" end
+    eq(following(NoWindows):decide(world({ window = window() })).move, { kind = "approach", x = 5, y = 7, z = 0 })
   end)
 end)

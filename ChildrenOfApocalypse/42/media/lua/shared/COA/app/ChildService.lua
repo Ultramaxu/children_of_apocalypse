@@ -36,6 +36,13 @@ function ChildService.new(ports, opts)
   return s
 end
 
+-- Another personality for the child, keeping his orders (a stay point too).
+function ChildService:setTemplate(template)
+  self.template = template
+  self.child = self:newChild(self.child:orders())
+  self.log("template: " .. tostring(template.name))
+end
+
 function ChildService:newChild(orders)
   return Child.new({ template = self.template, random = self.random, orders = orders })
 end

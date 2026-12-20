@@ -150,6 +150,19 @@ describe("ChildService", function()
     eq(loaded.applied[1].posture, "crouch", "loaded child hides crouched while staying")
   end)
 
+  it("switches template, keeping his orders", function()
+    local Templates = require "COA/domain/Templates"
+    local body = fakeBody({ present = true })
+    local s = ChildService.new({ world = fakeWorld(snapshot()), body = body, store = fakeStore() },
+                               { template = Templates.basic })
+    s:order({ kind = "stay" })
+    s:setTemplate(Templates.cautious_smart)
+    s:tick()
+    eq(s:orders().kind, "stay", "orders kept")
+    eq(body.applied[1].move.kind, "hide", "staying the cautious way")
+    eq(s.child.template.name, "cautious_smart", "template")
+  end)
+
   it("ignores orders and speech while there is no child", function()
     local s, p = service()
     s:order({ kind = "follow" })
