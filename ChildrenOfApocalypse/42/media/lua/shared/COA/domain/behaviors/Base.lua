@@ -129,7 +129,7 @@ function Base:updateMood(c, w)
 end
 
 -- The orders a behaviour handles, each by the method of the same name.
-Base.ORDERS = { follow = true, stay = true, sit = true, hide = true, ["goto"] = true, home = true }
+Base.ORDERS = { "follow", "stay", "sit", "hide", "goto", "home" }
 
 -- The tree, built once per behaviour (a template has its own), keyed by the
 -- behaviour table itself.
@@ -151,7 +151,7 @@ end
 -- One action per kind of orders, switched on the child's current orders.
 function Base:ordersNode()
   local branches = {}
-  for kind in pairs(self.ORDERS) do branches[kind] = self:orderAction(kind) end
+  for _, kind in ipairs(self.ORDERS) do branches[kind] = self:orderAction(kind) end
   return BT.switch("orders", function(c) return c.ord.kind end, branches)
 end
 

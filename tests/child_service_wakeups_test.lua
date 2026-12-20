@@ -78,3 +78,14 @@ describe("ChildService: a line asked for", function()
     eq(p.body.said, {})
   end)
 end)
+
+describe("ChildService: without a mind port", function()
+  it("counts the mind as offline: he says his own line", function()
+    local s, p = setup({ online = false })
+    s.mind = ChildService.new({ world = {}, body = p.body, store = {} }).mind
+    s:tick()
+    p.snap.player.health = 100 - CFG.hurtMinDrop
+    s:tick()
+    eq(#p.body.said, 1)
+  end)
+end)

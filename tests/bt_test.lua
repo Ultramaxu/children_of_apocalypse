@@ -154,3 +154,47 @@ describe("behaviour tree: switch", function()
     eq(BT.run(sw, {}, {}, {}), "failure")
   end)
 end)
+
+describe("behaviour tree: aborting what is not running", function()
+  -- A node that never ran (no state on the child at all), or ran and ended,
+  -- aborts quietly: nothing below it is aborted.
+  local function nodes(log)
+    return {
+      action = scripted("a", log, "success"),
+      sequence = BT.sequence("s", { scripted("s1", log, "success") }),
+      priority = BT.priority("p", { scripted("p1", log, "success") }),
+      guard = BT.guard("g", function() return true end, scripted("g1", log, "success")),
+      switch = BT.switch("w", function() return "k" end, { k = scripted("w1", log, "success") }),
+    }
+  end
+
+  it("a child that never ran a node", function()
+    local log = {}
+    for name, n in pairs(nodes(log)) do
+      local ok, err = pcall(function() n:abort({}) end)
+      truthy(ok, name .. ": " .. tostring(err))
+    end
+    eq(log, {})
+  end)
+
+  it("a child that ran other nodes, not this one", function()
+    local log = {}
+    local c = { bt = {} }
+    for name, n in pairs(nodes(log)) do
+      local ok, err = pcall(function() n:abort(c) end)
+      truthy(ok, name .. ": " .. tostring(err))
+    end
+    eq(log, {})
+  end)
+
+  it("a node that ran and ended", function()
+    local log = {}
+    for name, n in pairs(nodes(log)) do
+      local c = {}
+      BT.run(n, c, {}, {})
+      local ok, err = pcall(function() n:abort(c) end)
+      truthy(ok, name .. ": " .. tostring(err))
+    end
+    for _, line in ipairs(log) do falsy(line:find("abort", 1, true), line) end
+  end)
+end)

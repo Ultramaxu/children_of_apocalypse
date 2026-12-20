@@ -89,3 +89,57 @@ describe("house rules: for the mind", function()
     eq(HouseRules.forMind(r), { { id = "r1", text = "no TV after 10 pm" } })
   end)
 end)
+
+describe("house rules: edges", function()
+  local function try(rule) local _, _, err = HouseRules.with(HouseRules.normalize(nil), rule); return err end
+
+  it("knows every activity of home life", function()
+    for _, a in ipairs({ "roam", "window", "sit", "read", "tv", "harmonica" }) do
+      eq(try({ kind = "forbid", text = a, activity = a }), nil, a)
+    end
+  end)
+
+  it("hours run from 0 up to, not including, 24", function()
+    eq(try({ kind = "bedtime", text = "x", at = 0 }), nil, "midnight")
+    eq(try({ kind = "bedtime", text = "x", at = 23.5 }), nil)
+    truthy(try({ kind = "bedtime", text = "x", at = 24 }), "24")
+    truthy(try({ kind = "bedtime", text = "x", at = -1 }), "below 0")
+    eq(try({ kind = "forbid", text = "x", activity = "tv", from = 0, to = 7 }), nil)
+    truthy(try({ kind = "forbid", text = "x", activity = "tv", from = 22, to = 25 }), "to past 24")
+    truthy(try({ kind = "forbid", text = "x", activity = "tv", from = 25, to = 7 }), "from past 24")
+  end)
+
+  it("a new bedtime replaces the old one wherever it is in the list", function()
+    local r = HouseRules.with(HouseRules.normalize(nil), { kind = "bedtime", text = "bed by 9", at = 21 })
+    r = HouseRules.with(r, NO_TV_LATE)
+    r = HouseRules.with(r, { kind = "bedtime", text = "bed by 8", at = 20 })
+    eq(#r.rules, 2)
+    eq(HouseRules.bedtime(r).at, 20)
+  end)
+
+  it("keeps at most MAX rules, dropping the oldest", function()
+    local r = HouseRules.normalize(nil)
+    for i = 1, HouseRules.MAX + 1 do
+      r = HouseRules.with(r, { kind = "forbid", text = "rule " .. i, activity = "tv" })
+    end
+    eq(#r.rules, HouseRules.MAX)
+    eq(r.rules[1].text, "rule 2")
+    eq(r.rules[HouseRules.MAX].text, "rule " .. (HouseRules.MAX + 1))
+  end)
+
+  it("a rule holds from its first hour, up to (not at) its last", function()
+    local day = { from = 12, to = 14 }
+    truthy(HouseRules.holds(day, 12))
+    falsy(HouseRules.holds(day, 14))
+    falsy(HouseRules.holds(day, 11.99))
+    local night = { from = 22, to = 7 }
+    truthy(HouseRules.holds(night, 22))
+    falsy(HouseRules.holds(night, 7))
+    falsy(HouseRules.holds(night, 21.99))
+  end)
+
+  it("from and to the same hour: an empty span, never", function()
+    falsy(HouseRules.holds({ from = 9, to = 9 }, 9))
+    falsy(HouseRules.holds({ from = 9, to = 9 }, 3))
+  end)
+end)

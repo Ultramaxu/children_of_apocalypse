@@ -1,0 +1,45 @@
+# Equivalent mutants for tools/mutate_lua.py: changes that make no difference
+# anyone could observe. One per line: the key (--verbose prints it), two
+# spaces, "#", and why it makes no difference.
+
+# Ties: which of two equally near zombies counts as the nearest does not matter.
+COA/domain/Geo.lua | if not bestD or d < bestD then best, bestD = z, d end | '<' -> '<='  # ties: either zombie is the nearest
+# A list of one line: i % 1 + 1 is 1 again.
+COA/domain/Lines.lua | if n > 1 and entry[i] == c.lastLine[key] then i = i % n + 1 end | '>' -> '>='  # with one line, the "other" line is the same
+# A command with no age: 0 or 1 ms is never past the stale time.
+COA/app/Bridge.lua | if (ageMs or 0) > self.cfg.staleMs then | '0' -> '1'  # 1 ms is never stale
+# The migration loop guard: only how soon a loop is caught changes.
+COA/lib/Records.lua | local steps = 0 | '0' -> '1'  # a loop is still caught
+COA/lib/Records.lua | steps = steps + 1 | '1' -> '2'  # a loop is still caught
+COA/lib/Records.lua | if steps > 100 then return nil, "records: migration loop for " .. kind end | '>' -> '>='  # a loop is still caught
+COA/lib/Records.lua | if steps > 100 then return nil, "records: migration loop for " .. kind end | '100' -> '101'  # a loop is still caught
+# Mood.ln: the range the series works in; a wider one still converges to well
+# within the specs' tolerance.
+COA/domain/Mood.lua | while x > 2 do x = x / 2; k = k + 1 end | '>' -> '>='  # x = 2: ln 2 either way
+COA/domain/Mood.lua | while x > 2 do x = x / 2; k = k + 1 end | '2' -> '3'  # the series converges on [1, 3] too
+COA/domain/Mood.lua | while x < 1 do x = x * 2; k = k - 1 end | '<' -> '<='  # x = 1: ln 1 = 0 either way
+COA/domain/Mood.lua | while x < 1 do x = x * 2; k = k - 1 end | '1' -> '2'  # the series converges on [2, 4) too
+COA/domain/Mood.lua | for i = 1, 41, 2 do | '41' -> '42'  # the same terms (the loop steps by 2)
+# Health equal to the mark: setting the mark to it changes nothing.
+COA/domain/Wakeups.lua | if h.mark == nil or health > h.mark then | '>' -> '>='  # the mark is set to what it already is
+# Ties and signs that cannot show: a pure direction does not use the other axis.
+COA/domain/Places.lua | if not bestD or d < bestD then best, bestD = region.name, d end | '<' -> '<='  # ties: either town
+COA/domain/Places.lua | local ns = dy < 0 and "north" or "south" | '<' -> '<='  # dy = 0 is always a pure east or west
+COA/domain/Places.lua | local ew = dx > 0 and "east" or "west" | '>' -> '>='  # dx = 0 is always a pure north or south
+COA/domain/Places.lua | table.sort(notes, function(a, b) return a.d < b.d end) | '<' -> '<='  # ties: either order
+# Node ids only need to be distinct.
+COA/domain/bt/BT.lua | local nextId = 0 | '0' -> '1'  # ids start elsewhere, still distinct
+COA/domain/bt/BT.lua | nextId = nextId + 1 | '+' -> '-'  # ids count down, still distinct
+COA/domain/bt/BT.lua | nextId = nextId + 1 | '1' -> '2'  # ids skip, still distinct
+# A guard that keeps "running" after failing aborts its child again next time: an abort with no state is a no-op.
+COA/domain/bt/BT.lua | st.running = false | 'false' -> 'true'  # a second abort of a child with no state does nothing
+# Panic for decisions: 0 or 1 when the game gives none; every threshold is far above.
+COA/domain/behaviors/Base.lua | return math.max(c.moodData.alert, w.child.panic or 0) | '0' -> '1'  # thresholds are 50 and up
+COA/domain/behaviors/cautious_smart/Following.lua | if not bestD or d < bestD then best, bestD = zz, d end | '<' -> '<='  # ties: either zombie targeting him
+# Home life.
+COA/domain/behaviors/cautious_smart/HomeLife.lua | return (hour - from) % 24 | '24' -> '25'  # both sides of each comparison shift alike; nights are shorter than a day
+COA/domain/behaviors/cautious_smart/HomeLife.lua | return l and l.rule and w.hour ~= nil and l.hours > 0 and l or nil | '>' -> '>='  # a broken rule's lateness is 0 only with a roll of 0, which keeps the rule
+COA/domain/behaviors/cautious_smart/HomeLife.lua | if #list > 0 then | '>' -> '>='  # an empty list's pick is nil: no target either way
+COA/domain/behaviors/cautious_smart/HomeLife.lua | local d = Geo.dist(b.x, b.y, w.child.x, w.child.y) + (b.z == math.floor(w.child.z) and 0 or 1000) | '0' -> '1'  # every bed on his floor gains the same
+COA/domain/behaviors/cautious_smart/HomeLife.lua | local d = Geo.dist(b.x, b.y, w.child.x, w.child.y) + (b.z == math.floor(w.child.z) and 0 or 1000) | '1000' -> '1001'  # still far more than any house
+COA/domain/behaviors/cautious_smart/HomeLife.lua | if not bestD or d < bestD then best, bestD = b, d end | '<' -> '<='  # ties: either bed

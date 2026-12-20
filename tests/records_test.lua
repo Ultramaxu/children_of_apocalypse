@@ -76,3 +76,15 @@ describe("records: reading", function()
     eq(err, nil, "error")
   end)
 end)
+
+describe("records: a migration loop", function()
+  it("is an error, not a hang", function()
+    local r = Records.new()
+    r:register("Loop", { current = "coa/v2", migrations = {
+      ["coa/v0"] = { to = "coa/v1", migrate = function(s) return s end },
+      ["coa/v1"] = { to = "coa/v0", migrate = function(s) return s end } } })
+    local spec, err = r:read("Loop", { x = 1 })
+    eq(spec, nil)
+    truthy(err and err:find("loop", 1, true), tostring(err))
+  end)
+end)

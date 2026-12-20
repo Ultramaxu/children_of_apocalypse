@@ -142,3 +142,45 @@ describe("wakeups: his own line when no mind answers", function()
     for _, key in pairs(Wakeups.LINES) do truthy(Templates.basic.LINES[key], key) end
   end)
 end)
+
+describe("wakeups: distances, exactly", function()
+  -- The child away from the origin, so sums and differences tell apart.
+  local function at(o)
+    local ww = world(o)
+    ww.child.x, ww.child.y = 100.5, 200.5
+    ww.player.x, ww.player.y = 100.5 + (o.pdx or 0), 200.5 + (o.pdy or 0)
+    return ww
+  end
+  local function ring(n, dx, dy)
+    local list = {}
+    for i = 1, n do list[i] = { id = "z" .. i, x = 100.5 + dx, y = 200.5 + dy, z = 0 } end
+    return list
+  end
+
+  it("zombies exactly at the range count; diagonally past it, not", function()
+    local r = CFG.manyZombiesRange
+    eq(#Wakeups.check(Wakeups.new(), at({ zombies = ring(CFG.manyZombies + 1, 0, r) }), CFG), 1, "straight north")
+    eq(#Wakeups.check(Wakeups.new(), at({ zombies = ring(CFG.manyZombies + 1, -r, 0) }), CFG), 1, "straight west")
+    eq(Wakeups.check(Wakeups.new(), at({ zombies = ring(CFG.manyZombies + 1, r * 0.75, r * 0.75) }), CFG), {},
+       "diagonal, farther than the range")
+  end)
+
+  it("exactly absenceTiles away is not away yet", function()
+    local s = Wakeups.new()
+    Wakeups.check(s, at({ hours = 100, pdx = CFG.absenceTiles }), CFG)
+    eq(Wakeups.check(s, at({ hours = 100 + CFG.absenceHours + 1, pdx = 0 }), CFG), {})
+  end)
+
+  it("away along y counts too", function()
+    local s = Wakeups.new()
+    Wakeups.check(s, at({ hours = 100, pdy = CFG.absenceTiles + 1 }), CFG)
+    eq(types(Wakeups.check(s, at({ hours = 100 + CFG.absenceHours, pdy = 0 }), CFG)), { "player_back" })
+  end)
+
+  it("back at exactly backTiles, after exactly absenceHours", function()
+    local s = Wakeups.new()
+    Wakeups.check(s, at({ hours = 100, pdx = CFG.absenceTiles + 1 }), CFG)
+    eq(Wakeups.check(s, at({ hours = 100 + CFG.absenceHours, pdx = CFG.backTiles }), CFG),
+       { { type = "player_back", data = { hours = CFG.absenceHours } } })
+  end)
+end)

@@ -49,3 +49,12 @@ describe("voice lines", function()
     end
   end)
 end)
+
+describe("voice lines: small lists", function()
+  it("a list of one line gives that line, every time", function()
+    local B = Base:extend({ name = "b", LINES = { scared = { "Ahh!" } } })
+    local c = child(B, rolls(0.0, 0.99))
+    eq(Lines.pick(c, "scared"), "Ahh!")
+    eq(Lines.pick(c, "scared"), "Ahh!", "again: there is no other")
+  end)
+end)

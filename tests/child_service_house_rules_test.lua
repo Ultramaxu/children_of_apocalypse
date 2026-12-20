@@ -138,3 +138,39 @@ describe("ChildService: his news", function()
     eq(s:homeActivity(), "tv")
   end)
 end)
+
+describe("ChildService: edges", function()
+  it("keeps the last MAX_SECRETS secrets, dropping the oldest", function()
+    local s = setup()
+    for i = 1, ChildService.MAX_SECRETS + 1 do
+      s.child.news = { { type = "rule_secret", data = { rule = "rule " .. i, activity = "tv" } } }
+      s:passNews({ hour = i })
+    end
+    local list = s:secrets()
+    eq(#list, ChildService.MAX_SECRETS)
+    eq(list[1].rule, "rule 2")
+    eq(list[#list].rule, "rule " .. (ChildService.MAX_SECRETS + 1))
+  end)
+
+  it("a line with a placeholder and nothing to fill it keeps it as it is", function()
+    local s, p = setup()
+    s.child.lastLine = nil
+    s:sayLine("avoidArea")
+    truthy(p.body.said[1]:find("{place}", 1, true), p.body.said[1])
+  end)
+
+  it("orders that do not change are saved once; new ones, or new details, again", function()
+    local s, p = setup()
+    local saves = 0
+    p.store.saveOrders = function() saves = saves + 1 end
+    s.child:order({ kind = "stay" }) -- no point yet: he anchors it on his first tick
+    s:tick()
+    eq(saves, 1, "anchored: a new detail")
+    s:tick()
+    s:tick()
+    eq(saves, 1, "unchanged")
+    s.child:order({ kind = "follow" })
+    s:tick()
+    eq(saves, 2, "new orders")
+  end)
+end)

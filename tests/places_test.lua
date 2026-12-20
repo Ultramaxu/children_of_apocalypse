@@ -156,3 +156,111 @@ describe("places: the known places, for the mind to pick from", function()
     eq(Places.direction(0, 0, -10, 0), "west")
   end)
 end)
+
+describe("places: edges", function()
+  it("old-style points: cell times 300, plus the position in the cell (0 without)", function()
+    local regions = {
+      { name = "Old, KY", points = { all = { { worldX = 21, worldY = 18, posX = 100, posY = 50 } } } },
+      { name = "Near, KY", points = { all = { { posX = 6410, posY = 5460 } } } },
+    }
+    eq(Places.nearestTown(regions, 21 * 300 + 100, 18 * 300 + 50), "Old")
+    local bare = {
+      { name = "Bare, KY", points = { all = { { worldX = 21, worldY = 18 } } } },
+      { name = "Next, KY", points = { all = { { posX = 6300.8, posY = 5400 } } } }, -- 0.8 away: nearer than 1
+    }
+    eq(Places.nearestTown(bare, 6300, 5400), "Bare")
+  end)
+
+  it("skips a point without a position", function()
+    local regions = { { name = "Half, KY", points = { all = { { posX = 5 } } } },
+                      { name = "Whole, KY", points = { all = { { posX = 900, posY = 900 } } } } }
+    eq(Places.nearestTown(regions, 0, 0), "Whole")
+  end)
+
+  it("no home: not at home", function()
+    eq(Places.atHome(Places.empty(), 0, 0), false)
+  end)
+
+  it("home's bounds take in their edge tiles whole, and no more", function()
+    local p = Places.withHome(Places.empty(), HOME) -- bounds 95..110, 195..210
+    truthy(Places.atHome(p, 95, 200), "x1")
+    truthy(Places.atHome(p, 111, 200), "the far side of tile x2")
+    falsy(Places.atHome(p, 111.01, 200))
+    falsy(Places.atHome(p, 94.99, 200))
+    truthy(Places.atHome(p, 100, 195), "y1")
+    truthy(Places.atHome(p, 100, 211), "the far side of tile y2")
+    falsy(Places.atHome(p, 100, 211.01))
+    falsy(Places.atHome(p, 100, 194.99))
+  end)
+
+  it("a home without bounds reaches HOME_RADIUS from the middle of its tile, every way", function()
+    local p = Places.withHome(Places.empty(), { name = "camp", x = 10, y = 10, z = 0 })
+    local r = Places.HOME_RADIUS
+    truthy(Places.atHome(p, 10.5 + r, 10.5), "east")
+    truthy(Places.atHome(p, 10.5 - r, 10.5), "west")
+    truthy(Places.atHome(p, 10.5, 10.5 + r), "south")
+    truthy(Places.atHome(p, 10.5, 10.5 - r), "north")
+    falsy(Places.atHome(p, 10.5 + r + 0.01, 10.5))
+    eq(Places.homeDistance(p, 30.5, 10.5), 20, "from the middle of its tile")
+    eq(Places.homeDistance(p, 10.5, 30.5), 20)
+  end)
+
+  it("forgetting one area keeps the others, in order", function()
+    local p = Places.empty()
+    for _, n in ipairs({ "a", "b", "c" }) do p = Places.withAvoid(p, { name = n, x = 0, y = 0, z = 0, radius = 5 }) end
+    p = Places.withoutAvoid(p, "b")
+    eq({ p.avoid[1].name, p.avoid[2].name, #p.avoid }, { "a", "c", 2 })
+  end)
+
+  it("the area at a point: within its radius of the middle of its tile, plus slack", function()
+    local p = Places.withAvoid(Places.empty(), MALL) -- (300, 300), radius 20
+    eq(Places.avoidAt(p, 320.5, 300.5).name, "the mall", "east edge")
+    eq(Places.avoidAt(p, 280.5, 300.5).name, "the mall", "west edge")
+    eq(Places.avoidAt(p, 300.5, 280.5).name, "the mall", "north edge")
+    eq(Places.avoidAt(p, 300.5, 320.5).name, "the mall", "south edge")
+    eq(Places.avoidAt(p, 320.6, 300.5), nil)
+    eq(Places.avoidAt(p, 325.5, 300.5, 5).name, "the mall", "with slack")
+    eq(Places.avoidAt(p, 325.6, 300.5, 5), nil)
+  end)
+
+  it("crossing: in at exactly the radius, out only past radius plus slack", function()
+    local p = Places.withAvoid(Places.empty(), MALL)
+    local entered, inside = Places.crossings({}, p, 320.5, 300.5)
+    eq(#entered, 1, "at the edge")
+    eq(inside, { ["the mall"] = true })
+    entered, inside = Places.crossings(inside, p, 300.5, 300.5 - 20 - Places.LEAVE_SLACK)
+    eq(inside, { ["the mall"] = true }, "at radius plus slack: still in")
+    _, inside = Places.crossings(inside, p, 300.5, 300.5 - 20 - Places.LEAVE_SLACK - 0.01)
+    eq(inside, {}, "out")
+    entered = Places.crossings({}, p, 280.5, 300.5)
+    eq(#entered, 1, "the west edge too")
+  end)
+
+  it("directions: pure ones up to the 22.5 degree line, both ways", function()
+    eq(Places.direction(0, 0, 0, 0), nil, "no direction to where you are")
+    eq(Places.direction(0, 0, 1, 0), "east")
+    eq(Places.direction(0, 0, 0, 1), "south")
+    eq(Places.direction(0, 0, 100, 100 * 0.4142), "east", "on the line")
+    eq(Places.direction(0, 0, 100 * 0.4142, 100), "south", "on the line")
+    eq(Places.direction(0, 0, 1, 0.5), "south-east")
+    eq(Places.direction(0, 0, 0.5, 1), "south-east")
+  end)
+
+  it("rooms: one is listed, none is nothing", function()
+    local known = Places.known({ here = { id = 1, rooms = { "kitchen" } }, recent = { { id = 2, x = 50, y = 0, z = 0, rooms = {} } } },
+                               0, 0, 0)
+    eq(known[1].rooms, "kitchen")
+    eq(known[2].rooms, nil)
+  end)
+
+  it("15 notes at most by default, each on the ground floor, with a direction only when away", function()
+    local notes = { { text = "here", x = 0.3, y = 0 }, { text = "next door", x = 1, y = 0 } }
+    for i = 3, 20 do notes[i] = { text = "n" .. i, x = i * 10, y = 0 } end
+    local known = Places.known({ recent = {}, notes = notes }, 0, 0, 3)
+    eq(#known, 1 + 15)
+    eq({ known[2].distance, known[2].direction, known[2].z }, { 0, nil, 0 }, "a note where you stand")
+    eq({ known[3].distance, known[3].direction }, { 1, "east" })
+    local close = Places.known({ recent = {}, notes = { { text = "x", x = 0, y = 0 } } }, 0.3, 0, 0)
+    eq({ close[2].distance, close[2].direction }, { 0, nil }, "under half a tile away: no direction")
+  end)
+end)

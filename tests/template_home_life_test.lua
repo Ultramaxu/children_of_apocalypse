@@ -302,3 +302,139 @@ describe("cautious_smart home life: house rules", function()
     eq(d.homeActivity, "read")
   end)
 end)
+
+describe("cautious_smart obedience: edges", function()
+  it("hope at the line is not low", function()
+    local c = child()
+    c.moodData.hope = CFG.lowHope
+    eq(c:obedience(), CFG.obedience)
+  end)
+
+  it("a roll equal to his obedience breaks the rule (he keeps it below)", function()
+    local r = rules({ kind = "forbid", text = "no TV", activity = "tv" })
+    local c = child({ random = CFG.obedience, config = only("tv") })
+    c:decide(world({ rules = r }))
+    eq(c.homeActivity, "tv")
+  end)
+
+  it("the player exactly caughtDistance away sees him", function()
+    local c = child({ random = 0.99, config = only("tv") })
+    local r = rules({ kind = "forbid", text = "no TV", activity = "tv" })
+    c:decide(world({ rules = r }))
+    arrive(c, 12, 10, { rules = r, px = 12.5 + CFG.caughtDistance, py = 10.5 })
+    eq(#news(c, "broke_rule"), 1)
+  end)
+end)
+
+describe("cautious_smart home life: edges", function()
+  local T0 = 100000
+  local EMPTY = { rooms = {}, windows = {}, seats = {}, beds = {}, tvs = {} }
+
+  it("hiding in the house, he goes to his spot once", function()
+    local c = child({ config = only("tv") })
+    local zz = { id = "z", x = 5.5 + CFG.fleeDistance + 2, y = 5.5, z = 0, seen = true }
+    eq(c:decide(world({ zombies = { zz } })).move.kind, "hide")
+    eq(c:decide(world({ now = 1, zombies = { zz } })).move, nil)
+  end)
+
+  it("without the hour of the day, it is never night", function()
+    local c = child({ config = only("read") })
+    local ww = world()
+    ww.hour = nil
+    c:decide(ww)
+    eq(c.homeActivity, "read")
+  end)
+
+  it("with no bedtime rule he goes to bed at his own bedtime, whatever the dice", function()
+    local c = child({ random = 0.99 })
+    c:decide(world({ hour = CFG.bedtimeHour + 0.01 }))
+    eq(c.homeActivity, "sleep")
+  end)
+
+  it("breaking bedtime, he stays up for his roll's share of lateMaxMinutes, no less", function()
+    local c = child({ random = 0.99, config = only("read") })
+    local r = rules({ kind = "bedtime", text = "bed by 8", at = 20 })
+    c:decide(world({ hour = 20.1, rules = r }))
+    c:decide(world({ hour = 20 + 0.99 * CFG.lateMaxMinutes / 60 - 0.01, rules = r }))
+    eq(c.homeActivity, "read", "still up")
+  end)
+
+  it("his secret about bedtime is told once", function()
+    local c = child({ random = 0.99, config = only("read") })
+    local r = rules({ kind = "bedtime", text = "bed by 8", at = 20 })
+    c:decide(world({ hour = 20.1, rules = r }))
+    c:decide(world({ hour = 21.5, rules = r }))
+    c:takeNews()
+    c:decide(world({ now = 1, hour = 21.6, rules = r }))
+    eq(news(c, "rule_secret"), {})
+  end)
+
+  it("a TV is watched from its spot, or from where it stands without one", function()
+    local layout = { rooms = {}, windows = {}, seats = {}, beds = {},
+                     tvs = { { x = 12, y = 8, z = 0, spotX = 14, spotY = 10, room = "livingroom" } } }
+    local c = child({ config = only("tv") })
+    eq(c:decide(world({ layout = layout })).move, { kind = "goto", x = 14, y = 10, z = 0 })
+    local bare = { rooms = {}, windows = {}, seats = {}, beds = {}, tvs = { { x = 12, y = 8, z = 0, room = "den" } } }
+    local d = child({ config = only("tv") })
+    eq(d:decide(world({ layout = bare })).move, { kind = "goto", x = 12, y = 8, z = 0 })
+  end)
+
+  it("with no seat, he sits where he is", function()
+    local c = child({ config = only("sit") })
+    local i = c:decide(world({ layout = EMPTY }))
+    eq(i.move, nil)
+    eq(i.posture, "sit")
+  end)
+
+  it("picks among several places by the dice", function()
+    local two = { rooms = {}, windows = {}, beds = {}, tvs = {},
+                  seats = { { x = 8, y = 8, z = 0, room = "a" }, { x = 9, y = 2, z = 0, room = "b" } } }
+    eq(child({ random = 0, config = only("sit") }):decide(world({ layout = two })).move.x, 8, "the first")
+    eq(child({ random = 0.6, config = only("sit") }):decide(world({ layout = two })).move.x, 9, "the second")
+  end)
+
+  it("a favoured activity's odds are multiplied; the others' are not", function()
+    local two = { homeActivities = { { name = "read", weight = 1 }, { name = "sit", weight = 1 } } }
+    local c = child({ random = 0.7, config = two })
+    c:decide(world({ hour = 15, rules = rules({ kind = "prefer", text = "read", activity = "read", from = 14, to = 17 }) }))
+    eq(c.homeActivity, "read")
+  end)
+
+  it("walking to it takes as long as it takes: not there before he set off", function()
+    local c = child({ config = only("tv") })
+    c:decide(world({ now = T0 }))
+    local i = c:decide(world({ now = T0 + 1 }))
+    eq(i.posture, "stand", "still on his way")
+    eq(i.device, nil)
+  end)
+
+  it("an activity lasts its roll's share between min and max", function()
+    local c = child({ random = 0.5, config = only("read") })
+    c:decide(world({ now = T0, layout = EMPTY }))
+    local half = CFG.homeActivityMinMs + 0.5 * (CFG.homeActivityMaxMs - CFG.homeActivityMinMs)
+    eq(c:decide(world({ now = T0 + half - 1, layout = EMPTY })).anim, "read", "still reading")
+    eq(c:decide(world({ now = T0 + half, layout = EMPTY })).anim, nil, "done")
+  end)
+
+  it("as an activity ends he is still in its posture", function()
+    local c = child({ config = only("tv") })
+    c:decide(world())
+    arrive(c, 12, 10)
+    eq(c:decide(world({ now = CFG.homeActivityMaxMs, cx = 12.5, cy = 10.5 })).posture, "sit")
+  end)
+
+  it("to bed on his own floor, even with a nearer one on another floor", function()
+    local beds = { rooms = {}, windows = {}, seats = {}, tvs = {},
+                   beds = { { x = 5, y = 6, z = 1, room = "up" }, { x = 15, y = 15, z = 0, room = "down" } } }
+    local c = child()
+    eq(c:decide(world({ hour = CFG.bedtimeHour + 0.5, layout = beds })).move, { kind = "goto", x = 15, y = 15, z = 0 })
+  end)
+
+  it("on his way to bed he is still standing", function()
+    local c = child()
+    local hour = CFG.bedtimeHour + 0.5
+    c:decide(world({ hour = hour }))
+    local ww = world({ now = 1, hour = hour, walking = true })
+    eq(c:decide(ww).posture, "stand")
+  end)
+end)

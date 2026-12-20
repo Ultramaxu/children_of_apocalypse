@@ -203,3 +203,68 @@ describe("mood: decisions and saving", function()
     eq(again:moodState().hardshipMs, 1234, "hardship")
   end)
 end)
+
+describe("mood: the clockwork (Mood.update directly)", function()
+  local SIGHTINGS = { sightings = true, damage = true, hardship = true }
+  local function w(now, o)
+    o = o or {}
+    return { now = now, child = { hurt = {} }, zombies = o.zombies or {} }
+  end
+  local function z(id) return { id = id, seen = true } end
+
+  it("a new mood: calm, no hardship, the usual hope", function()
+    eq(Mood.state(Mood.new()), { alert = 0, hope = Mood.HOPE, hardshipMs = 0 })
+  end)
+
+  it("alert stops at 100", function()
+    local m = Mood.new({ alert = 99.9 })
+    local many = {}
+    for i = 1, Mood.MAX_ZOMBIES do many[i] = z("z" .. i) end
+    Mood.update(m, w(0, { zombies = many }), SIGHTINGS)
+    Mood.update(m, w(Mood.RISE_MS, { zombies = many }), SIGHTINGS)
+    eq(m.alert, 100)
+  end)
+
+  it("rises once per RISE_MS, not every tick after", function()
+    local m = Mood.new()
+    Mood.update(m, w(0, { zombies = { z("a") } }), SIGHTINGS)
+    Mood.update(m, w(Mood.RISE_MS, { zombies = { z("a") } }), SIGHTINGS)
+    local once = m.alert
+    Mood.update(m, w(Mood.RISE_MS + 1, { zombies = { z("a") } }), SIGHTINGS)
+    eq(m.alert, once)
+  end)
+
+  it("decays once per DECAY_MS, not every tick after", function()
+    local m = Mood.new({ alert = 50 })
+    Mood.update(m, w(0), SIGHTINGS)
+    Mood.update(m, w(Mood.DECAY_MS), SIGHTINGS)
+    local once = m.alert
+    Mood.update(m, w(Mood.DECAY_MS + 1), SIGHTINGS)
+    eq(m.alert, once)
+  end)
+
+  it("a zombie seen exactly MEMORY_MS ago still counts; later, it is forgotten", function()
+    local m = Mood.new()
+    Mood.update(m, w(0), SIGHTINGS)
+    Mood.update(m, w(Mood.RISE_MS, { zombies = { z("a") } }), SIGHTINGS)
+    Mood.update(m, w(Mood.RISE_MS + Mood.MEMORY_MS), SIGHTINGS) -- a rise tick (MEMORY_MS is two of them)
+    truthy(m.seenAt.a, "still remembered")
+    Mood.update(m, w(2 * Mood.RISE_MS + Mood.MEMORY_MS), SIGHTINGS)
+    eq(m.seenAt.a, nil, "forgotten")
+  end)
+
+  it("hardship counts only above HARDSHIP_ALERT, and only with the hardship rule", function()
+    local at = Mood.new({ alert = Mood.HARDSHIP_ALERT })
+    Mood.update(at, w(0), SIGHTINGS)
+    Mood.update(at, w(1000), SIGHTINGS)
+    eq(at.hardshipMs, 0, "at the line: not above it")
+    local above = Mood.new({ alert = Mood.HARDSHIP_ALERT + 1 })
+    Mood.update(above, w(0), SIGHTINGS)
+    Mood.update(above, w(1000), SIGHTINGS)
+    eq(above.hardshipMs, 1000)
+    local noRule = Mood.new({ alert = 90 })
+    Mood.update(noRule, w(0), { sightings = true })
+    Mood.update(noRule, w(1000), { sightings = true })
+    eq(noRule.hardshipMs, 0, "no hardship rule")
+  end)
+end)
