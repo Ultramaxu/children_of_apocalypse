@@ -117,10 +117,10 @@ and is still there, unchanged, after quitting and loading.
   - `POST /commands` (mind → game): `{session, id, action, args}` commands
 - [x] Lua: emit events, take commands each tick, apply each once (per
       sidecar session), drop stale ones (`COA/app/Bridge.lua`, specs)
-- [ ] Heartbeat both ways. If the mind goes quiet he falls back to
+- [x] Heartbeat both ways. If the mind goes quiet he falls back to
       built-in lines and simple behavior, with no errors and no stalls
-      *(written: game heartbeat every 10 s, mind online while it polls; to
-      test in the game)*
+      (game heartbeat every 10 s; the mind counts as online while it polls;
+      the child never waits on the mind)
 - [x] Sidecar skeleton (Python + uv, standard library only): poll the events,
       dispatch them to a mind, send commands; an echo mode without an LLM
       (`uv run coa-sidecar --echo`; tests: `uv run pytest`)
@@ -246,4 +246,4 @@ Not planned in detail yet; noted so they shape what we build.
 
 ## Status
 
-Phase 1 done: the child's body (an `IsoPlayer` NPC). Phase 1.5 far enough: behaviour templates on behaviour trees (basic, cautious_smart), mood, voice lines, the child panel; home and quiet steps for cautious_smart wait. Phase 2 (the bridge) written, to test in the game.
+Phase 1 done: the child's body (an `IsoPlayer` NPC). Phase 1.5 far enough: behaviour templates on behaviour trees (basic, cautious_smart), mood, voice lines, the child panel; home and quiet steps for cautious_smart wait. Phase 2 done: the bridge works in the game (ping -> pong, sidecar restarted mid-game); pause awareness still to check in the game. Next: Phase 3, talking.

@@ -6,7 +6,7 @@ from fakes import FakeHttp, event
 
 
 def runner(http, sleeps, logs):
-    game = GameLink(http, base_url="http://game", wait_s=25, session="side1")
+    game = GameLink(http, base_url="http://game", wait_s=25, session="side1", clock_ms=lambda: 0)
     return Runner(game, EchoMind(), sleep=sleeps.append, log=logs.append)
 
 

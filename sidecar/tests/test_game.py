@@ -6,7 +6,8 @@ from fakes import FakeHttp, event
 
 
 def link(http):
-    return GameLink(http, base_url="http://game", wait_s=25, session="side1")
+    # clock at 0: the fakes' events (t = 0) are all recent
+    return GameLink(http, base_url="http://game", wait_s=25, session="side1", clock_ms=lambda: 0)
 
 
 def test_polls_events_after_its_cursor_and_moves_it():
@@ -48,3 +49,43 @@ def test_a_game_that_is_not_running_is_reported():
     http.down = True
     with pytest.raises(GameUnavailable):
         link(http).poll()
+
+
+def timed(id, type, t):
+    e = event(id, type)
+    e["t"] = t
+    return e
+
+
+def test_first_contact_skips_old_history_but_keeps_recent_events():
+    # A restarted sidecar must not replay what the game said long ago.
+    http = FakeHttp([{"session": "g1", "events": [
+        timed(1, "hello", 1_000), timed(2, "ping", 50_000), timed(3, "heartbeat", 95_000)]}])
+    game = GameLink(http, base_url="http://game", wait_s=25, session="side1",
+                    history_ms=10_000, clock_ms=lambda: 100_000)
+    assert [e["id"] for e in game.poll()] == [3], "only the last 10 s"
+    assert game.after == 3, "but the cursor moves past all of them"
+
+
+def test_after_first_contact_every_event_counts():
+    http = FakeHttp([
+        {"session": "g1", "events": [timed(1, "hello", 99_000)]},
+        {"session": "g1", "events": [timed(2, "ping", 1_000)]},   # late, but live
+    ])
+    game = GameLink(http, base_url="http://game", wait_s=25, session="side1",
+                    history_ms=10_000, clock_ms=lambda: 100_000)
+    game.poll()
+    assert [e["id"] for e in game.poll()] == [2]
+
+
+def test_a_new_game_session_is_first_contact_again():
+    http = FakeHttp([
+        {"session": "g1", "events": [timed(1, "hello", 99_000)]},
+        {"session": "g2", "events": []},
+        {"session": "g2", "events": [timed(1, "hello", 1_000), timed(2, "ping", 99_500)]},
+    ])
+    game = GameLink(http, base_url="http://game", wait_s=25, session="side1",
+                    history_ms=10_000, clock_ms=lambda: 100_000)
+    game.poll()
+    game.poll()
+    assert [e["id"] for e in game.poll()] == [2]

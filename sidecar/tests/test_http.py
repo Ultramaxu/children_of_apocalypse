@@ -1,6 +1,7 @@
 """The real HTTP client (UrllibHttp) against a stand-in game on a local port."""
 import json
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
@@ -12,7 +13,8 @@ class StandInGame(BaseHTTPRequestHandler):
     commands = []
 
     def do_GET(self):
-        body = {"session": "g1", "events": [{"id": 1, "t": 0, "type": "ping", "data": {}}]}
+        now_ms = int(time.time() * 1000)
+        body = {"session": "g1", "events": [{"id": 1, "t": now_ms, "type": "ping", "data": {}}]}
         self._reply(200, body)
 
     def do_POST(self):
