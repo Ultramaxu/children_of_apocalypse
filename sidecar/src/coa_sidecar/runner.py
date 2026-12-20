@@ -5,7 +5,7 @@ import time
 from typing import Callable
 
 from .game import GameLink, GameUnavailable
-from .minds import Mind
+from .minds import Command, Mind
 
 BACKOFF_S = [1, 2, 4, 8, 10]  # while the game is away: wait this long between tries
 
@@ -42,12 +42,16 @@ class Runner:
                 self.log(f"could not ask for hello: {e}")
         for event in events:
             self.log(f"event {event.get('id')} {event.get('type')} {event.get('data')}")
-            for command in self.mind.handle(event):
-                try:
-                    sent = self.game.send(command.action, **command.args)
-                    self.log(f"command {sent['id']} {command.action} {command.args}")
-                except GameUnavailable as e:
-                    self.log(f"could not send {command.action}: {e}")
+            self.send(self.mind.handle(event))
+        self.send(self.mind.drain())
+
+    def send(self, commands: list[Command]) -> None:
+        for command in commands:
+            try:
+                sent = self.game.send(command.action, **command.args)
+                self.log(f"command {sent['id']} {command.action} {command.args}")
+            except GameUnavailable as e:
+                self.log(f"could not send {command.action}: {e}")
 
     def run(self) -> None:
         while True:

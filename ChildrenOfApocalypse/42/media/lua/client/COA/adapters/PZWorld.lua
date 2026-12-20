@@ -87,17 +87,32 @@ local function panicOf(npc)
   return ok and v or 0
 end
 
+-- Overall body health, 0..100 (nil if the game will not say).
+local function healthOf(chr)
+  local ok, v = pcall(function() return chr:getBodyDamage():getOverallBodyHealth() end)
+  return ok and v or nil
+end
+
+-- The game's world age in hours (nil if the game will not say).
+local function worldHours()
+  local ok, v = pcall(function() return getGameTime():getWorldAgeHours() end)
+  return ok and v or nil
+end
+
 function PZWorld:snapshot()
   local p = getPlayer()
   local npc = self.body:npc()
   local now = getTimestampMs()
   self:watchPlayerWindow(p, now)
+  local hurt = self:hurtThisTick(npc) -- also keeps self.health
   return {
     now = now,
+    hours = worldHours(),
     player = {
       x = p:getX(), y = p:getY(), z = p:getZ(),
       sneaking = p:isSneaking(),
       lastWindow = self.lastWindow,
+      health = healthOf(p),
     },
     child = {
       x = npc:getX(), y = npc:getY(), z = npc:getZ(),
@@ -105,7 +120,8 @@ function PZWorld:snapshot()
       dead = npc:isDead(),
       panic = panicOf(npc),
       hearing = hearingOf(npc),
-      hurt = self:hurtThisTick(npc),
+      hurt = hurt,
+      health = self.health,
       path = self.body:currentPath(),
     },
     zombies = zombiesNear(npc),

@@ -1,0 +1,98 @@
+"""Budget: a cap on the LLM calls he starts himself per in-game hour, and on all calls per real day."""
+import json
+
+from coa_sidecar.budget import Budget, FileBudgetStore, InMemoryBudgetStore, Limits
+
+LIMITS = Limits(events_per_game_hour=3, calls_per_day=10)
+
+
+class Day:
+    """A settable real-world day."""
+
+    def __init__(self, day="2026-12-20"):
+        self.day = day
+
+    def __call__(self):
+        return self.day
+
+
+def budget(limits=LIMITS, store=None, day=None):
+    return Budget(limits, store=store or InMemoryBudgetStore(), today=day or Day())
+
+
+def spend_events(b, n, hours):
+    for _ in range(n):
+        assert b.allows("event", hours)
+        b.spend("event", hours, 0.01)
+
+
+def test_events_he_starts_himself_are_capped_per_in_game_hour():
+    b = budget()
+    spend_events(b, LIMITS.events_per_game_hour, hours=10.0)
+    assert not b.allows("event", 10.5), "the cap, within the hour"
+    assert b.allows("talk", 10.5), "talking to the player is not an event"
+    assert b.allows("event", 11.01), "an hour after the first"
+
+
+def test_all_calls_are_capped_per_real_day():
+    day = Day()
+    b = budget(day=day)
+    for i in range(LIMITS.calls_per_day):
+        kind = "talk" if i % 2 else "upkeep"
+        assert b.allows(kind, float(i))
+        b.spend(kind, float(i), 0.01)
+    assert not b.allows("talk", 100.0)
+    assert not b.allows("event", 100.0)
+    day.day = "2026-12-21"
+    assert b.allows("talk", 100.0), "a new day"
+
+
+def test_upkeep_of_his_memory_is_always_allowed_and_counted():
+    b = budget()
+    for i in range(LIMITS.calls_per_day):
+        b.spend("talk", float(i), 0.0)
+    assert b.allows("upkeep", 50.0)
+    b.spend("upkeep", 50.0, 0.0)
+    assert b.status(50.0)["calls_today"] == LIMITS.calls_per_day + 1
+
+
+def test_an_older_save_forgets_the_events_after_it():
+    b = budget()
+    spend_events(b, LIMITS.events_per_game_hour, hours=10.0)
+    assert not b.allows("event", 10.2)
+    assert b.allows("event", 9.0), "those events never happened in this save"
+
+
+def test_status_for_the_debug_panel():
+    b = budget()
+    spend_events(b, 2, hours=5.0)
+    b.spend("talk", 5.1, 0.25)
+    assert b.status(5.2) == {"events_this_hour": 2, "events_per_game_hour": LIMITS.events_per_game_hour,
+                             "calls_today": 3, "calls_per_day": LIMITS.calls_per_day, "cost_today_usd": 0.27}
+
+
+def test_the_day_is_kept_across_sidecar_restarts(tmp_path):
+    store = FileBudgetStore(tmp_path, clock_ms=lambda: 0)
+    b = budget(store=store)
+    b.spend("talk", 1.0, 0.5)
+    again = budget(store=FileBudgetStore(tmp_path, clock_ms=lambda: 0))
+    assert again.status(1.0)["calls_today"] == 1
+    assert again.status(1.0)["cost_today_usd"] == 0.5
+    record = json.loads((tmp_path / "budget.json").read_text())
+    assert record["kind"] == "LlmBudget" and record["spec"]["day"] == "2026-12-20"
+
+
+def test_yesterdays_record_counts_for_nothing_today(tmp_path):
+    budget(store=FileBudgetStore(tmp_path)).spend("talk", 1.0, 0.5)
+    b = budget(store=FileBudgetStore(tmp_path), day=Day("2026-12-21"))
+    assert b.status(1.0)["calls_today"] == 0
+
+
+def test_an_unreadable_record_is_left_alone(tmp_path):
+    newer = {"apiVersion": "coa/v99", "kind": "LlmBudget", "metadata": {}, "spec": {}}
+    (tmp_path / "budget.json").write_text(json.dumps(newer))
+    logs = []
+    b = Budget(LIMITS, store=FileBudgetStore(tmp_path), today=Day(), log=logs.append)
+    b.spend("talk", 1.0, 0.1)
+    assert json.loads((tmp_path / "budget.json").read_text()) == newer
+    assert any("budget" in line for line in logs)

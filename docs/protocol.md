@@ -35,6 +35,15 @@ Game (Java BridgeServer)                    Sidecar (Python)
 | `child_spawned`, `child_despawned`, `child_died` | `{}` |
 | `orders_changed` | the new orders: `{ kind, x?, y?, z? }` |
 | `entered_avoid_area` | `{ name }`: he came into an area to avoid (once per visit; with no mind online he says a line himself) |
+| `zombies_many` | `{ count }`: more than 10 zombies within 20 tiles of him (again only once down to 5) |
+| `player_hurt` | `{}`: the player lost 5+ health (at most once a minute) |
+| `child_hurt` | `{ by? }`: he lost 5+ health (`by`: `"zombie"` or `"other"`; at most once a minute) |
+| `player_back` | `{ hours }`: the player came back within 10 tiles after 2+ game hours farther than 40 |
+
+The last four wake the mind (`COA/domain/Wakeups.lua`; the numbers are his
+template's config). They are sent only while a mind is online; with none,
+he says a line of his own. The mind makes an LLM call for each, within its
+budget (`coa_sidecar/budget.py`); over it, it sends `say_line` instead.
 | `command_done` | `{ reply_to, ok, error? }` |
 | `command_failed` | `{ reply_to?, error }`: unknown action, bad JSON |
 | `command_dropped` | `{ reply_to, reason = "stale" }`: it waited over 10 s (e.g. the game was paused) |
@@ -54,6 +63,8 @@ Game (Java BridgeServer)                    Sidecar (Python)
 | action | args |
 |---|---|
 | `say` | `{ text }` |
+| `say_line` | `{ key, vars? }`: one of his own lines (his template's `LINES[key]`), `{placeholders}` filled from `vars` |
+| `mind_status` | `{ events_this_hour, events_per_game_hour, calls_today, calls_per_day, cost_today_usd, cost_session_usd }`: where the mind's LLM budget stands, for the debug panel (sent after each call) |
 | `follow`, `stay`, `hide` | `{}` |
 | `goto` | `{ x, y, z }` |
 | `set_name` | `{ name }`: his name (shown in the chat log, given to his body) |

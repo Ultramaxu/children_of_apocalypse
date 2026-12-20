@@ -6,6 +6,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Any, Callable, Protocol
 
+from .budget import Budget
 from .llm import LLM, LlmError, LlmRequest, ToolResult, ToolSpec, Turn, Usage
 from .memory import Episode, Fact, InMemoryStore, Line, Memory, MemoryStore
 from .records import RecordError
@@ -20,6 +21,10 @@ class Command:
 class Mind(Protocol):
     def handle(self, event: dict[str, Any]) -> list[Command]: ...
 
+    def drain(self) -> list[Command]:
+        """Commands of its own, not answers to an event (e.g. where its budget stands)."""
+        ...
+
 
 class EchoMind:
     """For testing the bridge without an LLM: answers pings and greets."""
@@ -32,6 +37,9 @@ class EchoMind:
             return [Command("say", {"text": "Hi! I'm here."})]
         if kind == "hello" and (data.get("child") or {}).get("present"):
             return [Command("say", {"text": "I'm back."})]
+        return []
+
+    def drain(self) -> list[Command]:
         return []
 
 
@@ -122,6 +130,37 @@ plans, losses, and how {name} came to feel about {player}. Write only the memory
 
 REFUSAL_LINE = "I... don't want to talk about that."
 DISTRACTED_LINE = "Huh? Sorry, I wasn't listening."  # the model could not be reached
+TIRED_LINE = "I'm so tired... Can we talk tomorrow?"  # the day's budget is spent
+
+
+@dataclass(frozen=True)
+class Wakeup:
+    """An event that wakes the mind: what to tell the model, and the game's own
+    line for it (a key of his template's LINES, and its {placeholders}) when
+    the budget says no."""
+    note: Callable[[dict, str], str]  # (event data, the player's name) -> what happened
+    line: str
+    line_vars: Callable[[dict], dict] = lambda data: {}
+
+
+WAKEUPS: dict[str, Wakeup] = {
+    "entered_avoid_area": Wakeup(
+        lambda d, player: f"You have just come into {d.get('name') or 'a place'}, a place you both agreed "
+                          "to stay away from.",
+        "avoidArea", lambda d: {"place": d.get("name") or "here"}),
+    "zombies_many": Wakeup(
+        lambda d, player: f"There are a lot of zombies around you: {d.get('count', 'more than ten')} "
+                          "within twenty steps.",
+        "zombiesMany"),
+    "player_hurt": Wakeup(lambda d, player: f"{player} just got hurt.", "playerHurt"),
+    "child_hurt": Wakeup(
+        lambda d, player: "You just got hurt" + (" by a zombie." if d.get("by") == "zombie" else "."),
+        "childHurt"),
+    "player_back": Wakeup(
+        lambda d, player: f"{player} has just come back to you, after about {d.get('hours', 'a few')} "
+                          "hours away.",
+        "playerBack"),
+}
 
 
 # What a persona template's placeholders become when the game does not know.
@@ -178,7 +217,8 @@ class TalkingMind:
 
     def __init__(self, llm: LLM, persona: str, log: Callable[[str], None] = print,
                  max_exchanges: int = 40, name: str | None = None, memory: MemoryStore | None = None,
-                 carry_lines: int = 6, max_episodes: int = 12, keep_episodes: int = 6):
+                 carry_lines: int = 6, max_episodes: int = 12, keep_episodes: int = 6,
+                 budget: Budget | None = None):
         self.llm = llm
         self.persona_template = persona
         self.log = log
@@ -190,6 +230,8 @@ class TalkingMind:
         self.context: dict = {}
         self.status: dict = {}
         self.cost_usd = 0.0
+        self.budget = budget if budget is not None else Budget(log=log)
+        self.budget_changed = False  # tell the game (drain)
         self.hours = 0.0
         self.when = time_label(None, 0.0)
         self.save_id: str | None = None  # None: the game sent no save id; nothing is kept
@@ -229,11 +271,15 @@ class TalkingMind:
             return self.introduce()
         elif kind == "player_said":
             return self.reply(str(data.get("text", "")), data.get("state") or self.status)
-        elif kind == "entered_avoid_area":
-            name = data.get("name") or "a place"
-            return self.react(f"You have just come into {name}, a place you both agreed to stay away from.",
-                              self.status)
+        elif kind in WAKEUPS:
+            return self.wake(WAKEUPS[kind], data)
         return []
+
+    def drain(self) -> list[Command]:
+        if not self.budget_changed:
+            return []
+        self.budget_changed = False
+        return [Command("mind_status", {**self.budget.status(self.hours), "cost_session_usd": self.cost_usd})]
 
     def set_context(self, context: dict) -> None:
         """A game session's context (hello): which save, when, and the persona's values."""
@@ -299,7 +345,7 @@ class TalkingMind:
         except LlmError as e:
             self.log(f"memory: folding failed ({e}); the lines wait for the next time")
             return
-        self.account(reply.usage, "fold")
+        self.account(reply.usage, "fold", "upkeep")
         if reply.stop != "done" or not reply.text.strip():
             self.log(f"memory: folding gave nothing ({reply.stop}); the lines wait for the next time")
             return
@@ -324,7 +370,7 @@ class TalkingMind:
         except LlmError as e:
             self.log(f"memory: folding long ago failed ({e}); the episodes wait for the next time")
             return
-        self.account(reply.usage, "long ago")
+        self.account(reply.usage, "long ago", "upkeep")
         if reply.stop != "done" or not reply.text.strip():
             self.log(f"memory: folding long ago gave nothing ({reply.stop})")
             return
@@ -347,8 +393,10 @@ class TalkingMind:
     def player_label(self) -> str:
         return self.context.get("player_first_name") or "The adult"
 
-    def account(self, u: Usage, what: str) -> None:
+    def account(self, u: Usage, what: str, kind: str) -> None:
         self.cost_usd += u.cost_usd
+        self.budget.spend(kind, self.hours, u.cost_usd)
+        self.budget_changed = True
         self.log(f"llm {what}: in {u.input_tokens} (+{u.cache_read_tokens} cached, {u.cache_write_tokens} written) "
                  f"out {u.output_tokens}, ${u.cost_usd:.4f}, total ${self.cost_usd:.4f}")
 
@@ -358,14 +406,27 @@ class TalkingMind:
         """The player said something."""
         return self.converse(f"<player>{text}</player>", state, Line(self.player_label(), text, 0, ""))
 
-    def react(self, note: str, state: dict) -> list[Command]:
-        """Something happened that he should react to (an event from the game)."""
-        return self.converse(f"<event>{note}</event>", state, Line("(what happened)", note, 0, ""))
+    def wake(self, wakeup: Wakeup, data: dict) -> list[Command]:
+        """Something happened that he should react to (an event from the game),
+        if the budget allows; else the game says a line of its own."""
+        state = data.get("state") or self.status
+        self.observe(state)
+        if not self.budget.allows("event", self.hours):
+            self.log(f"budget: no call for this event, a line of his own ({wakeup.line})")
+            return [Command("say_line", {"key": wakeup.line, "vars": wakeup.line_vars(data)})]
+        note = wakeup.note(data, self.player_label())
+        return self.converse(f"<event>{note}</event>", state, Line("(what happened)", note, 0, ""), "event")
 
-    def converse(self, framed_text: str, state: dict, line: Line) -> list[Command]:
+    def observe(self, state: dict) -> None:
         hours = state.get("world_hours")
         if isinstance(hours, (int, float)):
             self.hours = float(hours)
+
+    def converse(self, framed_text: str, state: dict, line: Line, kind: str = "talk") -> list[Command]:
+        self.observe(state)
+        if not self.budget.allows(kind, self.hours):
+            self.log("budget: the day's calls are spent")
+            return [Command("say", {"text": TIRED_LINE})]
         self.when = time_label(state.get("time"), self.hours)
         self.known_places = ((state.get("places") or {}).get("known")) or []
         if len(self.turns) >= 2 * self.max_exchanges:
@@ -380,7 +441,7 @@ class TalkingMind:
             return [Command("say", {"text": DISTRACTED_LINE})]  # nothing of it is kept
         self.pending = []
         self.turns += [user, reply.assistant_turn]
-        self.account(reply.usage, "talk")
+        self.account(reply.usage, kind, kind)
         self.memory.transcript.append(Line(line.who, line.text, self.hours, self.when))
         if reply.stop == "refused":
             self.persist()

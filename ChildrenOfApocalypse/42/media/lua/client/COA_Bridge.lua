@@ -12,6 +12,10 @@ local function log(msg) print("[COA-Bridge] " .. msg) end
 -- Commands the mind can send, by action.
 local HANDLERS = {
   say = function(a) COA.Child.say(a.text) end,
+  -- One of his own lines (his template's LINES): the mind's budget said no.
+  say_line = function(a) COA.Child.sayLine(a.key, a.vars) end,
+  -- Where the mind's LLM budget stands, for the debug panel.
+  mind_status = function(a) COA.Bridge.mindStatus = a end,
   follow = function() COA.Child.follow() end,
   stay = function() COA.Child.stay() end,
   hide = function() COA.Child.hide() end,

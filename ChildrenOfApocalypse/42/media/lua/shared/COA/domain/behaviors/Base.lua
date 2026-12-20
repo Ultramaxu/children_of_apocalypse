@@ -50,6 +50,15 @@ Base.config = {
   windowMemoryMs = 15000,       -- follow through a window the player used this recently
   windowClimbTimeoutMs = 10000, -- not through by then: give up on that window
   panicThreshold = 50, -- panic at or above this counts as panicked
+  -- Events that wake the mind (COA/domain/Wakeups)
+  manyZombies = 10,         -- more zombies than this...
+  manyZombiesRange = 20,    -- ...within this many tiles of him...
+  manyZombiesRearm = 5,     -- ...and again only once they are down to this
+  hurtMinDrop = 5,          -- health lost (of 100) that counts as hurt...
+  hurtCooldownMs = 60000,   -- ...told at most this often (the player and he, each)
+  absenceTiles = 40,        -- the player farther than this...
+  absenceHours = 2,         -- ...for this many game hours is a long time away...
+  backTiles = 10,           -- ...until they are this close again
 }
 
 -- What he says, by moment: a line or a list to pick from (COA/domain/Lines).
@@ -59,6 +68,11 @@ Base.LINES = {
   unheard = { "Huh?", "What?", "...", "Did you say something?" },  -- talked to, but no mind to answer
   noHome = { "We don't have a home.", "Home? What home?" },
   avoidArea = { "We said we'd stay away from {place}.", "Isn't this {place}?" }, -- {place}: the area's name
+  -- Events that wake the mind, when no mind answers (COA/domain/Wakeups)
+  zombiesMany = { "There's so many of them...", "That's a lot of zombies." },
+  playerHurt = { "Are you okay?!", "You're bleeding!" },
+  childHurt = { "Ow! It hurts!", "Ow..." },
+  playerBack = { "You came back!", "You were gone so long." },
 }
 
 -- A new behaviour based on this one: spec = { name, config, LINES, ... }.

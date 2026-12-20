@@ -1,0 +1,90 @@
+"""TalkingMind: events that wake him, and the budget that keeps them in check."""
+from coa_sidecar.budget import Budget, InMemoryBudgetStore, Limits
+from coa_sidecar.minds import TIRED_LINE, Command, TalkingMind
+from fakes import event
+from test_talking_mind import FakeLLM, said, talks
+
+LIMITS = Limits(events_per_game_hour=2, calls_per_day=5)
+
+
+def mind(llm, limits=LIMITS):
+    budget = Budget(limits, store=InMemoryBudgetStore(), today=lambda: "2026-12-20", log=lambda line: None)
+    m = TalkingMind(llm, persona="Your name is Theo.", log=lambda line: None, budget=budget)
+    m.handle(event(1, "hello", {"context": {"player_first_name": "Bob", "world_hours": 10.0}}))
+    return m
+
+
+def wake(type, data=None, hours=10.0):
+    return event(5, type, dict(data or {}, state={"world_hours": hours, "alert": 30}))
+
+
+SAYS = ([("say", {"text": "Whoa."})], "", "done")
+
+
+def test_many_zombies_wake_him():
+    llm = FakeLLM(SAYS)
+    assert mind(llm).handle(wake("zombies_many", {"count": 14})) == [Command("say", {"text": "Whoa."})]
+    turn = talks(llm)[0].turns[-1].text
+    assert "<event>" in turn and "14" in turn
+    assert '"alert": 30' in turn, "with the state that came with it"
+
+
+def test_each_wakeup_tells_the_model_what_happened():
+    cases = {"player_hurt": ({}, "Bob"), "child_hurt": ({"by": "zombie"}, "zombie"),
+             "player_back": ({"hours": 5}, "5"), "entered_avoid_area": ({"name": "the mall"}, "the mall")}
+    for type, (data, needle) in cases.items():
+        llm = FakeLLM(SAYS)
+        mind(llm, Limits(events_per_game_hour=9, calls_per_day=9)).handle(wake(type, data))
+        text = talks(llm)[0].turns[-1].text
+        assert "<event>" in text and needle in text, type
+
+
+def test_over_the_hours_budget_he_says_a_line_of_his_own_without_a_call():
+    llm = FakeLLM(SAYS, SAYS)
+    m = mind(llm)
+    m.handle(wake("player_hurt", hours=10.0))
+    m.handle(wake("child_hurt", hours=10.2))
+    assert m.handle(wake("zombies_many", {"count": 12}, hours=10.5)) == [
+        Command("say_line", {"key": "zombiesMany", "vars": {}})]
+    assert len(talks(llm)) == 2
+    assert m.handle(wake("entered_avoid_area", {"name": "the mall"}, hours=10.6)) == [
+        Command("say_line", {"key": "avoidArea", "vars": {"place": "the mall"}})]
+
+
+def test_over_the_days_budget_he_is_too_tired_to_talk():
+    llm = FakeLLM(*[SAYS] * 10)
+    m = mind(llm, Limits(events_per_game_hour=9, calls_per_day=2))
+    m.handle(said("Hi"))
+    m.handle(said("Hi"))
+    assert m.handle(said("Hi")) == [Command("say", {"text": TIRED_LINE})]
+    assert len(talks(llm)) == 2
+
+
+def test_the_budget_counts_every_call():
+    llm = FakeLLM(SAYS, SAYS)
+    m = mind(llm)
+    m.handle(said("Hi"))
+    m.handle(wake("player_hurt"))
+    assert m.budget.status(10.0)["calls_today"] == 2
+    assert m.budget.status(10.0)["events_this_hour"] == 1
+
+
+def test_folding_memories_is_upkeep_even_over_the_budget():
+    llm = FakeLLM(SAYS, ([], "We talked.", "done"))
+    m = mind(llm, Limits(events_per_game_hour=1, calls_per_day=1))
+    m.handle(said("Hi"))
+    m.handle(event(9, "child_died"))
+    assert len(llm.requests) == 2, "the fold went through"
+    assert m.memory.episodes[0].text == "We talked."
+
+
+def test_after_spending_it_tells_the_game_where_the_budget_stands():
+    llm = FakeLLM(SAYS)
+    m = mind(llm)
+    assert m.drain() == []
+    m.handle(said("Hi"))
+    [status] = m.drain()
+    assert status.action == "mind_status"
+    assert status.args["calls_today"] == 1 and status.args["calls_per_day"] == LIMITS.calls_per_day
+    assert abs(status.args["cost_session_usd"] - 0.001) < 1e-9
+    assert m.drain() == [], "once per change"

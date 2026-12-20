@@ -58,3 +58,21 @@ def test_asks_once_per_game_session():
     r.step()
     r.step()
     assert actions(http) == ["hello"]
+
+
+class StatusMind:
+    """Answers nothing, but has something of its own to send."""
+
+    def handle(self, event):
+        return []
+
+    def drain(self):
+        from coa_sidecar.minds import Command
+        return [Command("mind_status", {"calls_today": 1})]
+
+
+def test_after_the_events_it_sends_what_the_mind_has_of_its_own():
+    http = FakeHttp([{"session": "g1", "events": [event(1, "hello")]}])
+    game = GameLink(http, base_url="http://game", wait_s=25, session="side1", clock_ms=lambda: 0)
+    Runner(game, StatusMind(), sleep=lambda s: None, log=lambda line: None).step()
+    assert [body["action"] for _, body in http.posts] == ["mind_status"]

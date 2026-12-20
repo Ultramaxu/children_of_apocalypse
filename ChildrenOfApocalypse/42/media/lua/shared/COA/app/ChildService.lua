@@ -12,7 +12,9 @@
 --          loadPlaces() -> places | nil, savePlaces(places)  (COA/domain/Places)
 --   events: emit(type, data)  (optional) what happens to him, for the mind:
 --           child_spawned, child_despawned, child_died, orders_changed,
---           entered_avoid_area { name }
+--           entered_avoid_area { name }, and the wakeups (COA/domain/Wakeups:
+--           zombies_many, player_hurt, child_hurt, player_back; sent only
+--           while a mind is online)
 --   mind:  online() -> bool  (optional) is a mind there to react? If not, he
 --          reacts with a line of his own
 --   log:   function(message)
@@ -20,9 +22,11 @@
 require "COA/domain/Child"
 require "COA/domain/Lines"
 require "COA/domain/Places"
+require "COA/domain/Wakeups"
 local Child = COA.Domain.Child -- by global: PZ's require may not return the module
 local Lines = COA.Domain.Lines
 local Places = COA.Domain.Places
+local Wakeups = COA.Domain.Wakeups
 
 COA.App = COA.App or {}
 
@@ -48,6 +52,7 @@ function ChildService.new(ports, opts)
   s.child = s:newChild()
   s.placesData = nil  -- loaded on first use: at file load, the save's data may not be there yet
   s.insideAreas = nil -- the areas to avoid he is in (names, lower case); nil: not looked yet
+  s.wakeups = Wakeups.new()
   return s
 end
 
@@ -94,9 +99,17 @@ function ChildService:checkAreas(snap)
   entered, self.insideAreas = Places.crossings(self.insideAreas, self:places(), x, y)
   for _, a in ipairs(entered) do
     self.events:emit("entered_avoid_area", { name = a.name })
-    if not self.mind.online() then
-      local line = Lines.pick(self.child, "avoidArea")
-      if line then self.body:say((line:gsub("{place}", function() return tostring(a.name) end))) end
+    if not self.mind.online() then self:sayLine("avoidArea", { place = a.name }) end
+  end
+end
+
+-- Anything worth a thought? Tell the mind, or, with none online, say a line.
+function ChildService:checkWakeups(snap)
+  for _, e in ipairs(Wakeups.check(self.wakeups, snap, self.child.cfg)) do
+    if self.mind.online() then
+      self.events:emit(e.type, e.data)
+    else
+      self:sayLine(Wakeups.LINES[e.type])
     end
   end
 end
@@ -168,11 +181,16 @@ function ChildService:say(text)
   self.body:say(text)
 end
 
--- A line for a moment (COA/domain/Lines), from his template's dictionary.
-function ChildService:sayLine(key)
+-- A line for a moment (COA/domain/Lines), from his template's dictionary;
+-- vars fill its {placeholders}.
+function ChildService:sayLine(key, vars)
   if not self.body:exists() then return end
   local line = Lines.pick(self.child, key)
-  if line then self.body:say(line) end
+  if not line then return end
+  line = line:gsub("{(%w+)}", function(k)
+    if vars and vars[k] ~= nil then return tostring(vars[k]) end
+  end)
+  self.body:say(line)
 end
 
 function ChildService:orders()
@@ -192,6 +210,7 @@ function ChildService:tick()
   end
   snap.places = self:places()
   self:checkAreas(snap)
+  self:checkWakeups(snap)
   self.lastIntent = self.child:decide(snap)
   self.body:apply(self.lastIntent)
   local now = self.child:orders()

@@ -187,14 +187,16 @@ later, and he still remembers both, and acts on them.
 - [ ] Needs: hunger, thirst, sleep, fear, boredom (simulated in Lua)
 - [ ] Events that wake the mind on their own (with limits): the game emits
       an event, the mind reacts with an LLM call (he says something, changes
-      what he does). For example: seeing more than 10 zombies within 20
-      tiles; the player getting injured; the child getting injured; a TV or
-      radio playing; he's hungry; it's thundering; you came back after a
-      long time
+      what he does). Built (`COA/domain/Wakeups.lua`): more than 10 zombies
+      within 20 tiles; the player getting injured; the child getting
+      injured; you came back after a long time. Still to do: a TV or radio
+      playing; he's hungry; it's thundering
 - [ ] Simple autonomy at home: wander between rooms, sleep at night, hide
       when there's danger
-- [ ] **Budget:** a cap on LLM calls per in-game hour and per real-time day,
-      shown in a debug panel with the cost so far
+- [x] **Budget:** a cap on LLM calls per in-game hour and per real-time day,
+      shown in a debug panel with the cost so far (`coa_sidecar/budget.py`:
+      4 calls he starts himself per game hour, 300 calls in all per day,
+      `--events-per-hour`, `--calls-per-day`; over it he says his own lines)
 
 ### Phase 6: The look (Blender, can run in parallel)
 

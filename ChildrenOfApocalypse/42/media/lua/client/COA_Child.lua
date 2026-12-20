@@ -58,7 +58,7 @@ function C.sit() try("sit", function() service:order({ kind = "sit" }) end) end
 function C.hide() try("hide", function() service:order({ kind = "hide" }) end) end
 function C.goTo(x, y, z) try("goTo", function() service:order({ kind = "goto", x = x, y = y, z = z }) end) end
 function C.say(text) try("say", function() service:say(text) end) end
-function C.sayLine(key) try("sayLine", function() service:sayLine(key) end) end
+function C.sayLine(key, vars) try("sayLine", function() service:sayLine(key, vars) end) end
 
 -- His name: the mind tells it (set_name); kept in the save's identity
 -- record and given to his body. "Child" until then.

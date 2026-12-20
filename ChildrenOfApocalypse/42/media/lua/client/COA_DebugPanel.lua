@@ -28,7 +28,7 @@ local BUTTONS = {
   { "Despawn",                function() COA.Child.despawn() end },
 }
 
-local PAD, BTN_H, GAP, LINE_H, STATUS_LINES = 10, 24, 4, 18, 9
+local PAD, BTN_H, GAP, LINE_H, STATUS_LINES = 10, 24, 4, 18, 11
 
 function COADebugPanel:createChildren()
   ISCollapsableWindow.createChildren(self)
@@ -50,6 +50,13 @@ function COADebugPanel:render()
   local y = self.statusY
   local lines = COA.Child.statusLines()
   lines[#lines + 1] = "mind: " .. ((COA.Bridge and COA.Bridge.mindOnline()) and "online" or "offline")
+  local b = COA.Bridge and COA.Bridge.mindStatus
+  if b then
+    lines[#lines + 1] = string.format("llm: events %s/%s this game hour, calls %s/%s today",
+      tostring(b.events_this_hour), tostring(b.events_per_game_hour), tostring(b.calls_today), tostring(b.calls_per_day))
+    lines[#lines + 1] = string.format("llm cost: $%.4f today, $%.4f this session",
+      tonumber(b.cost_today_usd) or 0, tonumber(b.cost_session_usd) or 0)
+  end
   if mark then lines[#lines + 1] = string.format("mark %d, %d, %d", mark[1], mark[2], mark[3]) end
   for _, line in ipairs(lines) do
     local isError = line:sub(1, 5) == "ERROR"

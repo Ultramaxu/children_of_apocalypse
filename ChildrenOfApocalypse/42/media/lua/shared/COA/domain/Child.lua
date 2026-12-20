@@ -11,10 +11,12 @@
 --
 -- WorldPort snapshot (plain tables, no game objects):
 --   { now = ms,
---     player = { x, y, z, sneaking,
+--     hours,                                         -- the game's world age in hours
+--     player = { x, y, z, sneaking, health,          -- health: 0..100
 --                lastWindow = nil | { x, y, z, north, safe, at } },
 --     child  = { x, y, z, walking, dead, panic,      -- panic: the game's (vanilla) panic
 --                hearing,                           -- tiles he hears through walls
+--                health,                            -- 0..100
 --                hurt = { { source }, ... },        -- damage this tick: "zombie" | "other"
 --                path = { { x, y, z }, ... } },     -- his current path (empty: none yet)
 --     places = { home, avoid },                       -- his places (COA/domain/Places)
