@@ -18,8 +18,9 @@ class Http(Protocol):
     def post(self, url: str, body: dict[str, Any], timeout: float) -> dict[str, Any]: ...
 
 
-class UrllibHttp:
-    """JSON over HTTP with the standard library."""
+class UrllibHttp:  # pragma: no mutate block
+    """JSON over HTTP with the standard library. Tried against a stand-in game
+    (test_http.py), not mutated: its timeouts and headers do not show there."""
 
     def get(self, url: str, timeout: float) -> dict[str, Any]:
         return self._call(urllib.request.Request(url), timeout)
@@ -50,26 +51,28 @@ class GameLink:
     so the game can tell a restarted sidecar from a repeated command.
     """
 
+    # pragma: no mutate start (the defaults are settings)
     def __init__(self, http: Http, base_url: str = "http://127.0.0.1:7124",
                  wait_s: int = 25, session: str | None = None, history_ms: int = 10_000,
                  clock_ms: Callable[[], float] = lambda: time.time() * 1000):
+        # pragma: no mutate end
         self.http = http
         self.base_url = base_url.rstrip("/")
         self.wait_s = wait_s
         self.session = session or uuid.uuid4().hex
-        self.game_session: str | None = None
+        self.game_session: str | None = None  # pragma: no mutate (any session differs from no session)
         self.after = 0
         self.next_id = 1
         self.history_ms = history_ms
         self.clock_ms = clock_ms
-        self.first_contact = True
-        self.just_connected = False  # this poll was the first contact with a game session
+        self.first_contact = True  # pragma: no mutate (a new session sets it)
+        self.just_connected = False  # this poll was the first contact with a game session  # pragma: no mutate (None is as false)
 
     def poll(self) -> list[dict[str, Any]]:
         """New events (waits up to wait_s for one)."""
         url = f"{self.base_url}/events?after={self.after}&wait={self.wait_s}"
         reply = self.http.get(url, timeout=self.wait_s + 5)
-        self.just_connected = False
+        self.just_connected = False  # pragma: no mutate (None is as false)
         session, events = reply.get("session"), reply.get("events", [])
         if session != self.game_session:
             started_over = self.after != 0
@@ -81,7 +84,7 @@ class GameLink:
         if events:
             self.after = max(self.after, max(e["id"] for e in events))
         if self.first_contact:
-            self.first_contact = False
+            self.first_contact = False  # pragma: no mutate (None is as false)
             self.just_connected = True
             now = self.clock_ms()
             events = [e for e in events if now - e.get("t", 0) <= self.history_ms]

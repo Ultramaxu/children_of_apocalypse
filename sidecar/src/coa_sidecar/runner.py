@@ -16,7 +16,7 @@ class Runner:
                  log: Callable[[str], None] = print):
         self.game, self.mind, self.sleep, self.log = game, mind, sleep, log
         self.failures = 0
-        self.connected = False
+        self.connected = False  # pragma: no mutate (None is as false)
 
     def step(self) -> None:
         """One poll (it waits for events), then the mind's answers."""
@@ -25,7 +25,7 @@ class Runner:
         except GameUnavailable as e:
             if self.connected or self.failures == 0:
                 self.log(f"game not reachable ({e}); retrying")
-            self.connected = False
+            self.connected = False  # pragma: no mutate (None is as false)
             self.sleep(BACKOFF_S[min(self.failures, len(BACKOFF_S) - 1)])
             self.failures += 1
             return
@@ -53,6 +53,6 @@ class Runner:
             except GameUnavailable as e:
                 self.log(f"could not send {command.action}: {e}")
 
-    def run(self) -> None:
+    def run(self) -> None:  # pragma: no mutate block (the endless loop around step)
         while True:
             self.step()

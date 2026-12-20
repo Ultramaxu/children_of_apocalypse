@@ -10,3 +10,5 @@ __pycache__/
 # Java build output (built by java/build.sh)
 java/build/
 ChildrenOfApocalypse/42/media/java/*.jar
+# mutmut working copy
+sidecar/mutants/

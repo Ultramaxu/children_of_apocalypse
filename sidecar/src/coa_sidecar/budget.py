@@ -49,7 +49,7 @@ class BudgetStore(Protocol):
 
 class InMemoryBudgetStore:
     def __init__(self) -> None:
-        self.day: Day | None = None
+        self.day: Day | None = None  # pragma: no mutate ("" is as false)
 
     def load(self) -> Day | None:
         return Day(**vars(self.day)) if self.day else None
@@ -80,7 +80,7 @@ class FileBudgetStore:
     def save(self, day: Day) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         record = _records.wrap(KIND, vars(day), saved_at=self.clock_ms())
-        tmp = self.path.with_suffix(".json.tmp")
+        tmp = self.path.with_suffix(".json.tmp")  # pragma: no mutate (any temporary name will do)
         tmp.write_text(json.dumps(record, indent=1), encoding="utf-8")
         tmp.replace(self.path)  # atomic
 
@@ -97,10 +97,10 @@ class Budget:
         self.writable = True
         self.events: list[float] = []  # the game hours of the events he started
         try:
-            self.day = self.store.load() or Day(today())
+            self.day = self.store.load() or Day(today())  # pragma: no mutate (rolled over to today before any use)
         except (RecordError, OSError) as e:
             self.log(f"budget: can't read the day's count ({e}); counting from zero, the file is left alone")
-            self.day, self.writable = Day(today()), False
+            self.day, self.writable = Day(today()), False  # pragma: no mutate (rolled over to today before any use)
 
     def _roll(self) -> Day:
         if self.day.day != self.today():
@@ -136,4 +136,4 @@ class Budget:
         return {"events_this_hour": self._events_in_hour(hours),
                 "events_per_game_hour": self.limits.events_per_game_hour,
                 "calls_today": day.calls, "calls_per_day": self.limits.calls_per_day,
-                "cost_today_usd": round(day.cost_usd, 6)}
+                "cost_today_usd": round(day.cost_usd, 6)}  # pragma: no mutate (rounding for show)

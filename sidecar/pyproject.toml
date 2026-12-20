@@ -11,7 +11,10 @@ dependencies = [
 coa-sidecar = "coa_sidecar.__main__:main"
 
 [dependency-groups]
-dev = ["pytest>=8"]
+dev = [
+    "mutmut>=3.10.0",
+    "pytest>=8",
+]
 
 [build-system]
 requires = ["hatchling"]
@@ -22,3 +25,14 @@ packages = ["src/coa_sidecar"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.mutmut]
+# Mutation testing: uv run mutmut run, then uv run mutmut results (or browse).
+source_paths = ["src/coa_sidecar/"]
+do_not_mutate = ["src/coa_sidecar/__main__.py"]  # command-line wiring only
+# Log lines (words for people) and file encodings (UTF-8 is the default here) are left alone.
+do_not_mutate_patterns = ['\blog\(', 'encoding="utf-8"']
+# Upper and lower case versions of each string add nothing to the "XX...XX" one.
+disable_mutation_types = ["string.lower", "string.upper"]
+pytest_add_cli_args_test_selection = ["tests/"]
+also_copy = ["persona/"]

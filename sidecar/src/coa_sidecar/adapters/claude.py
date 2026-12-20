@@ -29,7 +29,7 @@ PRICES = {
 
 class ClaudeLLM:
     def __init__(self, client: Any = None, model: str = MODEL, effort: str = "low"):
-        self.client = client if client is not None else anthropic.Anthropic()
+        self.client = client if client is not None else anthropic.Anthropic()  # pragma: no mutate (tests always give one)
         self.model = model
         self.effort = effort
 
@@ -85,7 +85,7 @@ def _reply(response: Any, model: str) -> LlmReply:
 
 
 def _usage(u: Any, model: str) -> Usage:
-    n = lambda name: int(getattr(u, name, 0) or 0)  # fields may be absent or None
+    n = lambda name: int(getattr(u, name, 0) or 0)  # fields may be absent or None  # pragma: no mutate (None or 0 is 0)
     usage = {"input": n("input_tokens"), "cache_read": n("cache_read_input_tokens"),
              "cache_write": n("cache_creation_input_tokens"), "output": n("output_tokens")}
     price = PRICES.get(model, PRICES[MODEL])

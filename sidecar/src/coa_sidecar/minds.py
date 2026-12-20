@@ -258,7 +258,7 @@ def time_label(state_time: dict | None, hours: float) -> str:
     """How the game shows the time: "day 2, 13:05" (else the day, from world hours)."""
     if state_time and "day" in state_time:
         return f"day {state_time['day']}, {int(state_time.get('hour', 0)):02d}:{int(state_time.get('minute', 0)):02d}"
-    return f"day {int(hours // 24) + 1}"
+    return f"day {int(hours) // 24 + 1}"
 
 
 class TalkingMind:
@@ -277,10 +277,12 @@ class TalkingMind:
     carry_lines lines word for word.
     """
 
+    # pragma: no mutate start (the defaults are settings, tuned by hand)
     def __init__(self, llm: LLM, persona: str, log: Callable[[str], None] = print,
                  max_exchanges: int = 40, name: str | None = None, memory: MemoryStore | None = None,
                  carry_lines: int = 6, max_episodes: int = 12, keep_episodes: int = 6,
                  budget: Budget | None = None):
+        # pragma: no mutate end
         self.llm = llm
         self.persona_template = persona
         self.log = log
@@ -292,19 +294,19 @@ class TalkingMind:
         self.context: dict = {}
         self.status: dict = {}
         self.cost_usd = 0.0
-        self.budget = budget if budget is not None else Budget(log=log)
-        self.budget_changed = False  # tell the game (drain)
+        self.budget = budget if budget is not None else Budget(log=log)  # pragma: no mutate (its log only)
+        self.budget_changed = False  # tell the game (drain)  # pragma: no mutate (None is as false)
         self.hours = 0.0
-        self.when = time_label(None, 0.0)
-        self.save_id: str | None = None  # None: the game sent no save id; nothing is kept
-        self.writable = False
+        self.when = time_label(None, 0.0)  # pragma: no mutate (set again before any use)
+        self.save_id: str | None = None  # None: no save id, nothing kept  # pragma: no mutate (hello sets it)
+        self.writable = False  # pragma: no mutate (nothing is written without a save id anyway)
         self.memory = Memory()
         self.name = name or name_from_persona(render_persona(persona, {}))
         self.system = self.build_system()
         self.turns: list[Turn] = []
         self.pending: list[ToolResult] = []
-        self.known_places: list[dict] = []  # from the latest game state: what place ids mean
-        self.house_rules: list[dict] = []  # ...and the house rules' ids
+        self.known_places: list[dict] = []  # from the latest game state  # pragma: no mutate (set before any tool)
+        self.house_rules: list[dict] = []  # ...and the rules' ids  # pragma: no mutate (set before any tool)
 
     # --- events ---------------------------------------------------------------
 
@@ -341,7 +343,7 @@ class TalkingMind:
     def drain(self) -> list[Command]:
         if not self.budget_changed:
             return []
-        self.budget_changed = False
+        self.budget_changed = False  # pragma: no mutate (None is as false)
         return [Command("mind_status", {**self.budget.status(self.hours), "cost_session_usd": self.cost_usd})]
 
     def set_context(self, context: dict) -> None:
@@ -353,7 +355,7 @@ class TalkingMind:
         if new_save:
             self.switch_save(save_id)
         hours = context.get("world_hours")
-        went_back = False
+        went_back = False  # pragma: no mutate (None is as false)
         if isinstance(hours, (int, float)):
             went_back = hours < self.hours - 0.01
             self.hours, self.when = float(hours), time_label(None, float(hours))
@@ -372,7 +374,7 @@ class TalkingMind:
             loaded = self.store.load(save_id)
         except (RecordError, ValueError, OSError) as e:
             self.log(f"memory: can't read save {save_id}'s memory ({e}); he talks without it, and it is left alone")
-            self.writable = False
+            self.writable = False  # pragma: no mutate (None is as false)
             return
         if loaded is not None:
             self.memory = loaded
@@ -408,7 +410,7 @@ class TalkingMind:
         except LlmError as e:
             self.log(f"memory: folding failed ({e}); the lines wait for the next time")
             return
-        self.account(reply.usage, "fold", "upkeep")
+        self.account(reply.usage, "upkeep")  # folding
         if reply.stop != "done" or not reply.text.strip():
             self.log(f"memory: folding gave nothing ({reply.stop}); the lines wait for the next time")
             return
@@ -433,7 +435,7 @@ class TalkingMind:
         except LlmError as e:
             self.log(f"memory: folding long ago failed ({e}); the episodes wait for the next time")
             return
-        self.account(reply.usage, "long ago", "upkeep")
+        self.account(reply.usage, "upkeep")  # folding long ago
         if reply.stop != "done" or not reply.text.strip():
             self.log(f"memory: folding long ago gave nothing ({reply.stop})")
             return
@@ -456,18 +458,18 @@ class TalkingMind:
     def player_label(self) -> str:
         return self.context.get("player_first_name") or "The adult"
 
-    def account(self, u: Usage, what: str, kind: str) -> None:
+    def account(self, u: Usage, kind: str) -> None:
         self.cost_usd += u.cost_usd
         self.budget.spend(kind, self.hours, u.cost_usd)
         self.budget_changed = True
-        self.log(f"llm {what}: in {u.input_tokens} (+{u.cache_read_tokens} cached, {u.cache_write_tokens} written) "
+        self.log(f"llm {kind}: in {u.input_tokens} (+{u.cache_read_tokens} cached, {u.cache_write_tokens} written) "
                  f"out {u.output_tokens}, ${u.cost_usd:.4f}, total ${self.cost_usd:.4f}")
 
     # --- talking ------------------------------------------------------------------
 
     def reply(self, text: str, state: dict) -> list[Command]:
         """The player said something."""
-        return self.converse(f"<player>{text}</player>", state, Line(self.player_label(), text, 0, ""))
+        return self.converse(f"<player>{text}</player>", state, self.player_label(), text)
 
     def wake(self, wakeup: Wakeup, data: dict) -> list[Command]:
         """Something happened that he should react to (an event from the game),
@@ -478,14 +480,15 @@ class TalkingMind:
             self.log(f"budget: no call for this event, a line of his own ({wakeup.line})")
             return [Command("say_line", {"key": wakeup.line, "vars": wakeup.line_vars(data)})]
         note = wakeup.note(data, self.player_label())
-        return self.converse(f"<event>{note}</event>", state, Line("(what happened)", note, 0, ""), "event")
+        return self.converse(f"<event>{note}</event>", state, "(what happened)", note, "event")
 
     def observe(self, state: dict) -> None:
         hours = state.get("world_hours")
         if isinstance(hours, (int, float)):
             self.hours = float(hours)
 
-    def converse(self, framed_text: str, state: dict, line: Line, kind: str = "talk") -> list[Command]:
+    def converse(self, framed_text: str, state: dict, who: str, said: str, kind: str = "talk") -> list[Command]:
+        """One exchange: who said (or what happened) goes in his transcript."""
         self.observe(state)
         if not self.budget.allows(kind, self.hours):
             self.log("budget: the day's calls are spent")
@@ -505,8 +508,8 @@ class TalkingMind:
             return [Command("say", {"text": DISTRACTED_LINE})]  # nothing of it is kept
         self.pending = []
         self.turns += [user, reply.assistant_turn]
-        self.account(reply.usage, kind, kind)
-        self.memory.transcript.append(Line(line.who, line.text, self.hours, self.when))
+        self.account(reply.usage, kind)
+        self.memory.transcript.append(Line(who, said, self.hours, self.when))
         if reply.stop == "refused":
             self.persist()
             return [Command("say", {"text": REFUSAL_LINE})]
@@ -533,7 +536,7 @@ class TalkingMind:
                 self.log(f"memory: remembered {fact!r}")
             return None, "remembered", False
         if name in ("set_home", "avoid_area"):
-            place_id = str(args.get("place", ""))
+            place_id = str(args.get("place", ""))  # pragma: no mutate (missing: no such place either way)
             place = next((p for p in self.known_places if p.get("id") == place_id), None)
             if place is None:
                 ids = ", ".join(f"{p.get('id')} ({p.get('what')})" for p in self.known_places) or "none"
@@ -551,7 +554,7 @@ class TalkingMind:
             keys = ("text", "kind", "activity", "room", "from", "to", "at")
             return Command("house_rule", {k: args[k] for k in keys if args.get(k) is not None}), "done", False
         if name == "drop_house_rule":
-            rule_id = str(args.get("id", ""))
+            rule_id = str(args.get("id", ""))  # pragma: no mutate (missing: no such rule either way)
             if not any(r.get("id") == rule_id for r in self.house_rules):
                 rules = "; ".join(f"{r.get('id')}: {r.get('text')}" for r in self.house_rules) or "none"
                 return None, f"no house rule {rule_id!r}; the house rules are: {rules}", True

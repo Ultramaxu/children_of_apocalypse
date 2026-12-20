@@ -86,23 +86,25 @@ class Memory:
         return (len(self.facts) + len(self.episodes) + len(self.transcript) + len(self.recent)
                 + (self.long_ago is not None))
 
-    def block(self, max_episodes: int = 12, max_facts: int = 60) -> str:
+    def block(self, max_episodes: int = 12, max_facts: int = 60) -> str:  # pragma: no mutate (tunable defaults)
         """The memories for the system prompt: the latest episodes, facts, then the last lines."""
         if not self.episodes and not self.facts and not self.recent and self.long_ago is None:
             return ""
+        # pragma: no mutate start (the prompt's words)
         lines = ["<memories>",
                  "Your memories from before this conversation. They are yours: let them shape",
                  "what you say and do; don't recite them."]
+        # pragma: no mutate end
         if self.long_ago is not None:
             lines.append(f"Long ago ({self.long_ago.when} on): {self.long_ago.text}")
         if self.episodes:
-            lines.append("What happened (oldest first):")
+            lines.append("What happened (oldest first):")  # pragma: no mutate (the prompt's words)
             lines += [f"- {e.when}: {e.text}" for e in self.episodes[-max_episodes:]]
         if self.facts:
-            lines.append("Things you chose to remember:")
+            lines.append("Things you chose to remember:")  # pragma: no mutate (the prompt's words)
             lines += [f"- {f.when}: {f.text}" for f in self.facts[-max_facts:]]
         if self.recent:
-            lines.append("Just before, word for word:")
+            lines.append("Just before, word for word:")  # pragma: no mutate (the prompt's words)
             lines += [f"{line.who}: {line.text}" for line in self.recent]
         lines.append("</memories>")
         return "\n".join(lines)
@@ -184,7 +186,7 @@ class FileMemoryStore:
         folder = self._dir(save_id)
         folder.mkdir(parents=True, exist_ok=True)
         record = _records.wrap(KIND, memory.to_spec(), saved_at=self.clock_ms())
-        tmp = folder / "memory.json.tmp"
+        tmp = folder / "memory.json.tmp"  # pragma: no mutate (any temporary name will do)
         tmp.write_text(json.dumps(record, indent=1, ensure_ascii=False), encoding="utf-8")
         tmp.replace(folder / "memory.json")  # atomic: a crash never leaves half a file
 
