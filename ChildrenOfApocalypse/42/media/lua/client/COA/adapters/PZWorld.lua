@@ -119,22 +119,23 @@ end
 -- { rooms = { { name, x, y, z } }, windows = { { x, y, z, faceX, faceY, room } },
 --   seats, beds = { { x, y, z, room } }, tvs = { { x, y, z, spotX, spotY, room } } }
 -- Read from the squares inside the home's bounds (every floor), at most every
--- LAYOUT_MS. Untested in the game: what counts as a bed or a seat is from the
--- tiles' properties (BedType, CustomName), as the vanilla context menu reads them.
+-- LAYOUT_MS. A bed or a seat by the tile's CustomName ("Bed"; "Chair",
+-- "Couch", ...): BedType will not do, chairs and couches have one too (you
+-- can sleep on anything in PZ). Seen in a B42 house: Bed/goodBed,
+-- Chair/badBed, Couch/averageBed.
 
 local LAYOUT_MS = 30000
 local MAX_FLOORS = 8
-local SEAT_NAMES = { chair = true, chairs = true, couch = true, sofa = true, armchair = true, stool = true,
-                     bench = true, ottoman = true }
+local SEAT_NAMES = { Chair = true, Chairs = true, Couch = true, Sofa = true, Armchair = true, Stool = true,
+                     Bench = true, Ottoman = true }
 
--- A tile property, by either API (B42 get, older Val); nil if none.
+-- A tile property (B42: get, nil if the tile has none). No pcall here: the
+-- game logs every error a pcall catches, with its stack, and this runs for
+-- every object in the house.
 local function prop(o, key)
   local props = o:getProperties()
   if not props then return nil end
-  local ok, v = pcall(function() return props:get(key) end)
-  if ok and v ~= nil then return v end
-  ok, v = pcall(function() return props:Val(key) end)
-  return ok and v or nil
+  return props:get(key)
 end
 
 local function roomName(sq)
@@ -205,11 +206,10 @@ local function scanLayout(b)
               local sx, sy = spotNear(cell, x, y, z, room, 2)
               out.tvs[#out.tvs + 1] = { x = x, y = y, z = z, spotX = sx, spotY = sy, room = room }
             else
-              local bedType = tostring(prop(o, "BedType") or "")
-              local name = string.lower(tostring(prop(o, "CustomName") or ""))
-              if bedType:find("Bed") then
+              local name = prop(o, "CustomName")
+              if name == "Bed" then
                 if farFromAll(out.beds, x, y, z, 2) then out.beds[#out.beds + 1] = { x = x, y = y, z = z, room = room } end
-              elseif bedType:find("Chair") or SEAT_NAMES[name] then
+              elseif SEAT_NAMES[name] then
                 out.seats[#out.seats + 1] = { x = x, y = y, z = z, room = room }
               end
             end
