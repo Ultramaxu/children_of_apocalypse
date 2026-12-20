@@ -4,7 +4,7 @@
 -- transport), the tests use fakes. Wire format: docs/protocol.md.
 --
 -- Ports:
---   transport: push(json)                  an event, as JSON text
+--   transport: push(json, id)              an event, as JSON text, and its id
 --              nextCommand() -> json, ageMs | nil   a command, and how long it waited
 --              mindOnline() -> bool        is the sidecar polling?
 --   clock:     now() -> ms, paused() -> bool
@@ -52,7 +52,7 @@ function Bridge:emit(type, data)
   if self.clock.paused() then return false end
   local event = { id = self.nextId, t = self.clock.now(), type = type, data = data or {} }
   self.nextId = self.nextId + 1
-  self.transport.push(self.transport, Json.encode(event))
+  self.transport.push(self.transport, Json.encode(event), event.id)
   return true
 end
 

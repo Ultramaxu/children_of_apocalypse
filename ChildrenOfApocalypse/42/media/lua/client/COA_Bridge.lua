@@ -1,0 +1,69 @@
+-- COA_Bridge.lua
+-- Wiring: the bridge to the mind (COA/app/Bridge) with the Java transport
+-- (BridgeServer: the sidecar polls 127.0.0.1:7124), hooked to game events.
+-- Commands drive the child through COA.Child. Wire format: docs/protocol.md.
+
+require "COA/app/Bridge"
+
+COA = COA or {}
+
+local function log(msg) print("[COA-Bridge] " .. msg) end
+
+-- Commands the mind can send, by action.
+local HANDLERS = {
+  say = function(a) COA.Child.say(a.text) end,
+  follow = function() COA.Child.follow() end,
+  stay = function() COA.Child.stay() end,
+  hide = function() COA.Child.hide() end,
+  ["goto"] = function(a) COA.Child.goTo(a.x, a.y, a.z) end,
+}
+
+local transport = {
+  push = function(_, json, id) coaBridgePush(id, json) end,
+  nextCommand = function()
+    local c = coaBridgeNextCommand()
+    if not c then return nil end
+    return c.json, c.age
+  end,
+  mindOnline = function() return coaBridgeMindOnline() end,
+}
+
+local B = { bridge = nil }
+COA.Bridge = B
+
+function B.emit(type, data)
+  if B.bridge then B.bridge:emit(type, data) end
+end
+
+function B.mindOnline()
+  return B.bridge ~= nil and B.bridge:mindOnline()
+end
+
+Events.OnGameStart.Add(function()
+  if not coaBridgeStart then
+    log("Java half missing: no bridge to the mind")
+    return
+  end
+  local session = coaBridgeStart()
+  B.bridge = COA.App.Bridge.new({
+    transport = transport,
+    clock = { now = getTimestampMs, paused = function() return isGamePaused() end },
+    handlers = HANDLERS,
+    status = function() return COA.Child.status() end,
+    log = log,
+  })
+  -- The child's life goes out as events too.
+  COA.Child.service.events = { emit = function(_, type, data) B.emit(type, data) end }
+  B.emit("hello", { game_session = session, child = COA.Child.status() })
+  log("bridge ready, session " .. tostring(session))
+end)
+
+local lastError
+Events.OnTick.Add(function()
+  if not B.bridge then return end
+  local ok, err = pcall(function() B.bridge:tick() end)
+  if not ok and tostring(err) ~= lastError then
+    lastError = tostring(err)
+    log("ERROR " .. lastError)
+  end
+end)

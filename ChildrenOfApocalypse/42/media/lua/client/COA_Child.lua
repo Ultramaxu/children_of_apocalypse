@@ -76,6 +76,21 @@ Events.OnTick.Add(function()
   end
 end)
 
+-- A short status for the mind (the bridge's heartbeat).
+function C.status()
+  local npc = body:npc()
+  if not npc then return { present = false } end
+  local m = service:mood()
+  return {
+    present = true,
+    template = service.template and service.template.name,
+    orders = service:orders(),
+    pos = { x = npc:getX(), y = npc:getY(), z = npc:getZ() },
+    alert = m.alert,
+    hope = m.hope,
+  }
+end
+
 -- The gauges for the child panel, 0..100 each; nil when there is no child.
 -- Health, food and water are the game's; alert and hope his mood (alert as
 -- he acts on it: his own or the game's panic, whichever is higher).

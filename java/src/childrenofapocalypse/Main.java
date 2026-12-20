@@ -11,6 +11,7 @@ public class Main {
                 + " loaded (java " + System.getProperty("java.version") + ")");
         exposeLuaNow();
         DevServer.startIfEnabled();
+        BridgeServer.start();
     }
 
     /**
@@ -26,6 +27,7 @@ public class Main {
                 LuaManager.exposer.exposeGlobalFunctions(new Npcs());
                 LuaManager.exposer.exposeGlobalFunctions(new DevTools());
                 LuaManager.exposer.exposeGlobalFunctions(new NpcStore());
+                LuaManager.exposer.exposeGlobalFunctions(new BridgeServer());
                 System.out.println("[COA-Java] Lua globals exposed into the current Lua env");
             } else {
                 System.out.println("[COA-Java] Lua not up yet, ZombieBuddy will expose the globals later");

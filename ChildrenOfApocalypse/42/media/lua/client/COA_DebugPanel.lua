@@ -24,10 +24,11 @@ local BUTTONS = {
   { "Hide (crouch)",          function() COA.Child.hide() end },
   { "Say hello",              function() COA.Child.say("Hi! I'm right here.") end },
   { "Switch template",        function() COA.Child.nextTemplate() end },
+  { "Ping mind",              function() if COA.Bridge then COA.Bridge.emit("ping", { from = "debug panel" }) end end },
   { "Despawn",                function() COA.Child.despawn() end },
 }
 
-local PAD, BTN_H, GAP, LINE_H, STATUS_LINES = 10, 24, 4, 18, 8
+local PAD, BTN_H, GAP, LINE_H, STATUS_LINES = 10, 24, 4, 18, 9
 
 function COADebugPanel:createChildren()
   ISCollapsableWindow.createChildren(self)
@@ -48,6 +49,7 @@ function COADebugPanel:render()
   if self.isCollapsed then return end
   local y = self.statusY
   local lines = COA.Child.statusLines()
+  lines[#lines + 1] = "mind: " .. ((COA.Bridge and COA.Bridge.mindOnline()) and "online" or "offline")
   if mark then lines[#lines + 1] = string.format("mark %d, %d, %d", mark[1], mark[2], mark[3]) end
   for _, line in ipairs(lines) do
     local isError = line:sub(1, 5) == "ERROR"
