@@ -2,8 +2,11 @@
 -- cautious_smart: a cautious and smart child (docs/templates.md). Extends the
 -- basic child and overrides only:
 --   buildTree       reflexes above the orders: hurt-flight (a zombie injury may
---                   make him bolt), then fleeing a close zombie (stands,
---                   sprints, stays near his anchor)
+--                   make him bolt); a fight episode while following (sprint
+--                   away, re-assess: call for help and escape, or watch;
+--                   when it is over, ask and follow again); otherwise
+--                   fleeing a close zombie (stands, sprints, stays near his
+--                   anchor)
 --   beforeTree      injuries: each zombie hit ends a flight and rolls for one
 --   posture         follows the player's lead on crouching (panic may break it);
 --                   staying is hiding: crouched, or sitting as an activity
@@ -23,6 +26,10 @@ local Base = COA.Domain.Behaviors.Base
 
 local CautiousSmart = Base:extend({
   name = "cautious_smart",
+  LINES = {
+    help = "Help!",
+    fightOver = "Is it over?",
+  },
   config = {
     panicThreshold = 80,     -- windows: at 80+ he does not check them
     crouchSlipChance = 0.05, -- panicked, the player crouching: chance he does not follow...
@@ -37,6 +44,11 @@ local CautiousSmart = Base:extend({
     flightChance = 0.05,     -- a zombie injury: chance he bolts...
     flightRadius = 30,       -- ...to a random tile within this many tiles...
     flightPanic = 80,        -- ...for as long as his panic stays at or above this
+    fightRadius = 8,         -- a fight goes on while a zombie is this close to the player
+    escapeSprintDistance = 6, -- targeted by a zombie this close: sprint elsewhere, else take cover
+    watchCycleMs = 8000,     -- watching a fight, he looks behind him...
+    lookBackMs = 2000,       -- ...for this long, every cycle
+    fightOverWaitMs = 3000,  -- no zombies left: wait this long, then ask and follow
     defaultHearing = 3.5,    -- tiles, when the snapshot has no hearing range
     activityMinMs = 15000,   -- an activity lasts from this...
     activityMaxMs = 40000,   -- ...to this
@@ -59,6 +71,7 @@ function CautiousSmart:onOrder(c, o)
   c.pathCheck = nil       -- staying: the move whose path must stay inside the radius
   c.slip = nil            -- the latest crouch roll, while panicked
   c.inCover = nil         -- hide: he has been sent to his cover
+  c.fight = nil           -- a fight episode while following: { helped }
 end
 
 -- Fleeing -------------------------------------------------------------------
@@ -106,8 +119,133 @@ function CautiousSmart:flightTarget(c, w)
   return { x = math.floor(ch.x), y = math.floor(ch.y), z = math.floor(ch.z) }
 end
 
--- Each zombie injury ends a flight, and rolls for a new one.
+-- A fight while following ----------------------------------------------------------
+
+local function zombiesOnFloor(w, z)
+  local list = {}
+  for _, zz in ipairs(w.zombies or {}) do
+    if math.floor(zz.z) == math.floor(z) then list[#list + 1] = zz end
+  end
+  return list
+end
+
+-- A zombie within fleeDistance of him (no slack: in a fight he re-assesses).
+function CautiousSmart:closeZombie(c, w)
+  local zz, d = Geo.nearestZombie(w)
+  return zz ~= nil and d <= c.cfg.fleeDistance
+end
+
+-- The nearest zombie targeting him, and its distance; nil when none.
+local function targetingZombie(w)
+  local best, bestD
+  for _, zz in ipairs(w.zombies or {}) do
+    if zz.targetsChild then
+      local d = Geo.dist(zz.x, zz.y, w.child.x, w.child.y)
+      if not bestD or d < bestD then best, bestD = zz, d end
+    end
+  end
+  return best, bestD
+end
+
+-- The fight goes on while a zombie is within fightRadius of the player.
+function CautiousSmart:fightGoesOn(c, w)
+  for _, zz in ipairs(zombiesOnFloor(w, w.player.z)) do
+    if Geo.dist(zz.x, zz.y, w.player.x, w.player.y) <= c.cfg.fightRadius then return true end
+  end
+  return false
+end
+
+local function behind(w)
+  return { x = w.child.x + (w.child.x - w.player.x), y = w.child.y + (w.child.y - w.player.y) }
+end
+
+-- Sprint away from the zombie that came close (re-aiming every fleeRepathMs).
+function CautiousSmart:sprintAway(c, w, intent, st)
+  intent.gait, intent.posture = "sprint", "stand"
+  if w.now >= (st.repathAt or 0) then
+    st.repathAt = w.now + c.cfg.fleeRepathMs
+    local zz = Geo.nearestZombie(w)
+    intent.move = { kind = "flee", x = math.floor(zz.x), y = math.floor(zz.y), z = math.floor(zz.z),
+                    anchorX = math.floor(w.player.x), anchorY = math.floor(w.player.y), radius = c.cfg.fleeRadius }
+  end
+  return BT.RUNNING
+end
+
+-- A zombie targets him: call for help (once a spell), then sprint elsewhere
+-- if it is within escapeSprintDistance, else take cover where he is.
+function CautiousSmart:escape(c, w, intent, st)
+  local zz, d = targetingZombie(w)
+  if not c.fight.helped then
+    intent.say = self.LINES.help
+    c.fight.helped = true
+  end
+  st.mode = st.mode or (d <= c.cfg.escapeSprintDistance and "sprint" or "cover")
+  if st.mode == "sprint" then
+    intent.gait, intent.posture = "sprint", "stand"
+    if w.now >= (st.repathAt or 0) then
+      st.repathAt = w.now + c.cfg.fleeRepathMs
+      intent.move = { kind = "flee", x = math.floor(zz.x), y = math.floor(zz.y), z = math.floor(zz.z),
+                      anchorX = math.floor(w.player.x), anchorY = math.floor(w.player.y), radius = c.cfg.fleeRadius }
+    end
+  else
+    intent.posture = "crouch"
+    if not st.sent then
+      st.sent = true
+      intent.move = { kind = "hide", x = math.floor(w.child.x), y = math.floor(w.child.y),
+                      z = math.floor(w.child.z), radius = c.cfg.stayRadius }
+    end
+  end
+  return BT.RUNNING
+end
+
+-- Not targeted: watch the fight from where he is, crouched, facing the
+-- player, looking behind him for lookBackMs every watchCycleMs.
+function CautiousSmart:watch(c, w, intent, st)
+  if not st.since then
+    st.since = w.now
+    intent.move = { kind = "stop" }
+  end
+  intent.posture = "crouch"
+  local cycle = c.cfg.watchCycleMs
+  local elapsed = w.now - st.since
+  local t = elapsed - math.floor(elapsed / cycle) * cycle
+  intent.face = t >= cycle - c.cfg.lookBackMs and behind(w) or { x = w.player.x, y = w.player.y }
+  return BT.RUNNING
+end
+
+-- No zombies left around the player: wait, ask, and the episode is over (the
+-- action fails, so his orders run this tick).
+function CautiousSmart:fightOver(c, w, intent, st)
+  intent.posture = "crouch"
+  intent.face = { x = w.player.x, y = w.player.y }
+  st.since = st.since or w.now
+  if w.now - st.since < c.cfg.fightOverWaitMs then return BT.RUNNING end
+  intent.say = self.LINES.fightOver
+  c.fight = nil
+  return BT.FAILURE
+end
+
+function CautiousSmart:fightTree()
+  local me = self
+  local function act(name, fn, abort)
+    return BT.action(name, function(c, w, intent, st) return fn(me, c, w, intent, st) end, abort)
+  end
+  return BT.priority("fight", {
+    BT.guard("a zombie within reach?", function(c, w) return me:closeZombie(c, w) end,
+      act("sprint away", CautiousSmart.sprintAway)),
+    BT.guard("targeted?", function(c, w) return targetingZombie(w) ~= nil end,
+      act("call for help and escape", CautiousSmart.escape,
+        function(c) if c.fight then c.fight.helped = false end end)),
+    BT.guard("the fight goes on?", function(c, w) return me:fightGoesOn(c, w) end,
+      act("watch", CautiousSmart.watch)),
+    act("is it over?", CautiousSmart.fightOver),
+  })
+end
+
+-- Each zombie injury ends a flight, and rolls for a new one. Following, a
+-- zombie within reach starts a fight episode.
 function CautiousSmart:beforeTree(c, w)
+  if c.ord.kind == "follow" and not c.fight and self:closeZombie(c, w) then c.fight = {} end
   for _, h in ipairs(w.child.hurt or {}) do
     if h.source == "zombie" then
       c.flight = nil
@@ -137,7 +275,8 @@ function CautiousSmart:bolt(c, w, intent, st)
   return BT.RUNNING
 end
 
--- Reflexes above the orders, most urgent first: hurt-flight, then fleeing.
+-- Reflexes above the orders, most urgent first: hurt-flight, a fight while
+-- following, then fleeing (when not following).
 function CautiousSmart:buildTree()
   local me = self
   return BT.priority(self.name, {
@@ -145,6 +284,8 @@ function CautiousSmart:buildTree()
       BT.action("bolt",
         function(c, w, intent, st) return me:bolt(c, w, intent, st) end,
         function(c) c.flight = nil end)),
+    BT.guard("in a fight while following?", function(c) return c.ord.kind == "follow" and c.fight ~= nil end,
+      self:fightTree()),
     BT.guard("a zombie close?", function(c, w) return me:inDanger(c, w) end,
       BT.action("flee",
         function(c, w, intent) me:flee(c, w, intent); return BT.RUNNING end,

@@ -55,7 +55,8 @@ local function zombiesNear(npc)
     if not z:isDead() and dx <= ZOMBIE_RANGE and dy <= ZOMBIE_RANGE then
       local seen = dx <= SIGHT_TEST_RANGE and dy <= SIGHT_TEST_RANGE and npc:CanSee(z)
       -- id: tells zombies apart for as long as they exist
-      list[#list + 1] = { id = tostring(z), x = z:getX(), y = z:getY(), z = z:getZ(), seen = seen }
+      list[#list + 1] = { id = tostring(z), x = z:getX(), y = z:getY(), z = z:getZ(), seen = seen,
+                          targetsChild = z:getTarget() == npc }
     end
   end
   return list

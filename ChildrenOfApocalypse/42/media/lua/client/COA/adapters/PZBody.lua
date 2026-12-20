@@ -371,6 +371,11 @@ function PZBody:apply(intent)
   else
     self:faceOutWhenHidden()
   end
+  -- Look towards a point (watching a fight, checking behind him). Only when
+  -- he is not walking: the walk turns him its own way.
+  if intent.face and npc:getCharacterActions():size() == 0 then
+    npc:faceLocationF(intent.face.x, intent.face.y)
+  end
   if intent.say then self:say(intent.say) end
 end
 

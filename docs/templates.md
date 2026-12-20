@@ -45,7 +45,17 @@ A cautious and smart child.
 
 ### States (orders)
 
-- **Following**: follows the player as in Phase 1.
+- **Following**: follows the player as in Phase 1. A zombie within 4 tiles
+  starts a **fight episode** instead of a simple flee:
+  - a zombie within 4 tiles: he sprints away, standing;
+  - a zombie targets him: he calls for help ("Help!", once), then sprints
+    elsewhere if it is within 6 tiles, or takes cover where he is;
+  - zombies still within 8 tiles of the player: he watches the fight from
+    where he is, crouched, facing the player, looking behind him for 2 s
+    every 8 s;
+  - none left: he waits 3 s, asks "Is it over?", and follows again.
+  The phases are re-checked every tick in that order. Staying and hiding
+  keep the simple flee (and go back to their spot).
 - **Stay here**: stays within a small radius (3 tiles) of the point, in hiding
   behaviour: if possible hugging a wall or some cover. A path that leaves the
   radius is rejected, even when its target is inside: he tries another spot

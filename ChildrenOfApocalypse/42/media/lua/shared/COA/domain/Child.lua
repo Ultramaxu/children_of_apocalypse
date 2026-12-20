@@ -17,8 +17,9 @@
 --                hearing,                           -- tiles he hears through walls
 --                hurt = { { source }, ... },        -- damage this tick: "zombie" | "other"
 --                path = { { x, y, z }, ... } },     -- his current path (empty: none yet)
---     zombies = { { id, x, y, z, seen }, ... } }     -- living zombies near him;
---                                                    -- seen: in his line of sight
+--     zombies = { { id, x, y, z, seen, targetsChild }, ... } } -- living zombies near
+--                                                    -- him; seen: in his line of sight;
+--                                                    -- targetsChild: it is after him
 --   lastWindow: the last window the player climbed through. (x, y) is the
 --   window's tile; north = on the tile's north edge (between y-1 and y), else
 --   on its west edge (between x-1 and x). safe = no broken glass. at = when.
@@ -39,6 +40,7 @@
 --             | { kind = "stop" },
 --     gait    = "walk" | "run" | "sprint",
 --     posture = "stand" | "sit" | "crouch",
+--     face    = nil | { x, y },                      -- look towards that point
 --     say     = nil | text }                         -- a speech bubble
 --   attempt (1, 2, 3) means "the last try got stuck": use the attempt-th best
 --   free square near the target instead of the best one.
