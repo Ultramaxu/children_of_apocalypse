@@ -196,6 +196,21 @@ describe("ChildService", function()
     eq(store.mood, nil)
   end)
 
+  it("tells the events port about his life: spawned, orders, died", function()
+    local sent = {}
+    local world = fakeWorld(snapshot())
+    local s = ChildService.new({ world = world, body = fakeBody(), store = fakeStore(),
+      events = { emit = function(_, type, data) table.insert(sent, { type = type, data = data }) end } })
+    s:spawn()
+    s:order({ kind = "stay" })
+    world.snap = snapshot({ dead = true })
+    s:tick()
+    local types = {}
+    for i, e in ipairs(sent) do types[i] = e.type end
+    eq(types, { "child_spawned", "orders_changed", "orders_changed", "child_died" })
+    eq(sent[3].data, { kind = "stay" }, "the new orders")
+  end)
+
   it("ignores orders and speech while there is no child", function()
     local s, p = service()
     s:order({ kind = "follow" })

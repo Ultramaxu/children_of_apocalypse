@@ -9,6 +9,8 @@
 --          release() (he died: let go of the body), apply(intent), say(text)
 --   store: loadOrders() -> orders | nil, saveOrders(orders),
 --          loadMood() -> mood | nil, saveMood(mood | nil)
+--   events: emit(type, data)  (optional) what happens to him, for the mind:
+--           child_spawned, child_despawned, child_died, orders_changed
 --   log:   function(message)
 
 require "COA/domain/Child"
@@ -32,6 +34,7 @@ function ChildService.new(ports, opts)
   local s = setmetatable({}, ChildService)
   s.world, s.body, s.store = ports.world, ports.body, ports.store
   s.log = ports.log or function() end
+  s.events = ports.events or { emit = function() end }
   s.template, s.random = opts.template, opts.random
   s.child = s:newChild()
   return s
@@ -58,6 +61,7 @@ function ChildService:saveOrders()
   local o = self.child:orders()
   self.store:saveOrders(o)
   self.savedOrders = o
+  self.events:emit("orders_changed", o)
 end
 
 function ChildService:forget()
@@ -70,6 +74,7 @@ end
 function ChildService:spawn()
   if self.body:exists() then self.log("already here"); return end
   if not self.body:spawnNearPlayer() then return end
+  self.events:emit("child_spawned", {})
   self.child = self:newChild()
   self:order({ kind = "follow" })
 end
@@ -86,6 +91,7 @@ end
 function ChildService:despawn()
   if not self.body:exists() then return end
   self.body:despawn()
+  self.events:emit("child_despawned", {})
   self:forget()
 end
 
@@ -111,6 +117,7 @@ function ChildService:tick()
   if snap.child.dead then
     -- The game takes it from here: a corpse, and if infected, a zombie.
     self.log("he died")
+    self.events:emit("child_died", {})
     self.body:release()
     self:forget()
     return
