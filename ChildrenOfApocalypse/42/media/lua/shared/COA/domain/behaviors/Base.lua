@@ -9,17 +9,23 @@
 -- Plus the mechanics every child needs: re-aiming while following, running to
 -- catch up, getting unstuck, climbing through a window.
 --
--- A template extends it and overrides only the hooks it changes:
+-- Each tick runs the behaviour's tree (COA/domain/bt/BT.lua). The basic tree:
+--   priority { orders: switch on the kind of orders -> follow | stay | sit | hide | goto }
+-- A template extends it and overrides only what it changes:
 --   local Mine = Base:extend({ name = "mine", config = { ... } })
---   function Mine:posture(c, w) ... end      -- may call Base.posture(self, c, w)
--- Hooks: decide, reactToDanger, follow, stay, sit, hide, goto, posture,
--- windowDecision, onOrder. A behaviour keeps no state of its own: the state
--- lives on the child (c), so one behaviour serves any number of children.
+--   function Mine:buildTree() ... end       -- e.g. a danger branch above the orders
+--   function Mine:posture(c, w) ... end     -- may call Base.posture(self, c, w)
+-- Hooks: buildTree, follow, stay, sit, hide, goto (the order actions),
+-- onAbort (an order action was interrupted), posture, windowDecision,
+-- onOrder, decide. A behaviour keeps no state of its own: the state lives on
+-- the child (c), so one behaviour serves any number of children.
 --
 -- The snapshot (w) and intent formats are described in COA/domain/Child.lua.
 
 require "COA/domain/Geo"
+require "COA/domain/bt/BT"
 local Geo = COA.Domain.Geo
+local BT = COA.Domain.BT
 
 COA.Domain.Behaviors = COA.Domain.Behaviors or {}
 
@@ -59,7 +65,7 @@ end
 -- The settings for a child: base first, then each extension down to this one.
 function Base:configFor()
   local cfg = self.super and self.super:configFor() or {}
-  for k, v in pairs(rawget(self, "config") or {}) do cfg[k] = v end
+  for k, v in pairs(self.config) do cfg[k] = v end -- extend() gives each its own config
   return cfg
 end
 
@@ -84,24 +90,61 @@ end
 -- The orders a behaviour handles, each by the method of the same name.
 Base.ORDERS = { follow = true, stay = true, sit = true, hide = true, ["goto"] = true }
 
--- One tick: what does he intend to do?
-function Base:decide(c, w)
-  local intent = { gait = "walk", posture = "stand" }
-  if w.child.dead then return intent end
-  local danger = self:reactToDanger(c, w)
-  if danger then return danger end
-  local kind = c.ord.kind
-  c.running = c.running and kind == "follow"
-  if self.ORDERS[kind] then self[kind](self, c, w, intent) end
-  intent.posture = self:posture(c, w)
-  if intent.posture ~= "sit" then c.stance = intent.posture else c.stance = "stand" end
-  return intent
+-- The tree, built once per behaviour (a template has its own), keyed by the
+-- behaviour table itself.
+local trees = {}
+function Base:tree()
+  local t = trees[self]
+  if not t then
+    t = self:buildTree()
+    trees[self] = t
+  end
+  return t
 end
 
--- Danger first: an intent that replaces the orders for now, or nil. The basic
--- child does not care.
-function Base:reactToDanger(c, w)
-  return nil
+-- The basic child has no reflexes: just his orders.
+function Base:buildTree()
+  return BT.priority(self.name, { self:ordersNode() })
+end
+
+-- One action per kind of orders, switched on the child's current orders.
+function Base:ordersNode()
+  local branches = {}
+  for kind in pairs(self.ORDERS) do branches[kind] = self:orderAction(kind) end
+  return BT.switch("orders", function(c) return c.ord.kind end, branches)
+end
+
+-- An order action runs as long as the orders stand. When something more
+-- urgent interrupts it, onAbort lets it start cleanly when it comes back.
+function Base:orderAction(kind)
+  local behavior = self
+  return BT.action(kind,
+    function(c, w, intent)
+      behavior[kind](behavior, c, w, intent)
+      return BT.RUNNING
+    end,
+    function(c) behavior:onAbort(c, kind) end)
+end
+
+-- An order action was interrupted: what it was doing starts over.
+function Base:onAbort(c, kind)
+  c.lastTarget = nil
+  c.repathAt = 0
+  c.progress = nil
+  c.running = false
+  c.climbing = nil
+end
+
+-- One tick: what does he intend to do? Nodes fill in the intent; a posture
+-- they did not set comes from posture().
+function Base:decide(c, w)
+  if w.child.dead then return { gait = "walk", posture = "stand" } end
+  local intent = { gait = "walk" }
+  c.running = c.running and c.ord.kind == "follow"
+  BT.run(self:tree(), c, w, intent)
+  if not intent.posture then intent.posture = self:posture(c, w) end
+  if intent.posture ~= "sit" then c.stance = intent.posture else c.stance = "stand" end
+  return intent
 end
 
 -- Posture. Following: the player's stance. Staying: whatever he was in.

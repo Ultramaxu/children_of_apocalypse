@@ -6,9 +6,10 @@ A template is a personality for the child: a behaviour in the domain
 test-first (`tests/`).
 
 Every template extends **basic** (`behaviors/Base.lua`), the default child,
-and overrides only the hooks it changes (`decide`, `reactToDanger`, `follow`,
-`stay`, `sit`, `hide`, `goto`, `posture`, `windowDecision`, `onOrder`) and
-the settings it changes (`config`). So templates can differ as much as
+and overrides only what it changes: its tree (`buildTree`: e.g. reflexes
+above the orders), the order actions (`follow`, `stay`, `sit`, `hide`,
+`goto`, and `onAbort` when one is interrupted), `posture`,
+`windowDecision`, `onOrder`, and its settings (`config`). So templates can differ as much as
 needed without one class knowing them all.
 
 ## basic (the default)

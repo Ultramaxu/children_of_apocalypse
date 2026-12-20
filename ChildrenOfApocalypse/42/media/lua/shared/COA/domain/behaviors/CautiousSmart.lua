@@ -1,7 +1,8 @@
 -- COA/domain/behaviors/CautiousSmart.lua
 -- cautious_smart: a cautious and smart child (docs/templates.md). Extends the
 -- basic child and overrides only:
---   reactToDanger   flees a close zombie: stands, sprints, stays near his anchor
+--   buildTree       a flee branch above the orders: a close zombie interrupts
+--                   them (stands, sprints, stays near his anchor)
 --   posture         follows the player's lead on crouching (panic may break it);
 --                   staying is hiding: crouched, or sitting as an activity
 --   windowDecision  calm, only a safe window; panicked (80+), any
@@ -10,8 +11,10 @@
 --                   wandering while he perceives a zombie
 
 require "COA/domain/Geo"
+require "COA/domain/bt/BT"
 require "COA/domain/behaviors/Base"
 local Geo = COA.Domain.Geo
+local BT = COA.Domain.BT
 local Base = COA.Domain.Behaviors.Base
 
 local CautiousSmart = Base:extend({
@@ -43,7 +46,6 @@ function CautiousSmart:onOrder(c, o)
   c.fleeing = nil         -- { repathAt } while he runs from a zombie
   c.activity = nil        -- staying: "wander" | "idle" | "sit"
   c.nextActivityAt = nil
-  c.backToHiding = false  -- staying: go back to the hiding spot (after fleeing)
   c.pathCheck = nil       -- staying: the move whose path must stay inside the radius
   c.slip = nil            -- the latest crouch roll, while panicked
 end
@@ -57,29 +59,46 @@ local function anchor(c, w)
   return { x = w.player.x, y = w.player.y }
 end
 
--- A zombie within fleeDistance: stand up and sprint away, re-aiming every
--- fleeRepathMs, until it is fleeSafeDistance away. Beats any orders.
-function CautiousSmart:reactToDanger(c, w)
+-- Fleeing: a zombie within fleeDistance, until it is fleeSafeDistance away.
+function CautiousSmart:inDanger(c, w)
+  local _, d = Geo.nearestZombie(w)
+  if not d then return false end
+  if c.fleeing then return d < c.cfg.fleeSafeDistance end
+  return d <= c.cfg.fleeDistance
+end
+
+-- Stand up and sprint away, re-aiming every fleeRepathMs while it is close.
+function CautiousSmart:flee(c, w, intent)
   local cfg = c.cfg
   local z, d = Geo.nearestZombie(w)
-  if c.fleeing and (not z or d >= cfg.fleeSafeDistance) then
-    c.fleeing = nil
-    c.backToHiding = true
-    c.lastTarget = nil -- whatever he was doing starts over
-    c.repathAt = 0
-    c.progress = nil
-    return nil
-  end
-  if not c.fleeing and not (z and d <= cfg.fleeDistance) then return nil end
   c.fleeing = c.fleeing or { repathAt = 0 }
-  local intent = { gait = "sprint", posture = "stand" }
+  intent.gait, intent.posture = "sprint", "stand"
   if d <= cfg.fleeDistance and w.now >= c.fleeing.repathAt then
     c.fleeing.repathAt = w.now + cfg.fleeRepathMs
     local a = anchor(c, w)
     intent.move = { kind = "flee", x = math.floor(z.x), y = math.floor(z.y), z = math.floor(z.z),
                     anchorX = math.floor(a.x), anchorY = math.floor(a.y), radius = cfg.fleeRadius }
   end
-  return intent
+end
+
+-- Reflexes above the orders: fleeing interrupts whatever he was told to do.
+function CautiousSmart:buildTree()
+  local me = self
+  return BT.priority(self.name, {
+    BT.guard("a zombie close?", function(c, w) return me:inDanger(c, w) end,
+      BT.action("flee",
+        function(c, w, intent) me:flee(c, w, intent); return BT.RUNNING end,
+        function(c) c.fleeing = nil end)),
+    self:ordersNode(),
+  })
+end
+
+-- Interrupted (by fleeing): staying starts over from hiding.
+function CautiousSmart:onAbort(c, kind)
+  Base.onAbort(self, c, kind)
+  c.activity = nil
+  c.nextActivityAt = nil
+  c.pathCheck = nil
 end
 
 -- Posture ----------------------------------------------------------------------
@@ -199,8 +218,8 @@ function CautiousSmart:stay(c, w, intent)
   if not o.x then
     o.x, o.y, o.z = math.floor(w.child.x), math.floor(w.child.y), math.floor(w.child.z)
   end
-  if c.pendingStop or c.backToHiding or not c.nextActivityAt then
-    c.pendingStop, c.backToHiding = false, false
+  if c.pendingStop or not c.nextActivityAt then
+    c.pendingStop = false
     c.activity = "idle"
     c.nextActivityAt = w.now + self:activityPeriod(c)
     intent.move = self:stayIssue(c, w, "hide")
