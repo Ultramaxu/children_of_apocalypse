@@ -65,6 +65,25 @@ Run the tests with `lua5.1 tests/run.lua`. New behaviour starts as a failing
 spec in `tests/`, then the domain changes to pass it. Rules that depend on the
 world read it only through the snapshot (`PZWorld`), so they stay testable.
 
+### Mutation testing
+
+Each tool makes small changes to the code, one at a time (`<` to `<=`, `and`
+to `or`, `+` to `-`, `true` to `false`, a number off by one, ...) and runs the
+tests on each: a change no test notices is a missing test, or a change that
+makes no difference. All three are at 100% (equivalent changes listed, with why).
+
+| Code | Run | Changes that make no difference |
+|---|---|---|
+| Lua (domain, app, lib) | `python3 tools/mutate_lua.py` (13 s) | `tools/mutation-ignore-lua.txt` |
+| Python (sidecar) | `cd sidecar && uv run mutmut run`, then `uv run mutmut results` (30 s) | `# pragma: no mutate` in the code |
+| Java (Records, NpcFile) | `tools/pitest.sh` (Pitest; report in `java/build/pitest-report/`) | none so far |
+
+The Lua tool is ours (no Lua mutation tool fits our test runner); config
+tables are left alone, since you tune them and the specs read them. The
+sidecar's log lines are not mutated. Pitest gets the Java half's own tests
+through a JUnit adapter (`java/pitest/`), so the mod and `java/build.sh test`
+stay framework-free; the rest of the Java half talks to the game.
+
 ## Layout
 
 ```

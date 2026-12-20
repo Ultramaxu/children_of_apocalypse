@@ -11,7 +11,7 @@ class NpcFileTest {
         return new NpcFile.Body(x, 20.5f, 0f, data);
     }
 
-    static void run() {
+    static void register() {
         test("npc file: bodies round-trip through the NpcBodies record", () -> {
             String json = NpcFile.encode(new NpcFile.Bodies(253, List.of(body(10.5f, (byte) 1, (byte) 2, (byte) 255))), 777);
             NpcFile.Bodies back = NpcFile.decode(json);
@@ -41,7 +41,15 @@ class NpcFileTest {
             fails(Records.RecordException.class, () -> NpcFile.decode(newer), "newer");
         });
         test("npc file: refuses an old binary file that is not ours", () -> {
-            fails(Records.RecordException.class, () -> NpcFile.decodeLegacy(new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 }), "junk");
+            Records.RecordException e = fails(Records.RecordException.class,
+                    () -> NpcFile.decodeLegacy(new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 }), "junk");
+            check(e.getMessage().contains("not a COA NPC file"), e.getMessage());
+        });
+        test("npc file: refuses an old binary file of another format", () -> {
+            ByteBuffer other = ByteBuffer.allocate(16).putInt(0x434F414E).putInt(2).putInt(253).putInt(0);
+            Records.RecordException e = fails(Records.RecordException.class,
+                    () -> NpcFile.decodeLegacy(other.array()), "format 2");
+            check(e.getMessage().contains("unknown binary format 2"), e.getMessage());
         });
     }
 }

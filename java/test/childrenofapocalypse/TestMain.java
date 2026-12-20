@@ -3,20 +3,29 @@ package childrenofapocalypse;
 import java.util.ArrayList;
 import java.util.List;
 
-/** A small test runner (no framework in the mod): java/build.sh test */
+/**
+ * A small test runner (no framework in the mod): java/build.sh test. Tests
+ * register themselves (test(name, body)); main runs them all. The same list
+ * feeds mutation testing (tools/pitest.sh, through a JUnit adapter).
+ */
 public class TestMain {
     interface Test { void run() throws Exception; }
 
-    private static final List<String> failures = new ArrayList<>();
-    private static int passed = 0;
+    record Named(String name, Test body) {}
+
+    private static final List<Named> registered = new ArrayList<>();
 
     static void test(String name, Test t) {
-        try {
-            t.run();
-            passed++;
-        } catch (Throwable e) {
-            failures.add(name + "\n      " + e);
+        registered.add(new Named(name, t));
+    }
+
+    /** Every test, registered once. */
+    static synchronized List<Named> all() {
+        if (registered.isEmpty()) {
+            RecordsTest.register();
+            NpcFileTest.register();
         }
+        return List.copyOf(registered);
     }
 
     static void eq(Object actual, Object expected, String what) {
@@ -40,8 +49,16 @@ public class TestMain {
     }
 
     public static void main(String[] args) {
-        RecordsTest.run();
-        NpcFileTest.run();
+        List<String> failures = new ArrayList<>();
+        int passed = 0;
+        for (Named t : all()) {
+            try {
+                t.body().run();
+                passed++;
+            } catch (Throwable e) {
+                failures.add(t.name() + "\n      " + e);
+            }
+        }
         for (String f : failures) System.out.println("FAIL  " + f);
         System.out.println(passed + " passed, " + failures.size() + " failed");
         System.exit(failures.isEmpty() ? 0 : 1);

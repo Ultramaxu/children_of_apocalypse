@@ -15,7 +15,27 @@ class RecordsTest {
         return r;
     }
 
-    static void run() {
+    static void register() {
+        test("records: a bad current version is refused when registering", () -> {
+            IllegalArgumentException e = fails(IllegalArgumentException.class,
+                    () -> new Records().register("X", "v1", Map.of()), "register");
+            check(e.getMessage().contains("bad version v1"), e.getMessage());
+        });
+        test("records: wrapping an unknown kind is refused", () -> {
+            IllegalArgumentException e = fails(IllegalArgumentException.class,
+                    () -> registry().wrap("Nope", new JSONObject(), 0), "wrap");
+            check(e.getMessage().contains("unknown kind Nope"), e.getMessage());
+        });
+        test("records: reading an unknown kind is refused", () -> {
+            Records.RecordException e = fails(Records.RecordException.class,
+                    () -> registry().read("Nope", new JSONObject()), "read");
+            check(e.getMessage().contains("unknown kind Nope"), e.getMessage());
+        });
+        test("records: a record with a bad version is refused", () -> {
+            JSONObject bad = new JSONObject().put("apiVersion", "v1").put("kind", "Mood").put("spec", new JSONObject());
+            Records.RecordException e = fails(Records.RecordException.class, () -> registry().read("Mood", bad), "bad");
+            check(e.getMessage().contains("bad version for Mood"), e.getMessage());
+        });
         test("records: wraps a spec at the current version", () -> {
             JSONObject w = registry().wrap("Mood", new JSONObject().put("alert", 12), 1234);
             eq(w.getString("apiVersion"), "coa/v2", "version");
@@ -48,7 +68,8 @@ class RecordsTest {
             Records r = new Records();
             r.register("Gap", "coa/v2", Map.of());
             JSONObject v1 = new JSONObject().put("apiVersion", "coa/v1").put("kind", "Gap").put("spec", new JSONObject());
-            check(fails(Records.RecordException.class, () -> r.read("Gap", v1), "gap").getMessage().contains("coa/v1"), "names the version");
+            String message = fails(Records.RecordException.class, () -> r.read("Gap", v1), "gap").getMessage();
+            check(message.contains("no migration for Gap from coa/v1"), message);
         });
         test("records: a failing migration is a record error", () -> {
             Records r = new Records();
