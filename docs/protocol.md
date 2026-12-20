@@ -28,7 +28,7 @@ Game (Java BridgeServer)                    Sidecar (Python)
 
 | type | data |
 |---|---|
-| `hello` | `{ game_session, child, context }`: the game started (child: see heartbeat; context: `{ player_name, player_first_name, town }` for the persona template) |
+| `hello` | `{ game_session, child, context }`: the game started (child: see heartbeat; context: `{ save_id, world_hours, player_name, player_first_name, town }`: which save and how old it is in game hours, and what the persona template needs) |
 | `heartbeat` | every 10 s: `{ present, template, orders, pos, alert, hope, time, health, food, water, outside, zombies_near, player_distance }` (or `{ present = false }`) |
 | `ping` | from the debug panel's "Ping mind" |
 | `player_said` | `{ text, state }`: the player talked to him (the talk box); `state` as in heartbeat |

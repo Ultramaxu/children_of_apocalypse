@@ -1,0 +1,70 @@
+-- Spec: PZStore keeps the child's data as versioned records in the save's
+-- ModData (docs/records.md). Runs with a fake ModData.
+package.path = "ChildrenOfApocalypse/42/media/lua/client/?.lua;" .. package.path
+local describe, it, eq, truthy, falsy = T.describe, T.it, T.eq, T.truthy, T.falsy
+
+local function fakeGame(initial)
+  local data = { COA_Child = initial or {} }
+  _G.ModData = { getOrCreate = function(key) data[key] = data[key] or {}; return data[key] end }
+  _G.getTimestampMs = function() return 5000 end
+  return data
+end
+
+local function store(initial, logs)
+  local data = fakeGame(initial)
+  package.loaded["COA/adapters/PZStore"] = nil
+  local PZStore = require "COA/adapters/PZStore"
+  return PZStore.new(function(m) if logs then table.insert(logs, m) end end), data
+end
+
+describe("PZStore: versioned records in ModData", function()
+  it("saves orders and mood as records", function()
+    local s, data = store()
+    s:saveOrders({ kind = "follow" })
+    s:saveMood({ alert = 10, hope = 50, hardshipMs = 0 })
+    eq(data.COA_Child.orders, { apiVersion = "coa/v1", kind = "ChildOrders", metadata = { savedAt = 5000 },
+                                spec = { kind = "follow" } })
+    eq(data.COA_Child.mood.kind, "ChildMood")
+  end)
+
+  it("reads them back", function()
+    local s = store()
+    s:saveOrders({ kind = "stay", x = 1, y = 2, z = 0 })
+    eq(s:loadOrders(), { kind = "stay", x = 1, y = 2, z = 0 })
+  end)
+
+  it("reads orders and mood saved before records (coa/v0)", function()
+    local s = store({ orders = { kind = "hide" }, mood = { alert = 70, hope = 50, hardshipMs = 3 } })
+    eq(s:loadOrders(), { kind = "hide" }, "orders")
+    eq(s:loadMood(), { alert = 70, hope = 50, hardshipMs = 3 }, "mood")
+  end)
+
+  it("reads the identity saved before records (loose name and town fields)", function()
+    local s = store({ name = "Theo", town = "Rosewood" })
+    local id = s:loadIdentity()
+    eq({ id.name, id.town }, { "Theo", "Rosewood" })
+  end)
+
+  it("gives a save an id once, and keeps it", function()
+    local s = store()
+    local first = s:identity().saveId
+    truthy(type(first) == "string" and first:match("^%d+%-%d%d%d%d%d%d$"), "ms-random: " .. tostring(first))
+    eq(s:identity().saveId, first, "the same id again")
+  end)
+
+  it("a record from a newer mod is refused and never overwritten", function()
+    local logs = {}
+    local newer = { apiVersion = "coa/v9", kind = "ChildMood", spec = { future = true } }
+    local s, data = store({ mood = newer }, logs)
+    eq(s:loadMood(), nil, "not read")
+    s:saveMood({ alert = 1, hope = 50, hardshipMs = 0 })
+    eq(data.COA_Child.mood, newer, "left as it was")
+    truthy(#logs > 0, "and said so")
+  end)
+
+  it("nothing saved yet: nothing to read", function()
+    local s = store()
+    eq(s:loadOrders(), nil)
+    eq(s:loadMood(), nil)
+  end)
+end)

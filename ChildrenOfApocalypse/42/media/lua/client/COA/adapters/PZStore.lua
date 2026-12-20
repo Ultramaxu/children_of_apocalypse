@@ -1,43 +1,110 @@
 -- COA/adapters/PZStore.lua
--- Store adapter: the child's orders and mood in the save's global ModData.
--- (His body is saved separately, by Java NpcStore.)
+-- Store adapter: the child's data in the save's global ModData, as versioned
+-- records (docs/records.md, COA/lib/Records.lua). His body is saved
+-- separately, by Java NpcStore.
+--
+-- ModData "COA_Child" = {
+--   orders   = ChildOrders record    his orders
+--   mood     = ChildMood record      alert, hope, hardship
+--   identity = ChildIdentity record  this save's id, his name, the save's town
+-- }
+-- A record from a newer mod is refused: not read, and never overwritten.
+
+require "COA/lib/Records"
 
 COA = COA or {}
 COA.Adapters = COA.Adapters or {}
 
+local Records = COA.Lib.Records
+local KEY = "COA_Child"
+
+local function same(spec) return spec end
+
+local records = Records.new()
+records:register("ChildOrders", { current = "coa/v1", migrations = {
+  ["coa/v0"] = { to = "coa/v1", migrate = same },          -- the bare orders table
+} })
+records:register("ChildMood", { current = "coa/v1", migrations = {
+  ["coa/v0"] = { to = "coa/v1", migrate = same },          -- the bare mood table
+} })
+records:register("ChildIdentity", { current = "coa/v1", migrations = {
+  -- the loose name and town fields of ModData "COA_Child"
+  ["coa/v0"] = { to = "coa/v1", migrate = function(s) return { name = s.name, town = s.town } end },
+} })
+
+local function copy(t)
+  local c = {}
+  for k, v in pairs(t) do c[k] = v end
+  return c
+end
+
+-- A new save id: wall-clock ms and a random part (no math.random in Kahlua).
+local function newSaveId()
+  local r = ZombRand and ZombRand(1000000) or 0
+  return string.format("%d-%06d", getTimestampMs(), r)
+end
+
 local PZStore = {}
 PZStore.__index = PZStore
 
-local KEY = "COA_Child"
-
-function PZStore.new()
-  return setmetatable({}, PZStore)
+-- log: function(message)
+function PZStore.new(log)
+  return setmetatable({ log = log or function() end, refused = {}, checked = {} }, PZStore)
 end
 
-function PZStore:loadOrders()
-  local saved = ModData.getOrCreate(KEY).orders
-  if type(saved) ~= "table" then return nil end
-  local copy = {}
-  for k, v in pairs(saved) do copy[k] = v end
-  return copy
+function PZStore:read(field, kind, saved)
+  local spec, err = records:read(kind, saved)
+  if err then
+    self.refused[field] = true
+    self.log("store: " .. err .. " (left as it is)")
+    return nil
+  end
+  return spec and copy(spec) or nil
 end
 
-function PZStore:saveOrders(orders)
-  local copy = {}
-  for k, v in pairs(orders) do copy[k] = v end
-  ModData.getOrCreate(KEY).orders = copy
+function PZStore:load(field, kind)
+  self.checked[field] = true
+  return self:read(field, kind, ModData.getOrCreate(KEY)[field])
 end
 
-function PZStore:loadMood()
-  local saved = ModData.getOrCreate(KEY).mood
-  if type(saved) ~= "table" then return nil end
-  return { alert = saved.alert, hope = saved.hope, hardshipMs = saved.hardshipMs }
-end
-
-function PZStore:saveMood(mood)
+-- spec nil: forget it. Refused (newer) records are never overwritten.
+function PZStore:save(field, kind, spec)
   local data = ModData.getOrCreate(KEY)
-  if not mood then data.mood = nil; return end
-  data.mood = { alert = mood.alert, hope = mood.hope, hardshipMs = mood.hardshipMs }
+  if not self.checked[field] then self:load(field, kind) end
+  if self.refused[field] then return end
+  data[field] = spec and records:wrap(kind, copy(spec), getTimestampMs()) or nil
+end
+
+function PZStore:loadOrders() return self:load("orders", "ChildOrders") end
+function PZStore:saveOrders(orders) self:save("orders", "ChildOrders", orders) end
+function PZStore:loadMood() return self:load("mood", "ChildMood") end
+function PZStore:saveMood(mood) self:save("mood", "ChildMood", mood) end
+
+-- His identity in this save: { saveId, name, town }. Before records the name
+-- and town were loose fields; they are read as coa/v0.
+function PZStore:loadIdentity()
+  local data = ModData.getOrCreate(KEY)
+  if data.identity == nil and (data.name ~= nil or data.town ~= nil) then
+    self.checked.identity = true
+    return self:read("identity", "ChildIdentity", { name = data.name, town = data.town })
+  end
+  return self:load("identity", "ChildIdentity")
+end
+
+function PZStore:saveIdentity(identity)
+  self:save("identity", "ChildIdentity", identity)
+  local data = ModData.getOrCreate(KEY)
+  if data.identity ~= nil then data.name, data.town = nil, nil end -- migrated: drop the loose fields
+end
+
+-- The identity, with a save id given the first time (and kept).
+function PZStore:identity()
+  local id = self:loadIdentity() or {}
+  if not id.saveId and not self.refused.identity then
+    id.saveId = newSaveId()
+    self:saveIdentity(id)
+  end
+  return id
 end
 
 COA.Adapters.PZStore = PZStore

@@ -22,10 +22,12 @@ local body = COA.Adapters.PZBody.new(log)
 local TEMPLATE_ORDER = { "cautious_smart", "basic" }
 local TEMPLATE = COA.Domain.Templates[TEMPLATE_ORDER[1]]
 
+local store = COA.Adapters.PZStore.new(log)
+
 local service = COA.App.ChildService.new({
   world = COA.Adapters.PZWorld.new(body),
   body = body,
-  store = COA.Adapters.PZStore.new(),
+  store = store,
   log = log,
 }, {
   template = TEMPLATE,
@@ -56,16 +58,18 @@ function C.goTo(x, y, z) try("goTo", function() service:order({ kind = "goto", x
 function C.say(text) try("say", function() service:say(text) end) end
 function C.sayLine(key) try("sayLine", function() service:sayLine(key) end) end
 
--- His name: the mind tells it (set_name); kept in the save's ModData and
--- given to his body. "Child" until then.
+-- His name: the mind tells it (set_name); kept in the save's identity
+-- record and given to his body. "Child" until then.
 function C.name()
-  return ModData.getOrCreate("COA_Child").name or "Child"
+  return store:identity().name or "Child"
 end
 
 function C.setName(name)
   name = tostring(name or "")
   if name == "" then return end
-  ModData.getOrCreate("COA_Child").name = name
+  local id = store:identity()
+  id.name = name
+  store:saveIdentity(id)
   local npc = body:npc()
   if npc then
     try("setName", function()
@@ -104,31 +108,34 @@ Events.OnTick.Add(function()
 end)
 
 -- The save's town: the spawn region nearest to where the player was the
--- first time we asked (worked out once per save, kept in ModData). Uses
--- getSpawnRegionsAux: getSpawnRegions would announce OnSpawnRegionsLoaded
--- to every mod.
-local function saveTown()
-  local data = ModData.getOrCreate("COA_Child")
-  if data.town == nil then
+-- first time we asked (worked out once per save, kept in the identity
+-- record). Uses getSpawnRegionsAux: getSpawnRegions would announce
+-- OnSpawnRegionsLoaded to every mod.
+local function saveTown(id)
+  if id.town == nil then
     local p = getPlayer()
     local ok, town = pcall(function()
       return COA.Domain.Places.nearestTown(SpawnRegionMgr.getSpawnRegionsAux(), p:getX(), p:getY())
     end)
-    data.town = ok and town or false -- false: tried, unknown (not retried every hello)
+    id.town = ok and town or false -- false: tried, unknown (not retried every hello)
     if not ok then log("town: " .. tostring(town)) end
+    store:saveIdentity(id)
   end
-  return data.town or nil
+  return id.town or nil
 end
 
--- What the persona template needs to know about this save (hello's context).
+-- This save, for the mind (hello's context): its id and age (to keep the
+-- mind's memories in step with the save), and what the persona needs.
 function C.context()
-  local context = {}
+  local id = store:identity()
+  local context = { save_id = id.saveId }
   pcall(function()
     local d = getPlayer():getDescriptor()
     context.player_first_name = d:getForename()
     context.player_name = d:getForename() .. " " .. d:getSurname()
   end)
-  context.town = saveTown()
+  pcall(function() context.world_hours = getGameTime():getWorldAgeHours() end)
+  context.town = saveTown(id)
   return context
 end
 

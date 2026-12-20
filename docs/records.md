@@ -1,0 +1,43 @@
+# Saved records: versioned, with migrations
+
+Everything the mod saves, in the game (ModData) or in the sidecar (files),
+is a record in an envelope, after Kubernetes objects:
+
+```json
+{ "apiVersion": "coa/v1",
+  "kind": "ChildMood",
+  "metadata": { "savedAt": 1797772882583 },
+  "spec": { "alert": 12.5, "hope": 50, "hardshipMs": 90000 } }
+```
+
+- `apiVersion`: `coa/vN`. Each kind has a current version.
+- `kind`: what it is. Each kind has its own versions and migrations.
+- `metadata`: about the record, not its content (`savedAt`: wall-clock ms).
+- `spec`: the content.
+
+## Reading: migrations
+
+Each kind registers its current version and the migrations up to it, one
+step per version: `coa/v0 -> coa/v1 -> coa/v2 ...`. Reading a record:
+
+1. Data with no `apiVersion` was saved before records existed: it is
+   `coa/v0`, and the whole table is its spec.
+2. Each migration step runs in order until the current version.
+3. A version newer than the code knows (a save from a newer mod) is refused:
+   reading fails, and the caller must not overwrite it.
+
+Migrations are pure functions of the spec, tested like the rest.
+
+## Where
+
+- Game (Lua): `COA/lib/Records.lua`; kinds in the adapters that save them
+  (`COA/adapters/PZStore.lua`).
+- Sidecar (Python): `coa_sidecar/records.py`.
+
+## Kinds
+
+| Kind | Where | Current | Migrations |
+|---|---|---|---|
+| `ChildOrders` | game ModData | `coa/v1` | v0 (bare orders table) -> v1 |
+| `ChildMood` | game ModData | `coa/v1` | v0 (bare mood table) -> v1 |
+| `ChildIdentity` | game ModData | `coa/v1` | v0 (loose `name`, `town` fields) -> v1; adds `saveId` |
