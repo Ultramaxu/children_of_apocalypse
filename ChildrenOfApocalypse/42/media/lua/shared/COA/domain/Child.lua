@@ -14,11 +14,14 @@
 --
 -- BodyPort intent:
 --   { move    = nil                                  -- keep doing what he does
---             | { kind = "approach", x, y, z }       -- walk next to that tile
---             | { kind = "goto", x, y, z }           -- walk to that tile
+--             | { kind = "approach", x, y, z [, attempt] } -- walk next to that tile
+--             | { kind = "goto", x, y, z [, attempt] }     -- walk to that tile
 --             | { kind = "stop" },
 --     gait    = "walk" | "run",
---     posture = "stand" | "sit" | "crouch" }
+--     posture = "stand" | "sit" | "crouch",
+--     say     = nil | text }                         -- a speech bubble
+--   attempt (1, 2, 3) means "the last try got stuck": use the attempt-th best
+--   free square near the target instead of the best one.
 
 COA = COA or {}
 COA.Domain = COA.Domain or {}
@@ -33,6 +36,15 @@ Child.DEFAULTS = {
   runStop = 4,         -- tiles: walk again when closer than this
   repathMs = 1000,     -- follow: re-aim at most this often
   gotoGiveUpMs = 2000, -- goto: stay if he has not started walking by then
+  stuckMs = 3000,      -- walking without progress this long means stuck
+  stuckMinMove = 0.5,  -- tiles: less than this is no progress
+  stuckAttempts = 3,   -- retries with other squares before giving up
+  stuckPauseMs = 5000, -- follow: after giving up, wait this long, then start over
+}
+
+Child.LINES = {
+  stuckFollowing = "I can't get through!",
+  stuckGoing = "I can't get there.",
 }
 
 local STAY_KINDS = { stay = true, sit = true, hide = true }
@@ -77,6 +89,9 @@ function Child:order(o)
   self.gotoStartedWalking = false
   self.lastTarget = nil
   self.repathAt = 0
+  self.attempt = 0
+  self.pauseUntil = 0
+  self.progress = nil
 end
 
 -- The current orders, as a plain table (safe to save).
@@ -110,14 +125,47 @@ function Child:posture(w)
   return "stand"
 end
 
+-- A move that sets off somewhere: progress is measured from here.
+function Child:startedMoving(w)
+  self.progress = { x = w.child.x, y = w.child.y, at = w.now }
+end
+
+-- Stuck handling, while walking. Returns a move (retry or stop) and a line to
+-- say, or nil when he is making progress (or not stuck long enough yet).
+function Child:unstuck(w, target)
+  local cfg, c = self.cfg, w.child
+  if not c.walking or not self.progress then
+    self.progress = { x = c.x, y = c.y, at = w.now } -- time only counts while walking
+    return nil
+  end
+  local dx, dy = c.x - self.progress.x, c.y - self.progress.y
+  if math.sqrt(dx * dx + dy * dy) >= cfg.stuckMinMove then
+    self.attempt = 0
+    self.progress = { x = c.x, y = c.y, at = w.now }
+    return nil
+  end
+  if w.now - self.progress.at < cfg.stuckMs then return nil end
+  if self.attempt < cfg.stuckAttempts then
+    self.attempt = self.attempt + 1
+    self:startedMoving(w)
+    return { kind = target.kind, x = target.x, y = target.y, z = target.z, attempt = self.attempt }
+  end
+  self.attempt = 0
+  self.progress = nil
+  return { kind = "stop" }, true
+end
+
 function Child:followMove(w, dist, otherFloor)
   local cfg = self.cfg
+  if w.now < self.pauseUntil then return nil end
   if dist > cfg.followStart or otherFloor then
     if w.now < self.repathAt then return nil end
     self.repathAt = w.now + cfg.repathMs
     local target = tileOf(w.player)
     if sameTile(target, self.lastTarget) and w.child.walking then return nil end
     self.lastTarget = target
+    self.attempt = 0
+    self:startedMoving(w)
     return { kind = "approach", x = target.x, y = target.y, z = target.z }
   end
   if dist <= cfg.followStop and w.child.walking then return { kind = "stop" } end
@@ -137,6 +185,7 @@ function Child:gotoMove(w)
   if self.pendingGoto then
     self.pendingGoto = false
     self.gotoIssuedAt = w.now
+    self:startedMoving(w)
     return { kind = "goto", x = self.ord.x, y = self.ord.y, z = self.ord.z }
   end
   if w.child.walking then
@@ -158,15 +207,30 @@ function Child:decide(w)
     local dx, dy = w.player.x - w.child.x, w.player.y - w.child.y
     local dist = math.sqrt(dx * dx + dy * dy)
     local otherFloor = math.floor(w.player.z) ~= math.floor(w.child.z)
-    intent.move = self:followMove(w, dist, otherFloor)
+    local target = self.lastTarget or tileOf(w.player)
+    local move, gaveUp = self:unstuck(w, { kind = "approach", x = target.x, y = target.y, z = target.z })
+    if gaveUp then
+      intent.say = Child.LINES.stuckFollowing
+      self.pauseUntil = w.now + self.cfg.stuckPauseMs
+      self.lastTarget = nil
+      self.repathAt = 0
+    end
+    intent.move = move or self:followMove(w, dist, otherFloor)
     intent.gait = self:followGait(dist)
+  elseif kind == "goto" then
+    self.running = false
+    local move, gaveUp = self:unstuck(w, { kind = "goto", x = self.ord.x, y = self.ord.y, z = self.ord.z })
+    if gaveUp then
+      intent.say = Child.LINES.stuckGoing
+      self:order({ kind = "stay" })
+      self.pendingStop = false -- the stop goes out now
+    end
+    intent.move = move or self:gotoMove(w)
   else
     self.running = false
     if STAY_KINDS[kind] and self.pendingStop then
       self.pendingStop = false
       intent.move = { kind = "stop" }
-    elseif kind == "goto" then
-      intent.move = self:gotoMove(w)
     end
   end
   intent.posture = self:posture(w)

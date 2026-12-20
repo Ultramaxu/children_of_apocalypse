@@ -28,23 +28,38 @@ end
 function PZBody:npc() return self.body end
 function PZBody:exists() return self.body ~= nil end
 
--- The free square next to sq that is closest to the child, so he stops on his
--- side of the player instead of walking around them.
-function PZBody:freeSquareNear(sq)
-  local cell, best, bestD = getCell(), nil, nil
-  local npc = self.body
-  for dx = -1, 1 do
-    for dy = -1, 1 do
-      if dx ~= 0 or dy ~= 0 then
-        local s = cell:getGridSquare(sq:getX() + dx, sq:getY() + dy, sq:getZ())
-        if s and s:isFree(false) then
-          local d = npc and ((s:getX() - npc:getX()) ^ 2 + (s:getY() - npc:getY()) ^ 2) or 0
-          if not bestD or d < bestD then best, bestD = s, d end
+-- Free squares around sq (ring 1, then ring 2), closest to the child first,
+-- so he stops on his side of the player instead of walking around them.
+-- includeCenter: sq itself first, if free (for goto).
+function PZBody:freeSquaresNear(sq, includeCenter)
+  local cell, npc, found = getCell(), self.body, {}
+  local function add(s, ring)
+    if s and s:isFree(false) then
+      local d = npc and ((s:getX() - npc:getX()) ^ 2 + (s:getY() - npc:getY()) ^ 2) or 0
+      found[#found + 1] = { sq = s, ring = ring, d = d }
+    end
+  end
+  if includeCenter then add(sq, 0) end
+  for ring = 1, 2 do
+    for dx = -ring, ring do
+      for dy = -ring, ring do
+        if math.max(math.abs(dx), math.abs(dy)) == ring then
+          add(cell:getGridSquare(sq:getX() + dx, sq:getY() + dy, sq:getZ()), ring)
         end
       end
     end
   end
-  return best
+  table.sort(found, function(a, b)
+    if a.ring ~= b.ring then return a.ring < b.ring end
+    return a.d < b.d
+  end)
+  local squares = {}
+  for i, f in ipairs(found) do squares[i] = f.sq end
+  return squares
+end
+
+function PZBody:freeSquareNear(sq)
+  return self:freeSquaresNear(sq, false)[1]
 end
 
 local function forgetState(self)
@@ -128,8 +143,11 @@ function PZBody:move(m)
   else
     local sq = getCell():getGridSquare(m.x, m.y, m.z)
     if not sq then self.log("move: square not loaded " .. m.x .. "," .. m.y .. "," .. m.z); return end
-    if m.kind == "approach" then sq = self:freeSquareNear(sq) or sq end
-    self:walkTo(sq)
+    -- attempt n (after getting stuck): the n-th best square instead of the best.
+    local options = self:freeSquaresNear(sq, m.kind == "goto")
+    local pick = options[(m.attempt or 0) + 1] or options[#options] or sq
+    if m.attempt then self.log("stuck, attempt " .. m.attempt) end
+    self:walkTo(pick)
   end
 end
 
@@ -146,6 +164,7 @@ function PZBody:apply(intent)
     self.gait = intent.gait
   end
   if intent.move then self:move(intent.move) end
+  if intent.say then self:say(intent.say) end
 end
 
 function PZBody:say(text)

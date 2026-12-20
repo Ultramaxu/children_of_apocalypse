@@ -92,7 +92,9 @@ real presence in the world that survives saving and loading.
       as a game rule we choose), and he never attacks the player
 - [x] Follow the player at a set distance, run when the player runs
 - [ ] Pathfinding: doors, windows, stairs, getting unstuck *(doors, fences
-      and stairs work; windows and getting unstuck not tested)*
+      and stairs work; getting unstuck written, to test; windows: the
+      pathfinder routes him around them, following through a window needs
+      its own behaviour)*
 - [x] Action primitives that Lua exposes: `follow`, `stay`, `go_to(x,y,z)`,
       `sit`, `hide`, `say(text)` (a speech bubble), in `COA.Child`
 - [x] Death and loss handled cleanly: no ghost bodies, no duplicates after
