@@ -134,6 +134,11 @@ function ChildService:secrets()
   return self.secretList
 end
 
+-- His obedience (0..1), or nil (Child:obedience).
+function ChildService:obedience()
+  return self.child:obedience()
+end
+
 -- What he is doing at home (home life), or nil.
 function ChildService:homeActivity()
   return self.child.homeActivity

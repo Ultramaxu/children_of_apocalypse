@@ -73,3 +73,13 @@ def test_caught_breaking_a_rule_wakes_him():
 
 def test_the_rules_tell_him_he_may_argue_and_keep_secrets():
     assert "set_house_rule" in RULES and "refuse" in RULES and "secrets" in RULES
+
+
+def test_the_rules_explain_his_willingness():
+    assert "willingness" in RULES
+
+
+def test_his_willingness_goes_to_the_model_with_the_state():
+    llm = FakeLLM()
+    mind(llm).handle(said("Bed by nine.", dict(STATE, willingness=40)))
+    assert '"willingness": 40' in talks(llm)[0].turns[-1].text

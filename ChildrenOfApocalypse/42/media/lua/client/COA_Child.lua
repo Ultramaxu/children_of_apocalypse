@@ -190,6 +190,8 @@ function C.status()
   end)
   pcall(function() -- home life: what he is doing, the house rules, the ones he broke unseen
     status.home_activity = service:homeActivity()
+    local o = service:obedience() -- how willing he is to go along, 0..100 (none: the basic child)
+    if o then status.willingness = math.floor(math.max(0, math.min(1, o)) * 100 + 0.5) end
     status.house_rules = COA.Domain.HouseRules.forMind(service:houseRules())
     local secrets = {}
     for i, s in ipairs(service:secrets()) do

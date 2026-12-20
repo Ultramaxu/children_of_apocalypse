@@ -161,6 +161,11 @@ an hour longer. If the player sees him (within 6 tiles, same floor), that
 wakes the mind (`broke_rule`); if not, it is his secret, which the mind
 sees and may own up to, or not.
 
+Agreeing to a rule is the mind's choice, in character. It sees the same
+obedience as `willingness` (0 to 100) in his state: the lower it is, the
+more he argues, bargains or refuses. So a gloomy child both agrees less
+readily and keeps rules less.
+
 ## Hurt-flight (cautious_smart)
 
 Each time a zombie injures him there is a 5% chance he bolts: he sprints to a

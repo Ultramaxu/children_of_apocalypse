@@ -283,6 +283,14 @@ describe("cautious_smart home life: house rules", function()
     eq(d.homeActivity, "tv", "breaks it")
   end)
 
+  it("how willing he is, for the mind: his obedience, lower with low hope", function()
+    local c = child()
+    eq(c:obedience(), CFG.obedience)
+    c.moodData.hope = CFG.lowHope - 1
+    eq(c:obedience(), CFG.obedience - CFG.lowHopeObedienceDrop)
+    eq(Child.new({ random = function() return 0 end }):obedience(), nil, "the basic child has none")
+  end)
+
   it("a preferred activity comes up more often", function()
     local two = { homeActivities = { { name = "read", weight = 1 }, { name = "sit", weight = 1 } } }
     local c = child({ random = 0.5, config = two })

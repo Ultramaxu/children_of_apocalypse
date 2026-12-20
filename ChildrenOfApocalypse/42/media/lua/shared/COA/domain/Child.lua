@@ -119,6 +119,14 @@ function Child:orders()
   return Geo.copy(self.ord)
 end
 
+-- How likely he is to keep a house rule right now (0..1), or nil when his
+-- behaviour has no such thing (the basic child). The mind sees it too, as
+-- how willing he is to go along with what he is told.
+function Child:obedience()
+  if not self.behavior.obedience then return nil end
+  return self.behavior:obedience(self)
+end
+
 -- What happened to him that the game should hear of (e.g. he broke a house
 -- rule: { type, data }), since it last asked.
 function Child:takeNews()
