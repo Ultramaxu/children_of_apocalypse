@@ -1,0 +1,9 @@
+# Blender autosaves / backups
+*.blend1
+*.blend2
+# Python sidecar
+__pycache__/
+.venv/
+*.pyc
+# secrets
+.env
