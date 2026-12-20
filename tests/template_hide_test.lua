@@ -4,6 +4,7 @@
 local Child = require "COA/domain/Child"
 local Templates = require "COA/domain/Templates"
 local describe, it, eq, truthy, falsy = T.describe, T.it, T.eq, T.truthy, T.falsy
+local CFG = Templates.cautious_smart.config -- distances from the template
 
 local function world(o)
   o = o or {}
@@ -57,7 +58,8 @@ describe("cautious_smart: hide = take cover", function()
     local c = hiding()
     c:decide(world({ now = 0 }))
     c:decide(world({ now = 100, zombies = { { id = "z", x = 6.5, y = 6.5, z = 0, seen = true } } }))
-    local i = c:decide(world({ now = 3000, cx = 9.5, zombies = { { id = "z", x = 1.5, y = 6.5, z = 0, seen = true } } }))
+    local gone = 9.5 - CFG.fleeSafeDistance - 1 -- beyond the safe distance from him at 9.5
+    local i = c:decide(world({ now = 3000, cx = 9.5, zombies = { { id = "z", x = gone, y = 6.5, z = 0, seen = true } } }))
     eq(i.move, COVER)
   end)
 

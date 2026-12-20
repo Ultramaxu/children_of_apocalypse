@@ -5,6 +5,7 @@
 local Child = require "COA/domain/Child"
 local Templates = require "COA/domain/Templates"
 local describe, it, eq, truthy, falsy = T.describe, T.it, T.eq, T.truthy, T.falsy
+local CFG = Templates.cautious_smart.config -- distances from the template
 
 local function world(o)
   o = o or {}
@@ -93,7 +94,8 @@ describe("cautious_smart: stay here", function()
     local c = staying()
     c:decide(world({ now = 0 }))
     c:decide(world({ now = 100, zombies = { { x = 6.5, y = 6.5, z = 0 } } }))  -- flees
-    local i = c:decide(world({ now = 3000, cx = 9.5, zombies = { { x = 1.5, y = 6.5, z = 0 } } }))
+    local gone = 9.5 - CFG.fleeSafeDistance - 1 -- beyond the safe distance from him at 9.5
+    local i = c:decide(world({ now = 3000, cx = 9.5, zombies = { { x = gone, y = 6.5, z = 0 } } }))
     eq(i.move, HIDE_HERE, "move")
     eq(i.posture, "crouch", "posture")
   end)
@@ -122,11 +124,12 @@ describe("cautious_smart: no wandering while he perceives a zombie", function()
     return c
   end
 
-  -- Default hearing (3.5) is inside the flee distance (4): what he hears
-  -- that close he flees. Keen hearing (+3) reaches past it.
+  -- Default hearing (3.5) is inside the flee distance: what he hears that
+  -- close he flees. Better hearing (traits) reaches past it.
   it("does not wander while he hears a zombie (through walls): he idles", function()
     local c = readyToWander()
-    local i = c:decide(zworld(15000, { z(4.5, 11.5) }, { hearing = 6.5 })) -- 5 tiles, unseen
+    local d = CFG.fleeDistance + 1                                   -- beyond flee, unseen
+    local i = c:decide(zworld(15000, { z(4.5, 6.5 + d) }, { hearing = d + 1 }))
     eq(i.move, HIDE_HERE, "move")
     eq(c.activity, "idle", "activity")
   end)
@@ -139,7 +142,8 @@ describe("cautious_smart: no wandering while he perceives a zombie", function()
 
   it("wanders when the zombie is neither heard nor seen", function()
     local c = readyToWander()
-    eq(c:decide(zworld(15000, { z(4.5, 12.5) })).move.kind, "wander") -- 6 tiles, unseen
+    local d = math.max(CFG.fleeDistance, 3.5) + 2                    -- beyond flee and hearing, unseen
+    eq(c:decide(zworld(15000, { z(4.5, 6.5 + d) })).move.kind, "wander")
   end)
 
   it("wanders when the only zombie he sees is over 15 tiles away", function()

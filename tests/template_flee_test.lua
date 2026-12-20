@@ -5,6 +5,8 @@
 local Child = require "COA/domain/Child"
 local Templates = require "COA/domain/Templates"
 local describe, it, eq, truthy, falsy = T.describe, T.it, T.eq, T.truthy, T.falsy
+-- Distances come from the template, so tuning it does not break the specs.
+local CFG = Templates.cautious_smart.config
 
 -- Child at (0.5, 0.5), player at (2.5, 0.5): close, so following alone does nothing.
 local function world(o)
@@ -35,8 +37,8 @@ describe("cautious_smart: fleeing zombies", function()
     eq(i.posture, "stand", "posture")
   end)
 
-  it("ignores a zombie 5 tiles away", function()
-    local i = cautious():decide(world({ zombies = { zombie(5.5, 0.5) } }))
+  it("ignores a zombie just beyond the flee distance", function()
+    local i = cautious():decide(world({ zombies = { zombie(0.5 + CFG.fleeDistance + 1, 0.5) } }))
     eq(i.move, nil, "move")
     eq(i.posture, "stand", "posture: the player stands")
   end)
@@ -65,20 +67,21 @@ describe("cautious_smart: fleeing zombies", function()
   end)
 
   -- Staying (following is a fight episode instead: tests/template_fight_test.lua).
-  it("staying, still counts as fleeing between 4 and 6 tiles, without re-aiming", function()
+  it("staying, still counts as fleeing between the flee and safe distances, without re-aiming", function()
     local c = cautious()
     c:order({ kind = "stay", x = 0, y = 0, z = 0 })
     c:decide(world({ now = 0, zombies = { zombie(4.5, 0.5) } }))
-    local i = c:decide(world({ now = 2000, walking = true, zombies = { zombie(5.5, 0.5) } }))
+    local between = 0.5 + (CFG.fleeDistance + CFG.fleeSafeDistance) / 2
+    local i = c:decide(world({ now = 2000, walking = true, zombies = { zombie(between, 0.5) } }))
     eq(i.move, nil, "move")
     eq(i.gait, "sprint", "gait")
   end)
 
-  it("staying, goes back to hiding once the zombie is 6+ tiles away", function()
+  it("staying, goes back to hiding once the zombie is beyond the safe distance", function()
     local c = cautious()
     c:order({ kind = "stay", x = 0, y = 0, z = 0 })
     c:decide(world({ now = 0, zombies = { zombie(4.5, 0.5) } }))
-    local i = c:decide(world({ now = 2000, zombies = { zombie(7.5, 0.5) } }))
+    local i = c:decide(world({ now = 2000, zombies = { zombie(0.5 + CFG.fleeSafeDistance + 1, 0.5) } }))
     eq(i.move, { kind = "hide", x = 0, y = 0, z = 0, radius = 3 }, "move")
     eq(i.posture, "crouch", "posture")
   end)

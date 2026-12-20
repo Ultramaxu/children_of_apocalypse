@@ -8,6 +8,9 @@ local Child = require "COA/domain/Child"
 local Templates = require "COA/domain/Templates"
 local describe, it, eq, truthy, falsy = T.describe, T.it, T.eq, T.truthy, T.falsy
 
+-- Distances come from the template, so tuning it does not break the specs.
+local CFG = Templates.cautious_smart.config
+
 -- Is the line one of the template's lines for that moment?
 local function oneOf(line, key)
   for _, l in ipairs(Templates.cautious_smart.LINES[key]) do
@@ -86,17 +89,18 @@ describe("cautious_smart: a fight while following", function()
     eq(c:decide(world(10000, { zombies = NEAR_PLAYER })).face, { x = 10.5, y = 0.5 }, "watching again at 9 s")
   end)
 
-  it("targeted by a zombie farther than 6 tiles: calls for help and takes cover", function()
+  it("targeted by a zombie beyond the escape-sprint distance: calls for help and takes cover", function()
     local c = inFight()
-    local i = c:decide(world(1000, { zombies = { z(7.5, true) } }))
+    local i = c:decide(world(1000, { zombies = { z(0.5 + CFG.escapeSprintDistance + 1, true) } }))
     truthy(oneOf(i.say, "help"), "calls for help: " .. tostring(i.say))
     eq(i.move, { kind = "hide", x = 0, y = 0, z = 0, radius = 3 }, "move")
     eq(i.posture, "crouch", "posture")
   end)
 
-  it("targeted by a zombie within 6 tiles: calls for help and sprints elsewhere", function()
+  it("targeted by a zombie within the escape-sprint distance: calls for help and sprints elsewhere", function()
     local c = inFight()
-    local i = c:decide(world(1000, { zombies = { z(5.5, true) } }))
+    local d = (CFG.fleeDistance + CFG.escapeSprintDistance) / 2  -- beyond reach, within sprint range
+    local i = c:decide(world(1000, { zombies = { z(0.5 + d, true) } }))
     truthy(oneOf(i.say, "help"), "calls for help: " .. tostring(i.say))
     eq(i.move.kind, "flee", "move")
     eq(i.gait, "sprint", "gait")
@@ -104,8 +108,9 @@ describe("cautious_smart: a fight while following", function()
 
   it("calls for help once while it keeps targeting him", function()
     local c = inFight()
-    c:decide(world(1000, { zombies = { z(7.5, true) } }))
-    eq(c:decide(world(2000, { zombies = { z(7.5, true) } })).say, nil)
+    local far = 0.5 + CFG.escapeSprintDistance + 1
+    c:decide(world(1000, { zombies = { z(far, true) } }))
+    eq(c:decide(world(2000, { zombies = { z(far, true) } })).say, nil)
   end)
 
   it("a zombie close again: back to sprinting", function()
