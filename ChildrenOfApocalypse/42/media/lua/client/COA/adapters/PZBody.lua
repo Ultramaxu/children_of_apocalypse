@@ -163,6 +163,14 @@ function PZBody:climbWindow(m)
   end
 end
 
+-- 16 directions around a circle (no trigonometry needed at run time).
+local DIRECTIONS = {
+  { 1, 0 }, { 0.92, 0.38 }, { 0.71, 0.71 }, { 0.38, 0.92 },
+  { 0, 1 }, { -0.38, 0.92 }, { -0.71, 0.71 }, { -0.92, 0.38 },
+  { -1, 0 }, { -0.92, -0.38 }, { -0.71, -0.71 }, { -0.38, -0.92 },
+  { 0, -1 }, { 0.38, -0.92 }, { 0.71, -0.71 }, { 0.92, -0.38 },
+}
+
 -- Where to flee: of the free squares within radius of the anchor, the one
 -- farthest from the zombie (sampled in rings around the child).
 function PZBody:fleeSquare(m)
@@ -170,9 +178,8 @@ function PZBody:fleeSquare(m)
   local cx, cy, z = npc:getX(), npc:getY(), math.floor(npc:getZ())
   local best, bestScore
   for _, r in ipairs({ 4, 6, 8, 10 }) do
-    for step = 0, 15 do
-      local a = step * math.pi / 8
-      local x, y = math.floor(cx + r * math.cos(a)), math.floor(cy + r * math.sin(a))
+    for _, dir in ipairs(DIRECTIONS) do
+      local x, y = math.floor(cx + r * dir[1]), math.floor(cy + r * dir[2])
       local inReach = (x - m.anchorX) ^ 2 + (y - m.anchorY) ^ 2 <= m.radius ^ 2
       local sq = inReach and cell:getGridSquare(x, y, z)
       if sq and sq:isFree(false) then

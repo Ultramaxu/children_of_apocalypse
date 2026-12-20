@@ -227,3 +227,22 @@ describe("orders survive a reload", function()
     eq(Child.new({ orders = c:orders() }):orders().kind, "stay")
   end)
 end)
+
+describe("randomness", function()
+  it("fails clearly at creation when there is no random function", function()
+    local saved = math.random
+    math.random = nil -- like Project Zomboid's Kahlua
+    local ok, err = pcall(Child.new, {})
+    math.random = saved
+    falsy(ok, "creation should fail")
+    truthy(tostring(err):find("random", 1, true), "the error names the missing random: " .. tostring(err))
+  end)
+
+  it("works without math.random when a random function is given", function()
+    local saved = math.random
+    math.random = nil
+    local ok = pcall(Child.new, { random = function() return 0.5 end })
+    math.random = saved
+    truthy(ok)
+  end)
+end)

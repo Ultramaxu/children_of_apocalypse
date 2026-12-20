@@ -25,7 +25,11 @@ local service = COA.App.ChildService.new({
   body = body,
   store = COA.Adapters.PZStore.new(),
   log = log,
-}, { template = TEMPLATE })
+}, {
+  template = TEMPLATE,
+  -- Kahlua has no math.random: the domain gets PZ's generator.
+  random = function() return ZombRandFloat(0, 1) end,
+})
 
 local C = { service = service, body = body, lastError = nil }
 COA.Child = C

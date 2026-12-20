@@ -95,12 +95,14 @@ end
 -- opts: { template = a COA/domain/Templates entry (default: plain),
 --         config = overrides of Child.DEFAULTS (on top of the template's),
 --         orders = saved orders,
---         random = function() -> [0, 1) (default math.random; tests fix it) }
+--         random = function() -> [0, 1) (default math.random, which PZ's Kahlua
+--                  does not have: the game injects ZombRandFloat; tests fix it) }
 function Child.new(opts)
   opts = opts or {}
   local c = setmetatable({}, Child)
   c.template = opts.template or { name = "plain", config = {} }
   c.random = opts.random or math.random
+  if not c.random then error("Child.new needs opts.random: there is no math.random here", 2) end
   c.cfg = copy(Child.DEFAULTS)
   for k, v in pairs(c.template.config or {}) do c.cfg[k] = v end
   for k, v in pairs(opts.config or {}) do c.cfg[k] = v end
