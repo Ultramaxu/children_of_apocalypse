@@ -75,10 +75,9 @@ real presence in the world that survives saving and loading.
       and stairs work; windows and getting unstuck not tested)*
 - [ ] Action primitives that Lua exposes: `follow`, `stay`, `go_to(x,y,z)`,
       `sit`, `hide`, `say(text)` (a speech bubble)
-- [ ] Death and loss handled cleanly: no ghost bodies, no duplicates after reload
-      *(death works the vanilla way: bitten, he dies and rises as a zombie.
-      NPCs no longer leak into another save loaded in the same session.
-      Still to check: he stays dead after a reload)*
+- [x] Death and loss handled cleanly: no ghost bodies, no duplicates after
+      reload. He dies the vanilla way (bitten, he rises as a zombie), stays
+      dead after a reload, and NPCs never leak into another save
 
 **Done when:** he follows you across a town, through doors and up stairs,
 and is still there, unchanged, after quitting and loading.
