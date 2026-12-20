@@ -29,11 +29,12 @@ Game (Java BridgeServer)                    Sidecar (Python)
 | type | data |
 |---|---|
 | `hello` | `{ game_session, child, context }`: the game started (child: see heartbeat; context: `{ save_id, world_hours, player_name, player_first_name, town }`: which save and how old it is in game hours, and what the persona template needs) |
-| `heartbeat` | every 10 s: `{ present, template, orders, pos, alert, hope, time, world_hours, health, food, water, outside, zombies_near, player_distance }` (or `{ present = false }`); `world_hours` stamps his memories, the model doesn't see it |
+| `heartbeat` | every 10 s: `{ present, template, orders, pos, alert, hope, time, world_hours, places, health, food, water, outside, zombies_near, player_distance }` (or `{ present = false }`); `world_hours` stamps his memories, the model doesn't see it; `places`: `{ home = { name, distance, direction }?, avoid = [ { name, radius, distance, direction } ], known = [ { id, what, rooms?, x, y, z, distance, direction? } ] }`, distances and directions from the player; `known` ids: `here`, `building:<id>`, `note:<n>` |
 | `ping` | from the debug panel's "Ping mind" |
 | `player_said` | `{ text, state }`: the player talked to him (the talk box); `state` as in heartbeat |
 | `child_spawned`, `child_despawned`, `child_died` | `{}` |
 | `orders_changed` | the new orders: `{ kind, x?, y?, z? }` |
+| `entered_avoid_area` | `{ name }`: he came into an area to avoid (once per visit; with no mind online he says a line himself) |
 | `command_done` | `{ reply_to, ok, error? }` |
 | `command_failed` | `{ reply_to?, error }`: unknown action, bad JSON |
 | `command_dropped` | `{ reply_to, reason = "stale" }`: it waited over 10 s (e.g. the game was paused) |
@@ -56,6 +57,10 @@ Game (Java BridgeServer)                    Sidecar (Python)
 | `follow`, `stay`, `hide` | `{}` |
 | `goto` | `{ x, y, z }` |
 | `set_name` | `{ name }`: his name (shown in the chat log, given to his body) |
+| `set_home` | `{ name, x, y, z }`: home is the building there (any floor), or that spot; a house mark on the player's map |
+| `go_home` | `{}`: he walks home, then stays there (no home: he says so) |
+| `avoid` | `{ name, x, y, z, radius }`: an area to avoid (same name: replaced); an X mark on the map |
+| `unavoid` | `{ name }`: forget that area (and its mark) |
 | `hello` | `{}`: send `hello` again. The sidecar asks when it reaches a game whose hello it missed (it started, or restarted, after the game) |
 
 ## The mind online

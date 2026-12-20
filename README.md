@@ -154,16 +154,15 @@ character, and he can be told "wait here" and "come on".
 
 The reason for an LLM-first design: plain-language instructions that stick.
 
-- [ ] **Home.** "This will be our home now" → `set_home` (current
+- [x] **Home.** "This will be our home now" → `set_home` (current
       building). Shown on the map. He can go home by himself (when told, or
       when scared and close enough)
-- [ ] **Places to avoid.** "Best stay clear of the mall" → `add_avoid_area`.
-      Lua checks the distance on a timer. Crossing the edge sends an event,
-      and he reminds you in his own words (with a built-in line if the mind is
-      offline)
-- [ ] **Resolving places.** The game sends known places (the current
-      building, recent ones and their room types, home, map marks). The LLM
-      picks one or asks "Which mall?"
+- [x] **Places to avoid.** "Best stay clear of the mall" → `avoid_area`.
+      Coming into one sends an event, and he reminds you in his own words
+      (with a built-in line if the mind is offline). His wandering keeps out
+- [x] **Resolving places.** The game sends known places (the current
+      building, recent ones and their room types, home, map notes), with
+      distance and direction. The LLM picks one or asks "Which mall?"
 - [x] **Memory store** in the sidecar, one per save
       (`~/.local/share/coa-sidecar/saves/<save id>/memory.json`, a versioned
       `ChildMemory` record): facts he chooses to keep (a `remember` tool),
@@ -174,7 +173,8 @@ The reason for an LLM-first design: plain-language instructions that stick.
       save forgets what came after it. His death is kept (a save from before
       brings him back); a new child after it starts afresh, the old memory
       kept aside
-- [ ] Places in memory (home, places to avoid), with the items above
+- [x] Places are kept in the save (a `ChildPlaces` record), so they are
+      always in step with it, and he acts on them with the sidecar off
 - [x] When episodes pile up (more than 12), the oldest fold into one "long
       ago" summary (keeping the last 6). The folded episodes stay on file,
       out of the prompt, so an older save than the summary rebuilds it

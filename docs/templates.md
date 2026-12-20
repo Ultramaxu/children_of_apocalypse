@@ -119,6 +119,15 @@ every tick from what happens, and behaviour reads it. Rules are per template.
   For now it never recovers.
 - **Hope**: shown, fixed for now; its rules come later.
 
+## Places
+
+Every child goes **home** when told: he walks to home's spot, then stays
+there (without a home he says so and stays). cautious_smart also runs home
+by himself when he is scared (80+) while staying or hiding, with home within
+40 tiles (retrying at most once a minute), and his wandering while staying
+rejects paths through an **area to avoid**. Coming into an area to avoid
+wakes the mind (or, with none online, he says a line naming it).
+
 ## Hurt-flight (cautious_smart)
 
 Each time a zombie injures him there is a 5% chance he bolts: he sprints to a

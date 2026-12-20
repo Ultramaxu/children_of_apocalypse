@@ -29,6 +29,8 @@ local service = COA.App.ChildService.new({
   body = body,
   store = store,
   log = log,
+  -- Is a mind there to react to what happens? (COA_Bridge, loaded later.)
+  mind = { online = function() return COA.Bridge ~= nil and COA.Bridge.mindOnline() end },
 }, {
   template = TEMPLATE,
   -- Kahlua has no math.random: the domain gets PZ's generator.
@@ -170,6 +172,11 @@ function C.status()
     local gt = getGameTime()
     status.time = { day = gt:getNightsSurvived() + 1, hour = gt:getHour(), minute = gt:getMinutes() }
     status.world_hours = gt:getWorldAgeHours() -- for the mind's memory (not shown to the model)
+  end)
+  pcall(function() -- his places, and the places the mind can pick from (COA_Places)
+    if COA.Places then status.places = COA.Places.forMind() end
+  end)
+  pcall(function()
     local g = C.gauges()
     if g then status.health, status.food, status.water = g.health, g.food, g.water end
     local sq = npc:getCurrentSquare()

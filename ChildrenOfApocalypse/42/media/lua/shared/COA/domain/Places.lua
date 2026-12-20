@@ -143,5 +143,69 @@ function Places.crossings(inside, p, x, y, leaveSlack)
   return entered, now
 end
 
+-- Compass direction from (ax, ay) to (bx, by): y grows to the south. No
+-- trigonometry (Kahlua's math library is thin): slopes against tan(22.5).
+local TAN_22_5 = 0.4142
+function Places.direction(ax, ay, bx, by)
+  local dx, dy = bx - ax, by - ay
+  if dx == 0 and dy == 0 then return nil end
+  local ns = dy < 0 and "north" or "south"
+  local ew = dx > 0 and "east" or "west"
+  if math.abs(dy) <= math.abs(dx) * TAN_22_5 then return ew end
+  if math.abs(dx) <= math.abs(dy) * TAN_22_5 then return ns end
+  return ns .. "-" .. ew
+end
+
+local function roomList(rooms)
+  if not rooms or #rooms == 0 then return nil end
+  return table.concat(rooms, ", ")
+end
+
+-- The places the mind can pick from (to set home, or an area to avoid), from
+-- the player's point of view at (px, py, pz). raw = {
+--   here = nil | building,                 -- the building the player is in
+--   recent = { building, ... },            -- buildings they were in lately
+--   notes = { { text, x, y }, ... } }      -- the notes on their map
+-- building = { id, x, y, z, bounds, rooms = { name, ... } }
+-- Returns { { id, what, rooms?, x, y, z, distance, direction? }, ... }:
+-- here first, then recent buildings, then the nearest notes.
+function Places.known(raw, px, py, pz, opts)
+  local maxNotes = (opts and opts.maxNotes) or 15
+  local list = {}
+  local function add(e)
+    if e.id == "here" then
+      e.distance = 0
+    else
+      e.distance = math.floor(dist(px, py, e.x, e.y) + 0.5)
+      if e.distance > 0 then e.direction = Places.direction(px, py, e.x, e.y) end
+    end
+    list[#list + 1] = e
+  end
+  local here = raw.here
+  if here then
+    add({ id = "here", what = "the building you are in", rooms = roomList(here.rooms),
+          x = math.floor(px), y = math.floor(py), z = math.floor(pz) })
+  else
+    add({ id = "here", what = "where you are (outside)", x = math.floor(px), y = math.floor(py), z = math.floor(pz) })
+  end
+  for _, b in ipairs(raw.recent or {}) do
+    if not (here and here.id == b.id) then
+      add({ id = "building:" .. tostring(b.id), what = "a building you were in", rooms = roomList(b.rooms),
+            x = b.x, y = b.y, z = b.z })
+    end
+  end
+  local notes = {}
+  for i, n in ipairs(raw.notes or {}) do
+    notes[#notes + 1] = { i = i, n = n, d = dist(px, py, n.x, n.y) }
+  end
+  table.sort(notes, function(a, b) return a.d < b.d end)
+  for k = 1, math.min(maxNotes, #notes) do
+    local n = notes[k].n
+    add({ id = "note:" .. notes[k].i, what = 'your map note "' .. tostring(n.text) .. '"',
+          x = math.floor(n.x), y = math.floor(n.y), z = 0 })
+  end
+  return list
+end
+
 COA.Domain.Places = Places
 return Places

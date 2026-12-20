@@ -44,7 +44,8 @@ def test_the_request_has_the_persona_the_tools_and_what_was_said_with_the_state(
     mind(llm).handle(said("Are you ok?", {"orders": {"kind": "stay"}, "alert": 12}))
     request = llm.requests[0]
     assert "You are Theo, 9." in request.system
-    assert [t.name for t in request.tools] == ["say", "follow", "stay_here", "hide", "remember"]
+    assert [t.name for t in request.tools] == ["say", "follow", "stay_here", "hide", "remember",
+                                              "set_home", "go_home", "avoid_area", "forget_area"]
     assert "Are you ok?" in request.turns[-1].text
     assert '"alert": 12' in request.turns[-1].text, "the game state, as JSON"
 

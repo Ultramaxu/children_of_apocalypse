@@ -17,6 +17,10 @@ local HANDLERS = {
   hide = function() COA.Child.hide() end,
   ["goto"] = function(a) COA.Child.goTo(a.x, a.y, a.z) end,
   set_name = function(a) COA.Child.setName(a.name) end,
+  set_home = function(a) COA.Places.setHome(a.name, a.x, a.y, a.z) end,
+  go_home = function() COA.Places.goHome() end,
+  avoid = function(a) COA.Places.avoid(a.name, a.x, a.y, a.z, a.radius) end,
+  unavoid = function(a) COA.Places.unavoid(a.name) end,
   -- A mind that missed hello (started after the game) asks for it: sent next tick.
   hello = function() COA.Bridge.helloSent = false end,
 }

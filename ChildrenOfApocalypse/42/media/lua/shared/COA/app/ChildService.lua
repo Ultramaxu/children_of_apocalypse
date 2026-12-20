@@ -46,7 +46,7 @@ function ChildService.new(ports, opts)
   s.mind = ports.mind or { online = function() return false end }
   s.template, s.random = opts.template, opts.random
   s.child = s:newChild()
-  s.placesData = Places.normalize(s.store.loadPlaces and s.store:loadPlaces() or nil)
+  s.placesData = nil  -- loaded on first use: at file load, the save's data may not be there yet
   s.insideAreas = nil -- the areas to avoid he is in (names, lower case); nil: not looked yet
   return s
 end
@@ -54,6 +54,9 @@ end
 -- His places (COA/domain/Places): home and areas to avoid. They belong to the
 -- save, not to one child: a new child keeps them.
 function ChildService:places()
+  if not self.placesData then
+    self.placesData = Places.normalize(self.store.loadPlaces and self.store:loadPlaces() or nil)
+  end
   return self.placesData
 end
 
@@ -63,18 +66,18 @@ function ChildService:changePlaces(p)
 end
 
 function ChildService:setHome(home)
-  self:changePlaces(Places.withHome(self.placesData, home))
+  self:changePlaces(Places.withHome(self:places(), home))
   self.log("home: " .. tostring(home.name))
 end
 
 function ChildService:avoid(area)
-  self:changePlaces(Places.withAvoid(self.placesData, area))
+  self:changePlaces(Places.withAvoid(self:places(), area))
   self.log("avoid: " .. tostring(area.name))
 end
 
 -- Returns whether there was such an area.
 function ChildService:unavoid(name)
-  local p, removed = Places.withoutAvoid(self.placesData, name)
+  local p, removed = Places.withoutAvoid(self:places(), name)
   if removed then self:changePlaces(p) end
   return removed
 end
@@ -83,12 +86,12 @@ end
 function ChildService:checkAreas(snap)
   local x, y = snap.child.x, snap.child.y
   if self.insideAreas == nil then -- where he is at load is not news
-    local _, inside = Places.crossings({}, self.placesData, x, y)
+    local _, inside = Places.crossings({}, self:places(), x, y)
     self.insideAreas = inside
     return
   end
   local entered
-  entered, self.insideAreas = Places.crossings(self.insideAreas, self.placesData, x, y)
+  entered, self.insideAreas = Places.crossings(self.insideAreas, self:places(), x, y)
   for _, a in ipairs(entered) do
     self.events:emit("entered_avoid_area", { name = a.name })
     if not self.mind.online() then
@@ -187,7 +190,7 @@ function ChildService:tick()
     self:forget()
     return
   end
-  snap.places = self.placesData
+  snap.places = self:places()
   self:checkAreas(snap)
   self.lastIntent = self.child:decide(snap)
   self.body:apply(self.lastIntent)

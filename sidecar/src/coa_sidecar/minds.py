@@ -51,6 +51,23 @@ TOOLS = (
                          "about the player. One short sentence, in your own words, in the language you speak.",
              {"type": "object", "properties": {"text": {"type": "string", "description": "What to remember."}},
               "required": ["text"], "additionalProperties": False}),
+    ToolSpec("set_home", "Make a place your home (the player says so, or you agree on it). It goes on their map.",
+             {"type": "object", "properties": {
+                 "place": {"type": "string", "description": "The id of one of the known places in <game_state>."},
+                 "name": {"type": "string", "description": "What you call it, e.g. \"the yellow house\"."}},
+              "required": ["place", "name"], "additionalProperties": False}),
+    ToolSpec("go_home", "Go home (you need one), and stay there.", NO_ARGS),
+    ToolSpec("avoid_area", "Agree to keep out of an area around a known place. It goes on the player's map, "
+                           "and you'll say so if you come into it.",
+             {"type": "object", "properties": {
+                 "place": {"type": "string", "description": "The id of one of the known places in <game_state>."},
+                 "name": {"type": "string", "description": "What you both call it, e.g. \"the mall\"."},
+                 "radius": {"type": "integer", "description": "How far around it, in tiles: about 15 for a house, "
+                                                              "30 to 60 for a big building, 100 or more for a part of town."}},
+              "required": ["place", "name", "radius"], "additionalProperties": False}),
+    ToolSpec("forget_area", "Stop keeping out of an area to avoid (by its name).",
+             {"type": "object", "properties": {"name": {"type": "string", "description": "The area's name."}},
+              "required": ["name"], "additionalProperties": False}),
 )
 
 # Tool name -> game command (docs/protocol.md).
@@ -59,6 +76,8 @@ TOOL_COMMANDS: dict[str, Callable[[dict], Command]] = {
     "follow": lambda args: Command("follow"),
     "stay_here": lambda args: Command("stay"),
     "hide": lambda args: Command("hide"),
+    "go_home": lambda args: Command("go_home"),
+    "forget_area": lambda args: Command("unavoid", {"name": str(args.get("name", "")).strip()}),
 }
 
 RULES = """\
@@ -78,6 +97,12 @@ How to act:
   promises, names, what happened, what the player told you about
   themselves. Not small talk. When a plan changes or is done, remember that too.
 - Your memories from before this conversation, if any, are in <memories>.
+- <game_state> places: your home, the areas you agreed to avoid, and the
+  known places (by id: where you are, buildings you were in lately, the
+  player's map notes), with distance and direction from the player. To set
+  a home or an area to avoid, pick the known place the player means. If
+  their words fit none, or several, ask which (in your own words).
+- An <event> is something that just happened. React in character, briefly.
 """
 
 # Folding a closed chunk of conversation into an episode of his memory.
@@ -174,6 +199,7 @@ class TalkingMind:
         self.system = self.build_system()
         self.turns: list[Turn] = []
         self.pending: list[ToolResult] = []
+        self.known_places: list[dict] = []  # from the latest game state: what place ids mean
 
     # --- events ---------------------------------------------------------------
 
@@ -203,6 +229,10 @@ class TalkingMind:
             return self.introduce()
         elif kind == "player_said":
             return self.reply(str(data.get("text", "")), data.get("state") or self.status)
+        elif kind == "entered_avoid_area":
+            name = data.get("name") or "a place"
+            return self.react(f"You have just come into {name}, a place you both agreed to stay away from.",
+                              self.status)
         return []
 
     def set_context(self, context: dict) -> None:
@@ -325,15 +355,23 @@ class TalkingMind:
     # --- talking ------------------------------------------------------------------
 
     def reply(self, text: str, state: dict) -> list[Command]:
+        """The player said something."""
+        return self.converse(f"<player>{text}</player>", state, Line(self.player_label(), text, 0, ""))
+
+    def react(self, note: str, state: dict) -> list[Command]:
+        """Something happened that he should react to (an event from the game)."""
+        return self.converse(f"<event>{note}</event>", state, Line("(what happened)", note, 0, ""))
+
+    def converse(self, framed_text: str, state: dict, line: Line) -> list[Command]:
         hours = state.get("world_hours")
         if isinstance(hours, (int, float)):
             self.hours = float(hours)
         self.when = time_label(state.get("time"), self.hours)
+        self.known_places = ((state.get("places") or {}).get("known")) or []
         if len(self.turns) >= 2 * self.max_exchanges:
             self.start_chunk()
         shown = {k: v for k, v in state.items() if k != "world_hours"}
-        framed = (f"<game_state>{json.dumps(shown, sort_keys=True)}</game_state>\n"
-                  f"<player>{text}</player>")
+        framed = f"<game_state>{json.dumps(shown, sort_keys=True)}</game_state>\n{framed_text}"
         user = Turn(role="user", text=framed, tool_results=tuple(self.pending))
         try:
             reply = self.llm.complete(LlmRequest(system=self.system, tools=TOOLS, turns=tuple(self.turns) + (user,)))
@@ -343,25 +381,16 @@ class TalkingMind:
         self.pending = []
         self.turns += [user, reply.assistant_turn]
         self.account(reply.usage, "talk")
-        self.memory.transcript.append(Line(self.player_label(), text, self.hours, self.when))
+        self.memory.transcript.append(Line(line.who, line.text, self.hours, self.when))
         if reply.stop == "refused":
             self.persist()
             return [Command("say", {"text": REFUSAL_LINE})]
         commands = []
         for call in reply.tool_calls:
-            if call.name == "remember":
-                fact = str(call.args.get("text", "")).strip()
-                if fact:
-                    self.memory.facts.append(Fact(fact, self.hours, self.when))
-                    self.log(f"memory: remembered {fact!r}")
-                self.pending.append(ToolResult(call.id, "remembered"))
-                continue
-            make = TOOL_COMMANDS.get(call.name)
-            if make is None:
-                self.pending.append(ToolResult(call.id, f"unknown tool {call.name}", is_error=True))
-                continue
-            commands.append(make(call.args))
-            self.pending.append(ToolResult(call.id, "done"))
+            command, result, is_error = self.tool(call.name, call.args)
+            if command is not None:
+                commands.append(command)
+            self.pending.append(ToolResult(call.id, result, is_error=is_error))
         if not any(c.action == "say" for c in commands) and reply.text.strip():
             commands.insert(0, Command("say", {"text": reply.text.strip()}))
         for c in commands:
@@ -369,3 +398,28 @@ class TalkingMind:
                 self.memory.transcript.append(Line(self.child_label(), c.args["text"], self.hours, self.when))
         self.persist()
         return commands
+
+    def tool(self, name: str, args: dict) -> tuple[Command | None, str, bool]:
+        """A tool call: the game command (if any), the result for the model, and whether it failed."""
+        if name == "remember":
+            fact = str(args.get("text", "")).strip()
+            if fact:
+                self.memory.facts.append(Fact(fact, self.hours, self.when))
+                self.log(f"memory: remembered {fact!r}")
+            return None, "remembered", False
+        if name in ("set_home", "avoid_area"):
+            place_id = str(args.get("place", ""))
+            place = next((p for p in self.known_places if p.get("id") == place_id), None)
+            if place is None:
+                ids = ", ".join(f"{p.get('id')} ({p.get('what')})" for p in self.known_places) or "none"
+                return None, f"no known place {place_id!r}; the known places are: {ids}", True
+            where = {"x": place["x"], "y": place["y"], "z": place.get("z", 0)}
+            label = str(args.get("name", "")).strip()
+            if name == "set_home":
+                return Command("set_home", {"name": label or "Home", **where}), "done", False
+            radius = int(args.get("radius") or 30)
+            return Command("avoid", {"name": label or str(place.get("what")), **where, "radius": radius}), "done", False
+        make = TOOL_COMMANDS.get(name)
+        if make is None:
+            return None, f"unknown tool {name}", True
+        return make(args), "done", False

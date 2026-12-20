@@ -115,3 +115,44 @@ describe("places: crossing into an area to avoid", function()
     eq(after, {})
   end)
 end)
+
+-- What the mind can pick from -------------------------------------------------------
+
+describe("places: the known places, for the mind to pick from", function()
+  local function building(id, x, y, rooms)
+    return { id = id, x = x, y = y, z = 0, bounds = { x1 = x - 5, y1 = y - 5, x2 = x + 5, y2 = y + 5 }, rooms = rooms }
+  end
+
+  it("lists where you are, recent buildings, and map notes, with distance and direction", function()
+    local known = Places.known({
+      here = building(7, 100, 100, { "kitchen", "bedroom" }),
+      recent = { building(7, 100, 100, { "kitchen" }), building(8, 100, 40, { "grocery", "storage" }) },
+      notes = { { text = "gated houses", x = 150, y = 100 } },
+    }, 100, 100, 0)
+    eq(known[1], { id = "here", what = "the building you are in", rooms = "kitchen, bedroom",
+                   x = 100, y = 100, z = 0, distance = 0 })
+    eq(known[2].id, "building:8", "the one you are in is not listed twice")
+    eq({ known[2].what, known[2].rooms, known[2].distance, known[2].direction },
+       { "a building you were in", "grocery, storage", 60, "north" })
+    eq({ known[3].id, known[3].what, known[3].direction }, { "note:1", 'your map note "gated houses"', "east" })
+  end)
+
+  it("outside, here is where you stand", function()
+    local known = Places.known({ recent = {}, notes = {} }, 10.7, 20.2, 0)
+    eq(known[1], { id = "here", what = "where you are (outside)", x = 10, y = 20, z = 0, distance = 0 })
+  end)
+
+  it("lists the nearest notes only", function()
+    local notes = {}
+    for i = 1, 30 do notes[i] = { text = "n" .. i, x = i * 100, y = 0 } end
+    local known = Places.known({ recent = {}, notes = notes }, 0, 0, 0, { maxNotes = 3 })
+    eq(#known, 4)
+    eq(known[4].what, 'your map note "n3"')
+  end)
+
+  it("directions: y grows to the south", function()
+    eq(Places.direction(0, 0, 0, 10), "south")
+    eq(Places.direction(0, 0, 10, -10), "north-east")
+    eq(Places.direction(0, 0, -10, 0), "west")
+  end)
+end)
