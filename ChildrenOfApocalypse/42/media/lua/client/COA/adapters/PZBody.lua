@@ -121,6 +121,23 @@ function PZBody:walkTo(sq)
   local npc = self.body
   ISTimedActionQueue.clear(npc)
   ISTimedActionQueue.add(ISWalkToTimedAction:new(npc, sq))
+  self.walkTarget = { x = sq:getX(), y = sq:getY() }
+end
+
+-- His planned path (Java: coaNpcPath), as { { x, y, z }, ... }. Until the
+-- path for the latest walk arrives the pathfinder still holds the previous
+-- one, so only a path ending at the latest walk target counts.
+function PZBody:currentPath()
+  local t = self.walkTarget
+  if not coaNpcPath or not t then return {} end
+  local path = coaNpcPath(self.body)
+  local n = #path
+  if n == 0 then return {} end
+  local last = path[n]
+  if math.abs(last.x - (t.x + 0.5)) > 1.5 or math.abs(last.y - (t.y + 0.5)) > 1.5 then return {} end
+  local copy = {}
+  for i = 1, n do copy[i] = { x = path[i].x, y = path[i].y, z = path[i].z } end
+  return copy
 end
 
 local function isSitting(npc)
@@ -191,12 +208,14 @@ function PZBody:fleeSquare(m)
   return best
 end
 
--- Free squares within radius of (x, y, z), on that floor.
-local function freeSquaresAround(x, y, z, radius)
-  local cell, list = getCell(), {}
+-- Free squares within radius of (x, y, z), on that floor, except the tiles
+-- in avoid ({ { x, y }, ... }: already rejected).
+local function freeSquaresAround(x, y, z, radius, avoid)
+  local cell, list, skip = getCell(), {}, {}
+  for _, a in ipairs(avoid or {}) do skip[a.x .. "," .. a.y] = true end
   for dx = -radius, radius do
     for dy = -radius, radius do
-      if dx * dx + dy * dy <= radius * radius then
+      if dx * dx + dy * dy <= radius * radius and not skip[(x + dx) .. "," .. (y + dy)] then
         local sq = cell:getGridSquare(x + dx, y + dy, z)
         if sq and sq:isFree(false) then list[#list + 1] = sq end
       end
@@ -225,7 +244,7 @@ end
 -- A hiding spot near the point: the most cover, then the nearest to him.
 function PZBody:hideSquare(m)
   local npc, best, bestCover, bestD = self.body, nil, -1, nil
-  for _, sq in ipairs(freeSquaresAround(m.x, m.y, m.z, m.radius)) do
+  for _, sq in ipairs(freeSquaresAround(m.x, m.y, m.z, m.radius, m.avoid)) do
     local cover = coverOf(sq)
     local d = (sq:getX() - npc:getX()) ^ 2 + (sq:getY() - npc:getY()) ^ 2
     if cover > bestCover or (cover == bestCover and d < bestD) then
@@ -238,7 +257,7 @@ end
 -- Somewhere else near the point, at random.
 function PZBody:wanderSquare(m)
   local npc, options = self.body, {}
-  for _, sq in ipairs(freeSquaresAround(m.x, m.y, m.z, m.radius)) do
+  for _, sq in ipairs(freeSquaresAround(m.x, m.y, m.z, m.radius, m.avoid)) do
     if sq ~= npc:getCurrentSquare() then options[#options + 1] = sq end
   end
   if #options == 0 then return nil end
@@ -249,6 +268,7 @@ function PZBody:move(m)
   local npc = self.body
   if m.kind == "hide" or m.kind == "wander" then
     local sq = m.kind == "hide" and self:hideSquare(m) or self:wanderSquare(m)
+    if m.avoid then self.log(m.kind .. ": path left the radius, trying another spot") end
     if sq then self:walkTo(sq) else self.log(m.kind .. ": no free square near " .. m.x .. "," .. m.y) end
     return
   end

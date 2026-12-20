@@ -11,7 +11,8 @@
 --   { now = ms,
 --     player = { x, y, z, sneaking,
 --                lastWindow = nil | { x, y, z, north, safe, at } },
---     child  = { x, y, z, walking, dead, panic },
+--     child  = { x, y, z, walking, dead, panic,
+--                path = { { x, y, z }, ... } },     -- his current path (empty: none yet)
 --     zombies = { { x, y, z }, ... } }               -- living zombies near him
 --   lastWindow: the last window the player climbed through. (x, y) is the
 --   window's tile; north = on the tile's north edge (between y-1 and y), else
@@ -25,9 +26,11 @@
 --             | { kind = "climbWindow", x, y, z, north }  -- climb through that window
 --             | { kind = "flee", x, y, z, anchorX, anchorY, radius } -- away from
 --                 the zombie at (x, y, z), staying within radius of the anchor
---             | { kind = "hide", x, y, z, radius }   -- a hiding spot near the point:
---                 by a wall or some cover if possible
---             | { kind = "wander", x, y, z, radius } -- some free spot near the point
+--             | { kind = "hide", x, y, z, radius [, avoid] }   -- a hiding spot near the
+--                 point: by a wall or some cover if possible
+--             | { kind = "wander", x, y, z, radius [, avoid] } -- some free spot near it
+--   avoid = { { x, y }, ... }: target tiles already rejected (their path left
+--   the radius): pick another.
 --             | { kind = "stop" },
 --     gait    = "walk" | "run" | "sprint",
 --     posture = "stand" | "sit" | "crouch",
@@ -62,6 +65,7 @@ Child.DEFAULTS = {
   fleeRadius = 10,      -- ...staying within this many tiles of his anchor
   fleeRepathMs = 1000,  -- ...re-aiming at most this often
   stayRadius = 3,       -- templates that hide: "stay here" keeps within this many tiles
+  stayPathAttempts = 3, -- ...rejecting at most this many paths that leave the radius
   activityMinMs = 15000, -- an activity lasts from this...
   activityMaxMs = 40000, -- ...to this
   activityWeights = {   -- odds of each activity when not following
@@ -136,6 +140,7 @@ function Child:order(o)
   self.activity = nil       -- staying: "wander" | "idle" | "sit"
   self.nextActivityAt = nil
   self.backToHiding = false -- staying: go back to the hiding spot (after fleeing)
+  self.pathCheck = nil      -- staying: the move whose path must stay inside the radius
 end
 
 -- How long the next activity lasts.
@@ -153,27 +158,73 @@ function Child:pickActivity()
   return self.cfg.activityWeights[#self.cfg.activityWeights].name
 end
 
+-- A stay move (hide or wander) around the anchor. If he sets off from inside
+-- the radius, its path is checked: it must not leave the radius.
+function Child:stayIssue(w, kind)
+  local o, r = self.ord, self.cfg.stayRadius
+  local dx, dy = w.child.x - (o.x + 0.5), w.child.y - (o.y + 0.5)
+  self.pathCheck = { kind = kind, avoid = {}, rejections = 0,
+                     inside = math.sqrt(dx * dx + dy * dy) <= r + 0.5 }
+  return { kind = kind, x = o.x, y = o.y, z = o.z, radius = r }
+end
+
+-- While staying: a path that leaves the radius is rejected; he tries another
+-- spot (avoiding the rejected ones), and after stayPathAttempts gives up:
+-- a wander becomes hiding, a hiding spot becomes staying put.
+function Child:stayPathCheck(w)
+  local pc, o, cfg = self.pathCheck, self.ord, self.cfg
+  local path = w.child.path
+  if not pc or not pc.inside or not path or #path == 0 then return nil end
+  local last = path[#path]
+  local tx, ty = math.floor(last.x), math.floor(last.y)
+  for _, a in ipairs(pc.avoid) do
+    if a.x == tx and a.y == ty then return nil end -- the old path, still there
+  end
+  local cx, cy, limit = o.x + 0.5, o.y + 0.5, cfg.stayRadius + 0.5
+  local leaves = false
+  for _, n in ipairs(path) do
+    local dx, dy = n.x - cx, n.y - cy
+    if math.sqrt(dx * dx + dy * dy) > limit then leaves = true; break end
+  end
+  if not leaves then
+    self.pathCheck = nil -- this way is fine
+    return nil
+  end
+  table.insert(pc.avoid, { x = tx, y = ty })
+  pc.rejections = pc.rejections + 1
+  if pc.rejections >= cfg.stayPathAttempts then
+    if pc.kind == "wander" then
+      self.activity = "idle"
+      return self:stayIssue(w, "hide")
+    end
+    self.pathCheck = nil
+    return { kind = "stop" }
+  end
+  local avoid = {}
+  for i, a in ipairs(pc.avoid) do avoid[i] = { x = a.x, y = a.y } end
+  return { kind = pc.kind, x = o.x, y = o.y, z = o.z, radius = cfg.stayRadius, avoid = avoid }
+end
+
 -- "Stay here" for templates that hide: anchor (the tile he is on, if the
 -- orders have no point), hide there, then an activity every so often.
 function Child:stayMove(w)
-  local o, cfg = self.ord, self.cfg
+  local o = self.ord
   if not o.x then
     o.x, o.y, o.z = math.floor(w.child.x), math.floor(w.child.y), math.floor(w.child.z)
   end
-  local hide = { kind = "hide", x = o.x, y = o.y, z = o.z, radius = cfg.stayRadius }
   if self.pendingStop or self.backToHiding or not self.nextActivityAt then
     self.pendingStop, self.backToHiding = false, false
     self.activity = "idle"
     self.nextActivityAt = w.now + self:activityPeriod()
-    return hide
+    return self:stayIssue(w, "hide")
   end
+  local retry = self:stayPathCheck(w)
+  if retry then return retry end
   if w.now < self.nextActivityAt then return nil end
   self.activity = self:pickActivity()
   self.nextActivityAt = w.now + self:activityPeriod()
-  if self.activity == "wander" then
-    return { kind = "wander", x = o.x, y = o.y, z = o.z, radius = cfg.stayRadius }
-  end
-  return hide -- idle and sit happen at the hiding spot
+  -- idle and sit happen at the hiding spot
+  return self:stayIssue(w, self.activity == "wander" and "wander" or "hide")
 end
 
 -- The nearest zombie on his floor, and its distance; nil when there is none.

@@ -33,7 +33,10 @@ A cautious and smart child.
 
 - **Following**: follows the player as in Phase 1.
 - **Stay here**: stays within a small radius (3 tiles) of the point, in hiding
-  behaviour: if possible hugging a wall or some cover.
+  behaviour: if possible hugging a wall or some cover. A path that leaves the
+  radius is rejected, even when its target is inside: he tries another spot
+  (3 tries), then gives it up (a wander becomes hiding; with no way to a
+  hiding spot he stays put). Coming back from outside (after fleeing) is fine.
 - **This is our home**: walks freely around the home building, assuming it is
   secure, but goes back to hiding when there is danger:
   - a zombie within 10 tiles

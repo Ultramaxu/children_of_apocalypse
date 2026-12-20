@@ -78,6 +78,7 @@ function PZWorld:snapshot()
       walking = npc:getCharacterActions():size() > 0,
       dead = npc:isDead(),
       panic = panicOf(npc),
+      path = self.body:currentPath(),
     },
     zombies = zombiesNear(npc),
   }

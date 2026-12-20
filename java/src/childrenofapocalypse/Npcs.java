@@ -1,14 +1,20 @@
 package childrenofapocalypse;
 
+import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
 import se.krka.kahlua.integration.annotations.LuaMethod;
+import se.krka.kahlua.vm.KahluaTable;
+import zombie.Lua.LuaManager;
 import zombie.ai.AIBrainPlayerControlVars;
 import zombie.characters.IsoPlayer;
 import zombie.characters.IsoZombie;
 import zombie.characters.component.AIComponent;
 import zombie.iso.fboRenderChunk.FBORenderCell;
+import zombie.pathfind.Path;
+import zombie.pathfind.PathFindBehavior2;
+import zombie.pathfind.PathNode;
 
 /**
  * Our NPC bodies (IsoPlayer with setNpc(true)), and what the vanilla engine
@@ -36,6 +42,34 @@ public class Npcs {
             LogOnce.error("finding FBORenderCell.renderPlayer (NPCs will be invisible)", t);
             return Optional.empty();
         }
+    }
+
+    /** PathFindBehavior2.path, private: the planned path. Empty if the game changed it. */
+    private static final Optional<Field> pfbPath = DevTools.findField(PathFindBehavior2.class, "path");
+
+    /**
+     * The NPC's planned path, as a Lua list of { x, y, z } (empty when there
+     * is none). Path is not exposed to Lua, so Java copies it out.
+     */
+    @LuaMethod(name = "coaNpcPath", global = true)
+    public static KahluaTable path(IsoPlayer npc) {
+        KahluaTable out = LuaManager.platform.newTable();
+        if (npc == null || pfbPath.isEmpty()) return out; // npc can be nil from Lua
+        try {
+            Object value = pfbPath.get().get(npc.getPathFindBehavior2());
+            if (!(value instanceof Path p)) return out;
+            for (int i = 0; i < p.size(); i++) {
+                PathNode n = p.getNode(i);
+                KahluaTable t = LuaManager.platform.newTable();
+                t.rawset("x", (double) n.x);
+                t.rawset("y", (double) n.y);
+                t.rawset("z", (double) n.z);
+                out.rawset(i + 1, t);
+            }
+        } catch (Throwable t) {
+            LogOnce.error("reading an NPC path", t);
+        }
+        return out;
     }
 
     @LuaMethod(name = "coaNpcRegister", global = true)
