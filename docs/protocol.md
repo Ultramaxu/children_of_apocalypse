@@ -28,11 +28,12 @@ Game (Java BridgeServer)                    Sidecar (Python)
 
 | type | data |
 |---|---|
-| `hello` | `{ game_session, child, context }`: the game started (child: see heartbeat; context: `{ save_id, world_hours, player_name, player_first_name, town }`: which save and how old it is in game hours, and what the persona template needs) |
+| `hello` | `{ game_session, child, context }`: the game started (child: see heartbeat; context: `{ save_id, world_hours, player_name, player_first_name, town, child_sex }`: which save and how old it is in game hours, and what the persona template needs) |
 | `heartbeat` | every 10 s: `{ present, template, orders, pos, alert, hope, time, world_hours, places, health, food, water, outside, zombies_near, player_distance }` (or `{ present = false }`); `world_hours` stamps his memories, the model doesn't see it; `places`: `{ home = { name, distance, direction }?, avoid = [ { name, radius, distance, direction } ], known = [ { id, what, rooms?, x, y, z, distance, direction? } ] }`, distances and directions from the player; `known` ids: `here`, `building:<id>`, `note:<n>`; `carrying`: `{ food = { name, ... }, drink = { name, ... } }` (rotten food marked); `willingness`: how ready he is to go along with what he is told, 0..100 (his obedience; cautious_smart only); home life: `home_activity` (roam, window, sit, read, tv, idle, sleep, hide), `house_rules` (`[ { id, text } ]`), `secrets` (`[ { rule, activity, at } ]`: rules he broke unseen) |
 | `ping` | from the debug panel's "Ping mind" |
 | `player_said` | `{ text, state }`: the player talked to him (the talk box); `state` as in heartbeat |
-| `child_spawned`, `child_despawned`, `child_died` | `{}` |
+| `child_spawned` | `{ child_sex }`: `boy` or `girl`, a son or a daughter. Not the child the memories are of: those are kept aside and the new child starts afresh |
+| `child_despawned`, `child_died` | `{}` |
 | `orders_changed` | the new orders: `{ kind, x?, y?, z? }` |
 | `entered_avoid_area` | `{ name }`: he came into an area to avoid (once per visit; with no mind online he says a line himself) |
 | `zombies_many` | `{ count }`: more than 10 zombies within 20 tiles of him (again only once down to 5) |

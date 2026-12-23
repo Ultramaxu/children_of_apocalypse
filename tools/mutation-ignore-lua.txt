@@ -51,4 +51,4 @@ COA/domain/behaviors/CautiousSmart.lua | if c.fight then c.fight.most = math.max
 COA/domain/behaviors/cautious_smart/Following.lua | zombies = most or 0, remark = c.random() < c.cfg.encounterLineChance }) | '0' -> '1'  # most is always given
 COA/domain/behaviors/cautious_smart/Reflexes.lua | c.fleeing = c.fleeing or { repathAt = 0, startedAt = w.now, most = 0 } | '0' -> '1'  # fleeing starts with a zombie within reach
 # The child body's on/off switch: either value is a valid config, the user's to flip.
-COA/domain/ChildBody.lua | enabled = true, | 'true' -> 'false'  # on or off are both valid configs
+COA/domain/ChildBody.lua | enabled = true,       -- child-sized (false: drawn as big as an adult) | 'true' -> 'false'  # on or off are both valid configs

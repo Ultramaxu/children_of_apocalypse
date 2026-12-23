@@ -7,14 +7,15 @@
 --   world: snapshot()                          -> WorldPort snapshot (see Child.lua)
 --          homeLayout(home) -> layout | nil    (optional) his home's rooms, windows,
 --                                              seats, beds and TVs (Child.lua)
---   body:  exists(), spawnNearPlayer(), adoptLoaded() -> bool, despawn(),
+--   body:  exists(), spawnNearPlayer(sex) -> bool, adoptLoaded() -> bool, despawn(),
 --          release() (he died: let go of the body), apply(intent), say(text)
 --   store: loadOrders() -> orders | nil, saveOrders(orders),
 --          loadMood() -> mood | nil, saveMood(mood | nil),
+--          saveSex("boy" | "girl")  (COA/domain/ChildBody)
 --          loadPlaces() -> places | nil, savePlaces(places)  (COA/domain/Places)
 --          loadHouseRules() -> rules | nil, saveHouseRules(rules)  (COA/domain/HouseRules)
 --   events: emit(type, data)  (optional) what happens to him, for the mind:
---           child_spawned, child_despawned, child_died, orders_changed,
+--           child_spawned { child_sex }, child_despawned, child_died, orders_changed,
 --           entered_avoid_area { name }, and the wakeups (COA/domain/Wakeups:
 --           zombies_many, player_hurt, child_hurt, player_back; sent only
 --           while a mind is online), broke_rule { id, rule, activity, caught }
@@ -31,8 +32,10 @@ require "COA/domain/Lines"
 require "COA/domain/Places"
 require "COA/domain/Wakeups"
 require "COA/domain/HouseRules"
+require "COA/domain/ChildBody"
 local Child = COA.Domain.Child -- by global: PZ's require may not return the module
 local Lines = COA.Domain.Lines
+local ChildBody = COA.Domain.ChildBody
 local Places = COA.Domain.Places
 local Wakeups = COA.Domain.Wakeups
 local HouseRules = COA.Domain.HouseRules
@@ -242,10 +245,13 @@ function ChildService:forget()
   self.savedOrders = nil
 end
 
-function ChildService:spawn()
+-- sex: "boy" | "girl", a son or a daughter (else the default).
+function ChildService:spawn(sex)
   if self.body:exists() then self.log("already here"); return end
-  if not self.body:spawnNearPlayer() then return end
-  self.events:emit("child_spawned", {})
+  sex = ChildBody.sexOr(sex)
+  if not self.body:spawnNearPlayer(sex) then return end
+  self.store:saveSex(sex)
+  self.events:emit("child_spawned", { child_sex = sex })
   self.child = self:newChild()
   self:order({ kind = "follow" })
 end

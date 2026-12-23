@@ -54,4 +54,17 @@ these values, so tuning them does not break the tests.)
 | `lateMaxMinutes` | 60 | Breaking bedtime, up to this much later. |
 | `caughtDistance` | 6 | You see him break a rule from this close. |
 
+## The body (ChildBody.lua)
+
+In `shared/COA/domain/ChildBody.lua`.
+
+| Setting | Default | What it does |
+|---|---|---|
+| `enabled` | `true` | Child-sized; `false` draws an adult-sized child. |
+| `size` | 0.78 | The whole body next to an adult's, clothes included. |
+| `bones` | `Bip01_Head` 1.15 | Extra scale by bone, with all that is attached to it. |
+| `looks` | `boy`, `girl` | Hair styles, skin, voice and starting clothes for each; one of each list is picked. |
+
+Size applies when a child is spawned or loaded; looks when spawned.
+
 Times are in milliseconds of real time unless they say hours.

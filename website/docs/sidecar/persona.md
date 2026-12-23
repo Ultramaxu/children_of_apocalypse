@@ -6,7 +6,7 @@ title: The persona
 # The persona
 
 The persona file says who the child is. The default is
-`sidecar/persona/child.md`: **Theo, ten**, found hiding in a laundromat three
+`sidecar/persona/child.md`: **Theo** (a son) or **Maya** (a daughter), ten, found hiding in a laundromat three
 weeks after the world ended. Write your own and pass it with
 `--persona FILE`.
 
@@ -17,7 +17,9 @@ happened to him, how he comes across, what is underneath, how he talks. The
 default has sections for each; keep them short and concrete.
 
 **His name** is taken from the line `Your name is <Name>.`: the game shows
-it, gives it to his body, and writes it in the chat log. Keep that line.
+it, gives it to his body, and writes it in the chat log. Keep that line. A
+name written there is used for a son and a daughter alike; with
+`{child_name}` each has their own.
 
 ## Placeholders
 
@@ -28,6 +30,8 @@ These are filled from the game when it starts (once per game session):
 | `{town}` | The town where this save started (the nearest spawn region) | `a small town` |
 | `{player_first_name}` | Your character's first name | `the adult` |
 | `{player_name}` | Your character's full name | `the adult` |
+| `{child_name}` | `Theo` for a son, `Maya` for a daughter | `Theo` |
+| `{boy_or_girl}` | `boy` or `girl`, as you chose in the game | `boy` |
 
 An unknown `{placeholder}` is left as it is.
 

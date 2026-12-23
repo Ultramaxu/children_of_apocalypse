@@ -1,47 +1,65 @@
 -- COA/domain/ChildBody.lua
--- The child's body proportions: how long each bone is next to an adult's.
--- The game's human animations set every bone's offset from its parent, so
--- Java (Proportions.java) scales those offsets each frame before drawing:
--- every animation, vanilla or modded, then plays on a shorter skeleton.
+-- The child's body: a child's size, and a look for a son and a daughter.
 --
--- A factor of 0.8 makes the bone 80% of the adult's length. Bones not listed
--- use the default. Takes effect when his body is taken or loaded
--- (PZBody:take, PZBody:adoptLoaded).
+-- Size: Java (Proportions.java) scales the skeleton each frame before it is
+-- drawn. A bone's scale carries everything attached to it, so body, clothes,
+-- hair and what he or she holds shrink together, with every animation.
 --
--- Only the skeleton changes: his mesh and clothes are still adult-shaped, so
--- adult-sized pieces sit on shorter bones until he has a body of his own.
+-- Looks: until there is a child's mesh of our own, both wear the game's male
+-- body, the flat-chested one: the female body has a grown woman's figure. A
+-- daughter's skin, hair, voice and name make her a girl. Both start out in
+-- loose clothes with their own mesh (hoodie, jeans), which hide the adult
+-- muscles.
+--
+-- Takes effect: size when the body is spawned or loaded, looks when spawned.
 
 COA = COA or {}
 COA.Domain = COA.Domain or {}
 
+local TOPS = { "Base.HoodieDOWN_WhiteTINT" }
+local TROUSERS = { "Base.Trousers_Denim", "Base.Trousers_JeanBaggy" }
+local TRAINERS = { "Base.Shoes_BlueTrainers", "Base.Shoes_RedTrainers" }
+
 local ChildBody = {
-  enabled = true,
-  default = 0.8,
-  bones = {
-    Bip01 = 0.79,            -- the root: hip height above the ground
-    Bip01_Spine = 0.82,
-    Bip01_Spine1 = 0.82,
-    Bip01_Neck = 0.82,
-    Bip01_Head = 0.80,
-    Bip01_L_Clavicle = 0.80,
-    Bip01_R_Clavicle = 0.80,
-    Bip01_L_UpperArm = 0.78,
-    Bip01_R_UpperArm = 0.78,
-    Bip01_L_Forearm = 0.78,
-    Bip01_R_Forearm = 0.78,
-    Bip01_L_Hand = 0.78,
-    Bip01_R_Hand = 0.78,
-    Bip01_L_Thigh = 0.82,
-    Bip01_R_Thigh = 0.82,
-    Bip01_L_Calf = 0.78,
-    Bip01_R_Calf = 0.78,
-    Bip01_L_Foot = 0.78,
-    Bip01_R_Foot = 0.78,
-    Bip01_L_Toe0 = 0.84,
-    Bip01_R_Toe0 = 0.84,
-    Translation_Data = 1,    -- root motion: how far he has walked, not a length
+  enabled = true,       -- child-sized (false: drawn as big as an adult)
+  size = 0.78,          -- the whole body, next to an adult's
+  bones = {             -- on top of that, by bone
+    Bip01_Head = 1.15,  -- children's heads are big for their bodies
   },
+
+  DEFAULT_SEX = "boy",  -- saves from before the choice
+
+  -- hair: styles of the male body (media/hairStyles/hairStyles.xml), one picked.
+  -- skin: textures in media/textures/Body, %d a skin tone, 1..skinTones.
+  -- clothes: for each piece, items to pick one from.
+  looks = {
+    boy = {
+      hair = { "Messy", "Short", "LeftParting", "RightParting", "CentreParting" },
+      skin = "MaleBody0%d",
+      voice = "VoiceMale",
+      clothes = { { "Base.Boxers_White" }, { "Base.Socks_Ankle" }, { "Base.Tshirt_DefaultTEXTURE_TINT" },
+                  TROUSERS, TOPS, TRAINERS },
+    },
+    girl = {
+      hair = { "PonyTail", "PonyTailBraids", "LongBraids", "Braids", "CentrePartingLong" },
+      skin = "FemaleBody0%d",
+      voice = "VoiceFemale",
+      clothes = { { "Base.Boxers_White" }, { "Base.Socks_Ankle" }, { "Base.Tshirt_DefaultTEXTURE_TINT" },
+                  TROUSERS, TOPS, TRAINERS },
+    },
+  },
+  skinTones = 5,
 }
+
+-- "boy" or "girl"; anything else is the default.
+function ChildBody.sexOr(sex)
+  return sex and ChildBody.looks[sex] and sex or ChildBody.DEFAULT_SEX
+end
+
+-- One entry of a list. random: function() -> 0..1.
+function ChildBody.pick(list, random)
+  return list[math.min(#list, math.floor(random() * #list) + 1)]
+end
 
 COA.Domain.ChildBody = ChildBody
 return ChildBody

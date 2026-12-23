@@ -12,7 +12,8 @@ COADebugPanel = ISCollapsableWindow:derive("COADebugPanel")
 local mark = nil -- a spot for "Go to mark", set with "Mark this spot"
 
 local BUTTONS = {
-  { "Spawn child next to me", function() COA.Child.spawn() end },
+  { "Spawn a son next to me",      function() COA.Child.spawn("boy") end },
+  { "Spawn a daughter next to me", function() COA.Child.spawn("girl") end },
   { "Follow me",              function() COA.Child.follow() end },
   { "Stay here",              function() COA.Child.stay() end },
   { "Mark this spot",         function()

@@ -11,7 +11,7 @@ Right-click anywhere in the world and choose **COA debug panel**.
 
 | Button | Does |
 |---|---|
-| **Spawn child next to me** | A child appears beside you and follows you. |
+| **Spawn a son next to me** / **Spawn a daughter next to me** | Your child appears beside you and follows you. |
 | **Follow me** / **Stay here** | His orders. |
 | **Mark this spot** / **Go to mark** | Remembers the tile you stand on; sends him there (he stays when he arrives). |
 | **Sit** / **Hide (crouch)** | His orders. |

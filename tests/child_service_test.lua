@@ -24,7 +24,12 @@ local function fakeBody(o)
   o = o or {}
   local b = { present = o.present or false, loaded = o.loaded or false, applied = {}, said = {}, calls = {} }
   function b:exists() return self.present end
-  function b:spawnNearPlayer() table.insert(self.calls, "spawn"); self.present = true; return true end
+  function b:spawnNearPlayer(sex)
+    table.insert(self.calls, "spawn")
+    if o.noRoom then return false end
+    self.present, self.sex = true, sex
+    return true
+  end
   function b:adoptLoaded()
     table.insert(self.calls, "adopt")
     if self.loaded then self.present = true end
@@ -43,6 +48,7 @@ local function fakeStore(saved, mood)
   function s:saveOrders(o) self.orders = o; self.saves = self.saves + 1 end
   function s:loadMood() return self.mood end
   function s:saveMood(m) self.mood = m end
+  function s:saveSex(sex) self.sex = sex end
   return s
 end
 
@@ -64,6 +70,30 @@ describe("ChildService", function()
     local s, p = service()
     s:tick()
     eq(#p.body.applied, 0)
+  end)
+
+  it("spawns the son or daughter the player asked for, and keeps which", function()
+    for _, sex in ipairs({ "boy", "girl" }) do
+      local sent = {}
+      local s, p = service()
+      s.events = { emit = function(_, type, data) sent[type] = data end }
+      s:spawn(sex)
+      eq(p.body.sex, sex, "the body")
+      eq(p.store.sex, sex, "the save")
+      eq(sent.child_spawned, { child_sex = sex }, "the mind is told")
+    end
+  end)
+
+  it("spawns the default child when not told which", function()
+    local s, p = service()
+    s:spawn()
+    eq(p.body.sex, require("COA/domain/ChildBody").DEFAULT_SEX)
+  end)
+
+  it("keeps the save's child when the body could not be made", function()
+    local s, p = service({ body = fakeBody({ noRoom = true }) })
+    s:spawn("girl")
+    eq(p.store.sex, nil)
   end)
 
   it("spawns a child that follows the player", function()

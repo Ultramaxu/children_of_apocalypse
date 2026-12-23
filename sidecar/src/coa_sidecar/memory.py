@@ -13,6 +13,7 @@ One Memory per save (the game's save_id), saved as a ChildMemory record
 - long_ago: when episodes pile up, the oldest are folded into this one
   summary; folded keeps them (out of the prompt), so an older save than
   long_ago can rebuild it from the ones before the save.
+- child_sex: whose memories these are, a son's ("boy") or a daughter's ("girl").
 - died_at: when he died, if he did (a save from before brings him back).
 
 Everything is stamped with the game's world hours, so reloading an older save
@@ -65,6 +66,7 @@ class Memory:
     long_ago: Episode | None = None
     folded: list[Episode] = field(default_factory=list)
     died_at: float | None = None
+    child_sex: str = "boy"
 
     def forget_after(self, hours: float) -> int:
         """An older save was loaded: drop what is stamped after it. Returns how much."""
@@ -122,6 +124,7 @@ class Memory:
             long_ago=Episode(**spec["long_ago"]) if spec.get("long_ago") else None,  # likewise
             folded=[Episode(**e) for e in spec.get("folded", [])],  # likewise
             died_at=spec.get("died_at"),
+            child_sex=spec.get("child_sex", "boy"),  # likewise; a son before the choice
         )
 
 
@@ -133,7 +136,7 @@ class MemoryStore(Protocol):
     def save(self, save_id: str, memory: Memory) -> None: ...
 
     def archive(self, save_id: str) -> None:
-        """Keep the save's memory aside (he died; a new child starts afresh)."""
+        """Keep the save's memory aside (another child starts afresh)."""
         ...
 
 

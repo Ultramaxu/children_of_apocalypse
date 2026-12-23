@@ -22,8 +22,7 @@ import zombie.core.skinnedmodel.model.SkinningData;
  * AnimationPlayer.updateModelTransforms.
  *
  * Clothes, hair and the body share the character's AnimationPlayer, so they
- * all follow the shorter bones. Each mesh is skinned against its own rest
- * pose, though, so an adult-shaped mesh keeps adult-sized pieces.
+ * all shrink together, and adult clothes keep fitting.
  *
  * Methods called from patches are public: patch code is inlined into game
  * classes in other packages.
@@ -79,7 +78,7 @@ public final class ChildBodies {
         return Optional.ofNullable(proportions.get(character)).map(p -> p.shrink(new PlayerBones(player)));
     }
 
-    /** On leaving updateModelTransforms: the adult offsets back, for the next frame's blend. */
+    /** On leaving updateModelTransforms: the adult scales back, for the next frame's blend. */
     public static void restore(Object animationPlayer, Optional<Proportions.Shrunk> shrunk) {
         if (shrunk.isPresent() && animationPlayer instanceof AnimationPlayer player) {
             shrunk.get().restore(new PlayerBones(player));
@@ -107,21 +106,18 @@ public final class ChildBodies {
             return skinning.getBoneAt(i).name;
         }
 
-        @Override public void position(int i, float[] out) {
+        @Override public void scale(int i, float[] out) {
             player.getBoneTransformAt(i).getPRS(pos, rot, scale);
-            out[0] = pos.x;
-            out[1] = pos.y;
-            out[2] = pos.z;
+            out[0] = scale.x;
+            out[1] = scale.y;
+            out[2] = scale.z;
         }
 
-        /**
-         * Through set(pos, rot, scale): BoneTransform.setPosition leaves the
-         * cached matrix as it was, and updateModelTransforms reads the matrix.
-         */
-        @Override public void setPosition(int i, float x, float y, float z) {
+        /** set(pos, rot, scale) also marks the cached matrix stale; updateModelTransforms reads the matrix. */
+        @Override public void setScale(int i, float x, float y, float z) {
             BoneTransform t = player.getBoneTransformAt(i);
             t.getPRS(pos, rot, scale);
-            pos.set(x, y, z);
+            scale.set(x, y, z);
             t.set(pos, rot, scale);
         }
     }

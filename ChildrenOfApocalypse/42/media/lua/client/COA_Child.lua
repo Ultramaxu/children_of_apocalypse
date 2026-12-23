@@ -4,7 +4,7 @@
 -- domain (COA/domain/Child), PZ details in the adapters (COA/adapters/*).
 --
 -- COA.Child is the API for the debug panel, and later the mind:
---   spawn() despawn() follow() stay() sit() hide() goTo(x, y, z) say(text) nextTemplate()
+--   spawn("boy" | "girl") despawn() follow() stay() sit() hide() goTo(x, y, z) say(text) nextTemplate()
 
 require "COA/app/ChildService"
 require "COA/domain/Templates"
@@ -54,7 +54,7 @@ local function try(label, fn)
   return ok
 end
 
-function C.spawn() try("spawn", function() service:spawn() end) end
+function C.spawn(sex) try("spawn", function() service:spawn(sex) end) end
 function C.despawn() try("despawn", function() service:despawn() end) end
 function C.follow() try("follow", function() service:order({ kind = "follow" }) end) end
 function C.stay() try("stay", function() service:order({ kind = "stay" }) end) end
@@ -162,7 +162,7 @@ end
 -- mind's memories in step with the save), and what the persona needs.
 function C.context()
   local id = store:identity()
-  local context = { save_id = id.saveId }
+  local context = { save_id = id.saveId, child_sex = id.sex } -- sex: nil until a child was spawned
   pcall(function()
     local d = getPlayer():getDescriptor()
     context.player_first_name = d:getForename()

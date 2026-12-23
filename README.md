@@ -166,7 +166,7 @@ restarted mid-game.
       models (e.g. Ollama) later (`llm.py` port; `adapters/claude.py`:
       Claude Sonnet 5.5, low effort, prompt caching)
 - [x] A persona file: name, age, personality, backstory, way of speaking
-      (`sidecar/persona/child.md`: Theo, ten)
+      (`sidecar/persona/child.md`: Theo or Maya, ten)
 - [ ] A state snapshot sent with every request: time, weather, his needs and
       mood, where you are, nearby danger, home set or not
 - [ ] Tool use: the LLM answers by calling `say`, `follow`, `stay`,

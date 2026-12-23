@@ -65,9 +65,9 @@ public class Patches {
     }
 
     /**
-     * A child's proportions (ChildBodies, Proportions): the bones' offsets
-     * are shrunk just before updateModelTransforms chains them into the
-     * skeleton, and put back after, because the next frame blends with them.
+     * A child's proportions (ChildBodies, Proportions): the bones are scaled
+     * just before updateModelTransforms chains them into the skeleton, and
+     * put back after, because the next frame blends with them.
      * The skin transforms (UpdateSkinTransforms) come after and use the
      * shrunk skeleton.
      */
@@ -93,6 +93,15 @@ public class Patches {
             } catch (Throwable t) {
                 Patches.adviceError("ChildProportions exit", t);
             }
+        }
+    }
+
+    /** Beards (and hair) grow over time on local players; our children's do not. */
+    @Patch(className = "zombie.characters.IsoGameCharacter", methodName = "updateBeardAndHair")
+    public static class NoBeardGrowth {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter(@Patch.This Object self) {
+            return Patches.skipForNpc(self, "NoBeardGrowth");
         }
     }
 
