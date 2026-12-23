@@ -62,7 +62,7 @@ def test_the_mind_takes_everything_the_game_sends():
 # What Claude calls each tool with, and the game's answer: the known places and
 # the house rule are those of the game's own example.
 CALLS = [
-    ("say", {"text": 'I\'m "fine".'}), ("follow", {}), ("stay_here", {}), ("hide", {}), ("eat", {}), ("drink", {}),
+    ("say", {"text": 'I\'m "fine".'}), ("follow", {}), ("stay_here", {}), ("hide", {}), ("eat", {}), ("drink", {}), ("treat_player", {"part": "Neck"}), ("treat_player", {}),
     ("remember", {"text": "We go north."}),
     ("set_home", {"place": "here", "name": "home"}), ("go_home", {}),
     ("avoid_area", {"place": "note:1", "name": "the shed", "radius": 15}), ("forget_area", {"name": "the shed"}),

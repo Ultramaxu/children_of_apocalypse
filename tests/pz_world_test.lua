@@ -74,9 +74,12 @@ describe("PZWorld: the player's wounds, blood and drink", function()
     BloodBodyPartType = { MAX = PARTS[3], FromIndex = function(i) return PARTS[i] end },
     CharacterStat = { INTOXICATION = "intoxication" },
   }
-  local function part(i, bleeding, bitten, bandaged)
-    return { getType = function() return i end, getIndex = function() return i end, bleeding = function() return bleeding end,
+  local function no() return false end
+  local function part(i, bleeding, bitten, bandaged, other)
+    local p = { scratched = no, isCut = no, deepWounded = no, isBurnt = no, getType = function() return i end, getIndex = function() return i end, bleeding = function() return bleeding end,
              bitten = function() return bitten end, bandaged = function() return bandaged end }
+    if other then p[other] = function() return true end end
+    return p
   end
   -- Clothes over a part, with a hole or not, and that much blood on all of it.
   local function clothes(location, over, hole, blood, o)
@@ -99,10 +102,27 @@ describe("PZWorld: the player's wounds, blood and drink", function()
     return r
   end
 
+  it("a scratch, a cut, a deep wound or a burn too", function()
+    for _, kind in ipairs({ "scratched", "isCut", "deepWounded", "isBurnt" }) do
+      eq(read(player({ part(HAND, false, false, false, kind) }, {}, {})).wounds,
+         { { part = "Left Hand", index = HAND, bleeding = false, bitten = false, bandaged = false, covered = false } }, kind)
+    end
+  end)
+
+  it("his own wounds, read again at most every half second", function()
+    local world, wounds = PZWorld.new(), nil
+    with(GAME, function()
+      wounds = world:ownWounds(player({ part(NECK, true, false, false) }, {}, {}), 0)
+      eq(world:ownWounds(player({}, {}, {}), 499), wounds)
+      eq(world:ownWounds(player({}, {}, {}), 500), {})
+    end)
+    eq({ wounds[1].part, wounds[1].index }, { "Neck", NECK })
+  end)
+
   it("what bleeds or is bitten, bandaged or not", function()
     eq(read(player({ part(HAND, true, false, true), part(NECK, false, true, false), part(HEAD, false, false, false) }, {}, {})).wounds,
-       { { part = "Left Hand", bleeding = true, bitten = false, bandaged = true, covered = false },
-         { part = "Neck", bleeding = false, bitten = true, bandaged = false, covered = false } })
+       { { part = "Left Hand", index = HAND, bleeding = true, bitten = false, bandaged = true, covered = false },
+         { part = "Neck", index = NECK, bleeding = false, bitten = true, bandaged = false, covered = false } })
   end)
 
   it("covered by clothes, unless there is a hole; bandages and wounds are not clothes", function()
@@ -196,5 +216,66 @@ describe("PZWorld: dead bodies", function()
       eq(world:bodies(npc, 1), both)
       eq(world:bodies(npc, 5000), {})
     end)
+  end)
+end)
+
+describe("PZWorld: first aid", function()
+  local PZWorld = (require "COA/adapters/PZWorld")
+
+  local function bandage(id, power, o)
+    o = o or {}
+    return { getID = function() return id end, getDisplayName = function() return "Bandage" end, getBandagePower = function() return power end,
+             getType = function() return o.type or "Bandage" end, isFavorite = function() return o.favorite == true end,
+             isEquipped = function() return o.equipped == true end }
+  end
+  local function carrying(...)
+    local items = { ... }
+    return { getInventory = function()
+      return { getAllEvalRecurse = function(_, fn)
+        local out = {}
+        for _, i in ipairs(items) do if fn(i) then out[#out + 1] = i end end
+        return list(out)
+      end }
+    end }
+  end
+
+  it("the clean bandages on him and on the player; not favorites, nor what is worn", function()
+    local him = carrying(bandage(1, 2), bandage(2, 0), bandage(3, 2, { type = "RippedSheetsDirty" }))
+    local you = carrying(bandage(4, 3), bandage(5, 3, { favorite = true }), bandage(6, 1, { equipped = true }))
+    with({}, function()
+      local world = PZWorld.new()
+      local kit = { his = { { id = 1, name = "Bandage", power = 2 } }, yours = { { id = 4, name = "Bandage", power = 3 } } }
+      eq(world:firstAid(him, you, 0), kit)
+      eq(world:firstAid(carrying(), carrying(), 999), kit, "not read again every tick")
+      eq(world:firstAid(carrying(), carrying(), 1000), { his = {}, yours = {} })
+    end)
+  end)
+
+  it("cared for: while his health window is open, or an action of the player's is on him", function()
+    local npc, player, window, queue = {}, {}, nil, {}
+    local function cared()
+      local r
+      with({ getPlayer = function() return player end,
+             ISMedicalCheckAction = { getHealthWindowForPlayer = function(who) return who == npc and window or nil end },
+             ISTimedActionQueue = { queues = { [player] = { queue = queue } } } }, function() r = PZWorld.new():cared(npc) end)
+      return r
+    end
+    eq(cared(), false)
+    queue[1], queue[2] = { otherPlayer = player }, { otherPlayer = npc }
+    eq(cared(), true, "queued")
+    queue[2] = nil
+    eq(cared(), false, "on someone else")
+    local open = true
+    window = { getIsVisible = function() return open end, nested = { otherPlayer = player } }
+    eq(cared(), true, "the window")
+    window.nested.otherPlayer = nil
+    eq(cared(), false, "vanilla took it down: one of you moved")
+    window.nested.otherPlayer, open = player, false
+    eq(cared(), false, "closed")
+  end)
+
+  it("the player has done nothing yet: no queue", function()
+    with({ getPlayer = function() return {} end, ISMedicalCheckAction = { getHealthWindowForPlayer = function() end },
+           ISTimedActionQueue = { queues = {} } }, function() eq(PZWorld.new():cared({}), false) end)
   end)
 end)

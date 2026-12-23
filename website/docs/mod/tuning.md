@@ -27,6 +27,7 @@ these values, so tuning them does not break the tests.)
 | `eatAtHunger` / `drinkAtThirst` | 0.25 / 0.2 | The game's hunger and thirst (0 is full) at which he eats or drinks. |
 | `eatPortion` / `drinkPortion` | 1 / 0.5 | How much of the food / of the container. |
 | `consumeCooldownMs` | 60000 | Eats (and drinks) at most this often. |
+| `treatTiles` / `treatTries` / `treatGiveUpMs` / `treatSettleMs` | 2.2 / 3 / 30000 / 1500 | He bandages you from this close; tries this often when cut short; gives up when not there by then; how long after his hands stop he takes it as cut short. |
 | `manyZombies` / `manyZombiesRange` / `manyZombiesRearm` | 10 / 20 / 5 | "Many zombies": more than this many within this many tiles; again once down to this. |
 | `hurtMinDrop` / `hurtCooldownMs` | 5 / 60000 | Health lost that counts as hurt; told at most this often. |
 | `absenceTiles` / `absenceHours` / `backTiles` | 40 / 2 / 10 | "You came back": farther than this, this long (game hours), then this close. |

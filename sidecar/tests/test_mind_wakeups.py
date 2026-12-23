@@ -173,6 +173,7 @@ def test_a_tone_this_side_does_not_know_is_left_out():
 
 REMARKS = {"belongings": {"given": ["Hat"]}, "player_armed": {"weapon": "Axe"}, "player_outfit": {"put_on": ["Hat"]},
            "player_wounded": {"where": ["Head"]}, "player_bloody": {"amount": "some"}, "player_drunk": {"level": "tipsy"},
+           "treated_player": {"outcome": "done", "where": "Neck"}, "was_treated": {"where": ["Neck"]},
            "own_needs": {"need": "hungry"}, "bodies_near": {"count": 1}, "weather": {"what": "rain"}}
 
 
@@ -224,6 +225,23 @@ def test_what_he_notices_of_the_player_and_around_him():
         assert text == f"{note} {IF_YOU_LIKE} {TONES['calm']}", kind
 
 
+def test_how_first_aid_went():
+    cases = [
+        ("treated_player", {"outcome": "done", "where": "Neck"}, "You have just bandaged Bob: Neck."),
+        ("treated_player", {"outcome": "no_wound"}, "You wanted to bandage Bob, but you see no wound that needs it."),
+        ("treated_player", {"outcome": "no_bandage", "where": "Neck"},
+         "You wanted to bandage Bob (Neck), but neither of you has a clean bandage."),
+        ("treated_player", {"outcome": "scared"}, "You wanted to bandage Bob, but you are too scared to."),
+        ("treated_player", {"outcome": "gave_up", "where": "Neck"},
+         "You wanted to bandage Bob (Neck), but could not: they moved, or you could not get to them."),
+        ("was_treated", {"where": ["Head", "Neck"]}, "Bob has just bandaged you: Head, Neck."),
+    ]
+    for kind, data, note in cases:
+        text, m = noticed(kind, {**data, "tone": "uneasy"})
+        assert text == f"{note} {IF_YOU_LIKE} {TONES['uneasy']}", (kind, data)
+        assert m.budget.status(10.0)["remarks_this_hour"] == 1, "not urgent"
+
+
 def test_a_bite_on_the_player_is_urgent():
     text, m = noticed("player_bitten", {"where": ["Neck"]})
     assert text == "You see a bite on Bob: Neck. You know what a bite can mean."
@@ -240,6 +258,8 @@ def test_over_the_budget_the_line_is_the_one_for_what_it_is():
                             ("weather", {"what": "thunder"}, "weather_thunder_calm"),
                             ("player_wounded", {"where": ["Head"]}, "playerWounded_calm"),
                             ("player_bloody", {"amount": "lots"}, "playerBloody_calm"),
+                            ("treated_player", {"outcome": "no_bandage"}, "treatedPlayer_no_bandage_calm"),
+                            ("was_treated", {"where": ["Head"]}, "wasTreated_calm"),
                             ("bodies_near", {"count": 2}, "bodiesNear_calm")]:
         assert m.handle(wake(kind, {**data, "tone": "calm"})) == [Command("say_line", {"key": key, "vars": {}})]
 

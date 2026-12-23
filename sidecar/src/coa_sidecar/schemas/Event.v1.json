@@ -66,6 +66,14 @@
       "then": {"properties": {"data": {"$ref": "#/$defs/player_bitten"}}}
     },
     {
+      "if": {"properties": {"type": {"const": "treated_player"}}},
+      "then": {"properties": {"data": {"$ref": "#/$defs/treated_player"}}}
+    },
+    {
+      "if": {"properties": {"type": {"const": "was_treated"}}},
+      "then": {"properties": {"data": {"$ref": "#/$defs/was_treated"}}}
+    },
+    {
       "if": {"properties": {"type": {"const": "player_wounded"}}},
       "then": {"properties": {"data": {"$ref": "#/$defs/player_wounded"}}}
     },
@@ -168,6 +176,7 @@
           "type": "object",
           "properties": {"wearing": {"$ref": "#/$defs/names"}, "holding": {"type": "string"}}
         },
+        "first_aid": {"$ref": "#/$defs/first_aid"},
         "home_activity": {"type": "string"},
         "willingness": {"$ref": "#/$defs/measure"},
         "house_rules": {
@@ -307,6 +316,32 @@
       "type": "object",
       "required": ["where"],
       "properties": {"where": {"$ref": "#/$defs/names"}}
+    },
+    "first_aid": {
+      "description": "Wounds, as body parts and what is seen of them (Neck (bitten, bleeding)), and how many clean bandages each has. player_wounds: only those the child sees; left out when the player is out of sight.",
+      "type": "object",
+      "required": ["your_wounds", "your_bandages", "player_bandages"],
+      "properties": {
+        "your_wounds": {"$ref": "#/$defs/names"},
+        "player_wounds": {"$ref": "#/$defs/names"},
+        "your_bandages": {"type": "integer"},
+        "player_bandages": {"type": "integer"}
+      }
+    },
+    "treated_player": {
+      "type": "object",
+      "required": ["outcome"],
+      "properties": {
+        "outcome": {"enum": ["done", "no_wound", "no_bandage", "scared", "gave_up"]},
+        "where": {"type": "string"},
+        "tone": {"$ref": "#/$defs/tone"},
+        "minor": {"$ref": "#/$defs/minor"}
+      }
+    },
+    "was_treated": {
+      "type": "object",
+      "required": ["where"],
+      "properties": {"where": {"$ref": "#/$defs/names"}, "tone": {"$ref": "#/$defs/tone"}, "minor": {"$ref": "#/$defs/minor"}}
     },
     "player_wounded": {
       "type": "object",

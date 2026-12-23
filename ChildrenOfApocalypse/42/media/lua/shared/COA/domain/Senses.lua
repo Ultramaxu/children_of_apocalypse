@@ -3,7 +3,7 @@
 --
 -- A sense (COA/domain/senses/*) tells what is different from what he last took
 -- in: the player armed, dressed otherwise, bleeding, bloody or drunk; his own
--- things and needs; the weather, bodies about. Whether
+-- things and needs; first aid, given or had; the weather, bodies about. Whether
 -- he says something about it, and how, is up to his alert: his behaviour turns
 -- it into a tone (Base:tone: "calm" | "uneasy" | "scared" | "panicked", or nil:
 -- busy, not now), and his config has the rest, for each sense:
@@ -32,6 +32,8 @@
 --   accept(seen, w)  he has taken it in: it is no longer different
 
 require "COA/domain/Sight"
+require "COA/domain/senses/TreatedPlayer"
+require "COA/domain/senses/WasTreated"
 require "COA/domain/senses/PlayerWounded"
 require "COA/domain/senses/PlayerBloody"
 require "COA/domain/senses/BelongingsChanged"
@@ -48,7 +50,7 @@ local Senses = {}
 
 -- In order: the first with something to say goes first, the minor ones last.
 Senses.LIST = {
-  All.PlayerWounded, All.PlayerBloody, All.BelongingsChanged, All.PlayerDrunk, All.OwnNeeds, All.BodiesNear,
+  All.TreatedPlayer, All.WasTreated, All.PlayerWounded, All.PlayerBloody, All.BelongingsChanged, All.PlayerDrunk, All.OwnNeeds, All.BodiesNear,
   All.PlayerArmed, All.PlayerOutfit, All.Weather,
 }
 
@@ -130,6 +132,11 @@ end
 -- The player changed what he has on him (COA/domain/senses/BelongingsChanged).
 function Senses.belongingsChanged(s, what, item)
   All.BelongingsChanged.changed(s.of.belongings.seen, what, item)
+end
+
+-- How treating the player went (COA/domain/senses/TreatedPlayer): { outcome, where? }.
+function Senses.treated(s, data)
+  s.of.treated_player.seen.news = data
 end
 
 -- How the player looked when he last saw them: { wearing = names, holding =

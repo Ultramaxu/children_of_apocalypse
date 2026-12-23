@@ -11,7 +11,7 @@
 -- catch up, getting unstuck, climbing through a window.
 --
 -- Each tick runs the behaviour's tree (COA/domain/bt/BT.lua). The basic tree:
---   priority { orders: switch on the kind of orders -> follow | stay | sit | hide | goto }
+--   priority { care (behaviors/Care), orders: switch on the kind of orders -> follow | stay | sit | hide | goto }
 -- A template extends it and overrides only what it changes:
 --   local Mine = Base:extend({ name = "mine", config = { ... } })
 --   function Mine:buildTree() ... end       -- e.g. a danger branch above the orders
@@ -27,6 +27,7 @@ require "COA/domain/Geo"
 require "COA/domain/Mood"
 require "COA/domain/Lines"
 require "COA/domain/bt/BT"
+require "COA/domain/behaviors/Care"
 local Geo = COA.Domain.Geo
 local Mood = COA.Domain.Mood
 local Lines = COA.Domain.Lines
@@ -35,6 +36,7 @@ local BT = COA.Domain.BT
 COA.Domain.Behaviors = COA.Domain.Behaviors or {}
 
 local Base = { name = "basic" }
+for k, v in pairs(COA.Domain.Behaviors.Care) do Base[k] = v end -- first aid
 
 Base.config = {
   followStart = 3,     -- tiles: start walking after the player beyond this
@@ -56,6 +58,11 @@ Base.config = {
   eatPortion = 1,           -- ...this much of the food (1: all of it)...
   drinkPortion = 0.5,       -- ...this much of the container...
   consumeCooldownMs = 60000,-- ...at most this often, each
+  -- First aid (COA/domain/behaviors/Care)
+  treatTiles = 2.2,         -- he bandages the player from this close...
+  treatTries = 3,           -- ...at most this many times, when it is cut short (the player moved)...
+  treatSettleMs = 1500,     -- ...which he knows this long after his hands stopped...
+  treatGiveUpMs = 30000,    -- ...and gives up when he is not there by then
   -- Events that wake the mind (COA/domain/Wakeups)
   manyZombies = 10,         -- more zombies than this...
   manyZombiesRange = 20,    -- ...within this many tiles of him...
@@ -91,6 +98,10 @@ Base.config = {
   bodyAlertMax = 45,        -- ...up to this...
   bodyAlertHold = 20,       -- ...and with one in sight he does not calm down below this
   reactions = {
+    treated_player = { quietMs = 0, cooldownMs = 0, keepMs = 60000, -- you asked: he answers
+                       chance = { calm = 1, uneasy = 1, scared = 1, panicked = 1 } },
+    was_treated = { quietMs = 3000, cooldownMs = 90000, keepMs = 300000,
+                    chance = { calm = 1, uneasy = 1, scared = 0.6 } },
     player_wounded = { quietMs = 2000, cooldownMs = 90000, keepMs = 300000,
                        chance = { calm = 1, uneasy = 1, scared = 0.6 } },
     player_bloody = { quietMs = 3000, cooldownMs = 90000, keepMs = 300000,
@@ -136,6 +147,9 @@ Base.LINES = {
   playerArmed_scared = { "Stay close to me, okay?", "Please don't miss." },
   playerOutfit_calm = { "You look different.", "Did you change?", "That looks kind of funny on you." },
   playerOutfit_uneasy = { "Oh. It's just you.", "I almost didn't recognize you." },
+  wasTreated_calm = { "Thanks.", "That feels better.", "Ow. Thanks." },
+  wasTreated_uneasy = { "Thanks. Can we go now?", "It still hurts a little." },
+  wasTreated_scared = { "Am I going to be okay?", "It hurts..." },
   playerWounded_calm = { "You're bleeding.", "Does it hurt?", "You should put something on that." },
   playerWounded_uneasy = { "You're bleeding...", "That looks bad." },
   playerWounded_scared = { "You're bleeding!", "Please don't die." },
@@ -166,6 +180,19 @@ Base.LINES = {
   weather_cold_scared = { "I'm c-cold...", "I'm shivering." },
 }
 
+-- How treating the player went: the same words in every tone.
+for outcome, said in pairs({
+  done = { "There. All done.", "Is it better now?", "I did it! Don't move it too much." },
+  no_wound = { "Where does it hurt?", "I don't see anything to bandage." },
+  no_bandage = { "We don't have any bandages.", "I need something to bandage it with." },
+  scared = { "I can't! Not now!", "My hands are shaking..." },
+  gave_up = { "You have to hold still!", "I can't do it like this." },
+}) do
+  for _, tone in ipairs({ "calm", "uneasy", "scared", "panicked" }) do
+    Base.LINES["treatedPlayer_" .. outcome .. "_" .. tone] = said
+  end
+end
+
 -- A new behaviour based on this one: spec = { name, config, LINES, ... }.
 -- Its config and LINES add to (and override) this one's.
 function Base:extend(spec)
@@ -195,6 +222,7 @@ function Base:onOrder(c, o)
   c.progress = nil
   c.climbing = nil      -- the window he is climbing through after the player
   c.avoidedWindow = nil -- the window climb he decided against
+  if o.kind ~= "follow" and o.kind ~= "stay" then c.treating = nil end -- he is to go elsewhere
 end
 
 -- How panicked he is, for decisions: his own alert or the game's panic,
@@ -242,9 +270,9 @@ function Base:tree()
   return t
 end
 
--- The basic child has no reflexes: just his orders.
+-- The basic child has no reflexes: just first aid and his orders.
 function Base:buildTree()
-  return BT.priority(self.name, { self:ordersNode() })
+  return BT.priority(self.name, { self:careNode(), self:ordersNode() })
 end
 
 -- One action per kind of orders, switched on the child's current orders.

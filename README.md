@@ -60,6 +60,7 @@ media/lua/shared/COA/domain/   the child's decisions: orders + world snapshot ->
   Senses.lua, senses/          what he notices (your wounds, blood and clothes, his
                                needs, the weather, ...), and whether his alert lets
                                him remark on it; Sight.lua: what he can see
+  FirstAid.lua, behaviors/Care.lua  bandaging the player, holding still for them
   Templates.lua                templates by name
 media/lua/shared/COA/app/      ChildService: wires the domain to its ports;
                                Notices: what the player is told when loading or saving fails
@@ -72,6 +73,7 @@ media/lua/client/COA_Child.lua wiring and game events; COA.Child is the API
 media/lua/client/COA_ChildPanel.lua the player's panel (sidebar button): gauges, orders
 media/lua/client/COA_InventoryWindow.lua, COA_Belongings.lua  the inventory window, and
                                giving, taking and dressing
+media/lua/client/COA_FirstAid.lua the child's health window, and asking to be treated
 java/                          what Lua cannot reach (draw, save, input patches)
 tests/                         specs for domain and app, with fake ports
 ```
@@ -306,6 +308,9 @@ later, and he still remembers both, and acts on them.
       window: change the child's clothes, give a backpack, manage what is in
       it *(to test in the game)*. Sleep, fear and
       boredom still to do
+- [ ] First aid both ways: the child's health window, and the child bandaging
+      the player, asked or by choice *(to test in the game)*. Still to do:
+      ripping clothes for bandages, disinfecting, stitching
 - [ ] Events that wake the mind on their own (with limits): the game emits
       an event, the mind reacts with an LLM call (he says something, changes
       what he does). Built (`COA/domain/Wakeups.lua`): more than 10 zombies

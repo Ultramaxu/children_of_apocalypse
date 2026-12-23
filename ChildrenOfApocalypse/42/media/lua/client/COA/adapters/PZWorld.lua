@@ -213,16 +213,21 @@ local function coveredParts(chr)
   return covered
 end
 
--- Their wounds (COA/domain/Sight): what bleeds or is bitten. BodyPartType and
--- BloodBodyPartType have the same parts at the same index.
+-- What a bandage is for (a fracture is not).
+local function isWound(part)
+  return part:bleeding() or part:bitten() or part:scratched() or part:isCut() or part:deepWounded() or part:isBurnt()
+end
+
+-- Their wounds (COA/domain/FirstAid). BodyPartType and BloodBodyPartType have
+-- the same parts at the same index.
 local function woundsOf(chr)
   local out, parts = {}, chr:getBodyDamage():getBodyParts()
   local covered -- only looked up for a wound
   for i = 0, parts:size() - 1 do
     local part = parts:get(i)
-    if part:bleeding() or part:bitten() then
+    if isWound(part) then
       covered = covered or coveredParts(chr)
-      out[#out + 1] = { part = BodyPartType.getDisplayName(part:getType()), bleeding = part:bleeding(), bitten = part:bitten(),
+      out[#out + 1] = { part = BodyPartType.getDisplayName(part:getType()), index = part:getIndex(), bleeding = part:bleeding(), bitten = part:bitten(),
                         bandaged = part:bandaged(), covered = covered[part:getIndex()] or false }
     end
   end
@@ -255,6 +260,59 @@ function PZWorld:lookAt(p, npc, now)
     self.lookAgainAt = now + LOOK_MS
   end
   return self.look
+end
+
+-- First aid (COA/domain/FirstAid, COA/domain/behaviors/Care) ------------------
+
+function PZWorld:ownWounds(npc, now)
+  if not self.wounds or now >= self.woundsAgainAt then
+    self.wounds = self:optional("his wounds", {}, woundsOf, npc)
+    self.woundsAgainAt = now + LOOK_MS
+  end
+  return self.wounds
+end
+
+-- The clean bandages someone has on them, bags too. Not what they wear or
+-- hold, nor their favorites (the game never lets those go).
+local KIT_MS = 1000
+
+local function bandagesOf(chr)
+  local out = {}
+  local items = chr:getInventory():getAllEvalRecurse(function(item)
+    return item:getBandagePower() > 0 and not item:getType():find("Dirty", 1, true)
+      and not item:isFavorite() and not item:isEquipped()
+  end)
+  for i = 0, items:size() - 1 do
+    local item = items:get(i)
+    out[#out + 1] = { id = item:getID(), name = item:getDisplayName(), power = item:getBandagePower() }
+  end
+  return out
+end
+
+function PZWorld:firstAid(npc, p, now)
+  if not self.kit or now >= self.kitAgainAt then
+    self.kit = { his = self:optional("his bandages", {}, bandagesOf, npc),
+                 yours = self:optional("the player's bandages", {}, bandagesOf, p) }
+    self.kitAgainAt = now + KIT_MS
+  end
+  return self.kit
+end
+
+-- Is the player checking or treating him: his health window open, or an
+-- action on him under way (vanilla's have the patient in otherPlayer)? The
+-- window stays known once taken down: then it has no otherPlayer any more.
+local function caredFor(npc)
+  local window = ISMedicalCheckAction.getHealthWindowForPlayer(npc)
+  if window and window:getIsVisible() and window.nested.otherPlayer then return true end
+  local mine = ISTimedActionQueue.queues[getPlayer()]
+  for _, action in ipairs(mine and mine.queue or {}) do
+    if action.otherPlayer == npc then return true end
+  end
+  return false
+end
+
+function PZWorld:cared(npc)
+  return self:optional("whether the player treats him", false, caredFor, npc)
 end
 
 -- The weather (COA/domain/senses/Weather, COA/domain/Mood). A clap of thunder
@@ -483,7 +541,10 @@ function PZWorld:snapshot()
       thirst = statOf(npc, CharacterStat.THIRST),
       pantry = self:pantry(npc, now),
       path = self.body:currentPath(),
+      wounds = self:ownWounds(npc, now),
+      cared = self:cared(npc),
     },
+    firstAid = self:firstAid(npc, p, now),
     zombies = zombiesNear(npc),
     weather = self:weather(npc, now),
     bodies = self:bodies(npc, now),

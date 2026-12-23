@@ -28,10 +28,12 @@ The mind may also decide nothing needs saying.
 Smaller things he only remarks on when he is calm enough. His **alert** decides
 whether he says anything, and in which tone: below 15 he is calm (curious, a
 joke), from 15 uneasy (short, quiet), from 50 scared (only what matters), and
-from 80 he says nothing. In a fight, running away or asleep, nothing either.
+from 80 he says nothing (but how treating you went). In a fight, running away or asleep, nothing either.
 
 | What he notices | When exactly | Calm / uneasy / scared | His own line (no mind) |
 |---|---|---|---|
+| **How treating you went** | Bandaged, or why not. See [first aid](first-aid.md). | always / always / always | "There. All done.", "You have to hold still!" |
+| **You bandaged him** | A wound of his: once, 3 seconds after the last. | 100% / 100% / 60% | "That feels better." |
 | **You are bleeding** | A wound that bleeds, not under a bandage or clothes. | 100% / 100% / 60% | "You're bleeding." |
 | **Blood on you** | Yours or not: some, or lots. Again when there is clearly more, or after you washed. | 90% / 80% / 30% | "Is that your blood?" |
 | **You gave, took or changed his things** | Anything, clothes and bag too: once, 3 seconds after the last change. See [inventory](inventory.md). | always / always / waits | None: only the mind reacts to it. |
@@ -47,7 +49,7 @@ nothing in between. When he waits, he speaks once he is calmer, or forgets it
 after a while (a minute for small talk, 2 to 10 for the rest).
 
 After a remark, or something urgent, he makes no other for 90 seconds (your
-gifts aside). What matters goes before **small talk**, and does not wait
+gifts and treating you aside). What matters goes before **small talk**, and does not wait
 because of it.
 
 **Thunder** and **bodies** also raise his alert, by 6 for each clap and each

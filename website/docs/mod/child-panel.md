@@ -29,6 +29,8 @@ opens the **child panel**.
 | **Set home here** | The building you are standing in becomes his home (a house mark on your map). |
 | **Inventory** | Opens what he wears and carries: change his clothes, give him a backpack, take things back. See [inventory](inventory.md). |
 | **Give...** | Lists the food and drinks you carry; the one you pick goes to him. See [feeding](feeding.md). |
+| **Health** | You check his wounds: the game's health window, for him. See [first aid](first-aid.md). |
+| **Treat me** | He bandages a wound of yours, if there is a clean bandage. See [first aid](first-aid.md). |
 | **Talk (T)** | Opens the talk box. See [talking](talking.md). |
 | **Chat log** | Shows or hides the conversation. |
 

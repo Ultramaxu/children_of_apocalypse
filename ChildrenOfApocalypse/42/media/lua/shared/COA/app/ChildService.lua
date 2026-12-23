@@ -22,6 +22,7 @@
 --           (seen breaking a house rule; with no mind online he says a line),
 --           what he notices, when his alert lets him remark on it, each with
 --           the tone (COA/domain/Senses), and minor if it is small talk:
+--           treated_player { outcome, where? }, was_treated { where },
 --           player_wounded { where }, player_bloody { amount }, player_drunk { level },
 --           own_needs { need }, bodies_near { count }, weather { what },
 --           player_armed { weapon, kind }, player_outfit { put_on?, took_off? }
@@ -40,6 +41,8 @@ require "COA/domain/Wakeups"
 require "COA/domain/HouseRules"
 require "COA/domain/ChildBody"
 require "COA/domain/Senses"
+require "COA/domain/Sight"
+require "COA/domain/FirstAid"
 local Child = COA.Domain.Child -- by global: PZ's require may not return the module
 local Lines = COA.Domain.Lines
 local ChildBody = COA.Domain.ChildBody
@@ -47,6 +50,8 @@ local Places = COA.Domain.Places
 local Wakeups = COA.Domain.Wakeups
 local HouseRules = COA.Domain.HouseRules
 local Senses = COA.Domain.Senses
+local Sight = COA.Domain.Sight
+local FirstAid = COA.Domain.FirstAid
 
 COA.App = COA.App or {}
 
@@ -81,6 +86,7 @@ function ChildService:startAfresh()
   self.insideAreas = nil  -- the areas to avoid he is in (names, lower case); nil: not looked yet
   self.wakeups = Wakeups.new()
   self.senses = Senses.new()
+  self.lastSnap = nil     -- the latest world snapshot
   self.secretList = {}    -- rules he broke unseen (this game session), for the mind
 end
 
@@ -160,6 +166,20 @@ function ChildService:eatNow(kind, id)
   if self.body:exists() then self.child:eatNow(kind, id) end
 end
 
+-- Bandage a wound of the player's (Child:treatPlayer): the mind chose to, or
+-- the player asked.
+function ChildService:treatPlayer(opts)
+  if self.body:exists() then self.child:treatPlayer(opts) end
+end
+
+-- Wounds and bandages, for the mind (FirstAid.forMind); nil before his first tick.
+function ChildService:firstAid()
+  local snap = self.lastSnap
+  if not snap then return nil end
+  local sees = Sight.seesPlayer(snap, self.child.cfg)
+  return FirstAid.forMind(snap.child.wounds or {}, sees and (snap.player.wounds or {}) or nil, snap.firstAid)
+end
+
 -- The player changed what he has on him: what = "given" | "taken" | "put_on" |
 -- "took_off", item = { id, name }. Told once they are done (checkSenses).
 function ChildService:belongingsChanged(what, item)
@@ -206,6 +226,8 @@ function ChildService:passNews(snap)
       else
         self:sayLine("caught")
       end
+    elseif n.type == "treated_player" then
+      Senses.treated(self.senses, n.data) -- he tells it next tick
     elseif n.type == "encounter_over" then
       if self.mind.online() then
         self.events:emit("encounter_over", { seconds = n.data.seconds, zombies = n.data.zombies })
@@ -349,6 +371,7 @@ function ChildService:tick()
   snap.houseRules = self:houseRules()
   local home = snap.places.home
   snap.home = home and self.world.homeLayout and self.world:homeLayout(home) or nil
+  self.lastSnap = snap
   self:checkAreas(snap)
   self:checkWakeups(snap)
   self:checkSenses(snap)

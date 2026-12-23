@@ -175,6 +175,16 @@ by himself when he is scared (80+) while staying or hiding, with home within
 rejects paths through an **area to avoid**. Coming into an area to avoid
 wakes the mind (or, with none online, he says a line naming it).
 
+## First aid (every child)
+
+`behaviors/Care.lua`, mixed into Base: a branch above the orders, below the
+reflexes. `w.child.cared` (the player has his health window open, or is
+treating him): he stands still. Asked to treat the player
+(`Child:treatPlayer`): he walks up to them, bandages a wound
+(`COA/domain/FirstAid.lua`: which, and with what), and tells how it went. A
+reflex interrupts it, and he starts over after. Told to go elsewhere, he drops
+it. The bandaging itself is the game's own action, with him as the doctor.
+
 ## Eating and drinking (every child)
 
 Give him food or drink: right-click next to him ("Give Theo"), or Give on

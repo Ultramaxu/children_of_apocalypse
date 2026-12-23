@@ -100,6 +100,12 @@ TOOLS = (
               "required": ["text", "kind"], "additionalProperties": False}),
     ToolSpec("eat", "Eat some of the food you carry (see carrying in <game_state>).", NO_ARGS),
     ToolSpec("drink", "Drink some of what you carry to drink (see carrying in <game_state>).", NO_ARGS),
+    ToolSpec("treat_player", "Bandage a wound of the player's: you go to them, take a bandage from your things or "
+                             "theirs, and put it on (see first_aid in <game_state>). You will hear how it went.",
+             {"type": "object", "properties": {
+                 "part": {"type": "string", "description": "The body part, as in first_aid player_wounds, or one the "
+                                                           "player tells you of. Leave it out for the worst you see."}},
+              "required": [], "additionalProperties": False}),
     ToolSpec("drop_house_rule", "A house rule no longer holds (the player lifted it), by its id in <game_state>.",
              {"type": "object", "properties": {"id": {"type": "string", "description": "The rule's id, e.g. r1."}},
               "required": ["id"], "additionalProperties": False}),
@@ -134,6 +140,12 @@ def house_rule_problem(args: dict) -> str | None:
         return "a bedtime needs at, an hour of the day, 0 to 24"
     return None
 
+
+def treat_command(args: dict) -> Command:
+    part = str(args.get("part", "")).strip()
+    return Command("treat_player", {"part": part} if part else {})
+
+
 # Tool name -> game command (docs/protocol.md).
 TOOL_COMMANDS: dict[str, Callable[[dict], Command]] = {
     "say": lambda args: Command("say", {"text": str(args.get("text", "")).strip()}),
@@ -143,6 +155,7 @@ TOOL_COMMANDS: dict[str, Callable[[dict], Command]] = {
     "go_home": lambda args: Command("go_home"),
     "eat": lambda args: Command("eat"),
     "drink": lambda args: Command("drink"),
+    "treat_player": treat_command,
     "forget_area": lambda args: Command("unavoid", {"name": str(args.get("name", "")).strip()}),
 }
 
@@ -188,6 +201,11 @@ How to act:
   drink by yourself when hungry or thirsty (food and water in <game_state>
   are how full you are, 0 to 100); eat or drink when asked, or when you
   choose to. Nothing left: you may say you are hungry.
+- <game_state> first_aid: your wounds, those you can see on the player, and
+  how many clean bandages each of you has. When the player asks, or you see
+  them hurt and want to help, call treat_player: you do the bandaging. It
+  can't be done without a bandage. A wound you can't see is not listed: the
+  player may tell you of it, or hide it. You may be too scared, or refuse.
 - <game_state> player_look: how the player looked when you last saw them:
   what they are wearing, and the weapon they are holding, if any. You may
   mention it, not list it.
@@ -274,6 +292,22 @@ def bloody_note(data: dict, player: str) -> str:
     return f"{seen}. You don't know whose it is. {IF_YOU_LIKE}"
 
 
+# How treating the player went, after "You wanted to bandage Bob (Neck), but".
+TREATED_WORDS = {
+    "no_wound": "you see no wound that needs it",
+    "no_bandage": "neither of you has a clean bandage",
+    "scared": "you are too scared to",
+    "gave_up": "could not: they moved, or you could not get to them",
+}
+
+
+def treated_note(data: dict, player: str) -> str:
+    if data["outcome"] == "done":
+        return f"You have just bandaged {player}: {data['where']}. {IF_YOU_LIKE}"
+    where = f" ({data['where']})" if data.get("where") else ""
+    return f"You wanted to bandage {player}{where}, but {TREATED_WORDS[data['outcome']]}. {IF_YOU_LIKE}"
+
+
 # How he says it: the tone the game made of his alert (COA/domain/Senses), in words.
 TONES = {
     "calm": "You feel calm right now: you can be curious, or joke a little.",
@@ -306,6 +340,10 @@ WAKEUPS: dict[str, Wakeup] = {
                           f"{' (a gun)' if d.get('kind') == 'gun' else ''}. {IF_YOU_LIKE}",
         "playerArmed", lambda d: {"weapon": d.get("weapon") or "That"}, kind="remark"),
     "player_outfit": Wakeup(outfit_note, "playerOutfit", kind="remark"),
+    "treated_player": Wakeup(treated_note, "treatedPlayer", kind="remark", variant="outcome"),
+    "was_treated": Wakeup(
+        lambda d, player: f"{player} has just bandaged you: {', '.join(d['where'])}. {IF_YOU_LIKE}",
+        "wasTreated", kind="remark"),
     "player_wounded": Wakeup(
         lambda d, player: f"You see that {player} is bleeding: {', '.join(d['where'])}. {IF_YOU_LIKE}",
         "playerWounded", kind="remark"),

@@ -13,6 +13,7 @@
 --   ├─ bolting?               → bolt                (Reflexes: hurt-flight)
 --   ├─ fight while following? → fightTree           (Following)
 --   ├─ a zombie close?        → flee                (Reflexes)
+--   ├─ first aid              → careNode            (Base: behaviors/Care)
 --   └─ orders (Base:ordersNode)
 --      ├─ stay → at home?  → homeLifeTree           (HomeLife)
 --      │         otherwise → stay                   (Staying)
@@ -125,6 +126,7 @@ function CautiousSmart:buildTree()
       BT.action("flee",
         function(c, w, intent) me:flee(c, w, intent); return BT.RUNNING end,
         function(c) me:fleeOver(c) end)),
+    self:careNode(),
     self:ordersNode(),
   })
 end

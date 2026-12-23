@@ -64,3 +64,4 @@ COA/domain/senses/BelongingsChanged.lua | seen.changes = seen.changes + 1 | '1' 
 COA/domain/senses/BodiesNear.lua | if not seen.known[b.id] then new = new + 1 end | '+' -> '-'  # counts down, still different each time
 COA/domain/senses/BodiesNear.lua | if not seen.known[b.id] then new = new + 1 end | '1' -> '2'  # skips, still different each time
 COA/domain/senses/PlayerDrunk.lua | local drunk = w.player.drunk or 0 | '0' -> '1'  # of 100: the thresholds are far above
+COA/domain/FirstAid.lua | if wound.bleeding then return 2 end | '2' -> '3'  # only the order counts: still above a bite

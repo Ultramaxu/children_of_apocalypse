@@ -17,18 +17,21 @@
 --                seen,                              -- in his line of sight
 --                wearing = { { id, name, location, type } },  -- as COA/domain/Belongings' items
 --                weapon = nil | { name, gun, damage },  -- in hand (the game's max damage)
---                wounds = { { part, bleeding, bitten, bandaged, covered } }, -- COA/domain/Sight
+--                wounds = { { part, index, bleeding, bitten, bandaged, covered } }, -- COA/domain/FirstAid
 --                blood,                             -- on skin and clothes, 0..1
 --                drunk,                             -- the game's intoxication, 0..100
 --                lastWindow = nil | { x, y, z, north, safe, at } },
 --     child  = { x, y, z, walking, dead, panic,      -- panic: the game's (vanilla) panic
 --                hearing,                           -- tiles he hears through walls
 --                health,                            -- 0..100
+--                wounds,                            -- his, like the player's
+--                cared,                             -- the player checks or treats him now
 --                room,                              -- the room he is in (lower case), nil outside
 --                hunger, thirst,                    -- the game's, 0..1 (0: full)
 --                pantry = nil | { foods = { { id, name, rotten } }, drinks = { { id, name } } },
 --                hurt = { { source }, ... },        -- damage this tick: "zombie" | "other"
 --                path = { { x, y, z }, ... } },     -- his current path (empty: none yet)
+--     firstAid = { his, yours },                      -- bandages (COA/domain/FirstAid)
 --     weather = { thunder, raining, temperature },    -- claps since the last tick; degrees C where he is
 --     bodies = { { id, x, y, z, seen }, ... },        -- the dead near him; seen: in his line of sight
 --     places = { home, avoid },                       -- his places (COA/domain/Places)
@@ -65,6 +68,8 @@
 --     anim    = nil | "read",                        -- something to do with his hands
 --     device  = nil | { kind = "tv", x, y, z, on },  -- turn it on or off
 --     consume = nil | { kind = "eat" | "drink", id, portion }, -- that item of his, that much
+--     treat   = nil | { index, id, from },           -- bandage that wound of the player's with
+--                                                    -- that item, from = "his" | "yours"
 --     say     = nil | text }                         -- a speech bubble
 --   attempt (1, 2, 3) means "the last try got stuck": use the attempt-th best
 --   free square near the target instead of the best one.
@@ -135,6 +140,12 @@ end
 -- id: that one of his foods or drinks (none: whichever).
 function Child:eatNow(kind, id)
   self.wantNow, self.wantItem = kind, id
+end
+
+-- Bandage a wound of the player's (COA/domain/behaviors/Care). opts: { part =
+-- that one, by its name; any = true: hidden ones too, the player shows him }.
+function Child:treatPlayer(opts)
+  self.treating = { part = opts.part, any = opts.any, tries = 0 }
 end
 
 -- How likely he is to keep a house rule right now (0..1), or nil when his

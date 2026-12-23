@@ -51,7 +51,7 @@ end
 
 -- Go stand beside the child (queued, when not there yet). Returns whether
 -- the rest can be queued.
-local function approach()
+function B.approach()
   local player, npc = getPlayer(), child()
   if not npc then return false end
   if B.beside(player, npc) then return true end
@@ -157,7 +157,7 @@ function B.give(items, beside)
   local plan, refused = COA.Domain.Belongings.plan(things, list)
   if #refused > 0 then why = "tooHeavy" end
   if why then refuse(why) end
-  if #plan == 0 or not (beside or approach()) then return end
+  if #plan == 0 or not (beside or B.approach()) then return end
   for _, p in ipairs(plan) do transfer(byId[p.item.id], inventory():container(p.where)) end
 end
 
@@ -169,7 +169,7 @@ function B.wear(items)
     local ok, why = COA.Domain.Belongings.mayWear(things, inventory():describe(item))
     if ok and item:isFavorite() and not inventory():describe(item).his then ok, why = nil, "favorite" end
     if ok then
-      if ready == nil then ready = approach() end
+      if ready == nil then ready = B.approach() end
       if ready then ISTimedActionQueue.add(COADressAction:new(getPlayer(), child(), item, true)) end
     elseif why == "notClothes" then
       rest[#rest + 1] = item
@@ -181,18 +181,18 @@ function B.wear(items)
 end
 
 function B.takeOff(item)
-  if approach() then ISTimedActionQueue.add(COADressAction:new(getPlayer(), child(), item, false)) end
+  if B.approach() then ISTimedActionQueue.add(COADressAction:new(getPlayer(), child(), item, false)) end
 end
 
 -- Take these from the child.
 function B.take(items)
-  if #items == 0 or not approach() then return end
+  if #items == 0 or not B.approach() then return end
   for _, item in ipairs(items) do transfer(item, getPlayer():getInventory()) end
 end
 
 -- where: "bag" | "pockets", the child's.
 function B.pack(item, where)
-  if approach() then transfer(item, inventory():container(where)) end
+  if B.approach() then transfer(item, inventory():container(where)) end
 end
 
 -- One of Belongings.actions, on a row of the window ({ item, ids }).

@@ -211,6 +211,17 @@ local function everyEvent(game)
   snap.player.wounds = { { part = "Left Hand", bleeding = true }, { part = "Neck", bleeding = true, bitten = true } }
   service:checkWakeups(snap)                       -- his first look for bites was with none: player_bitten
   settle("player_wounded")                         -- player_wounded
+  snap.child.wounds = { { part = "Head", index = 1, bleeding = true } }
+  service:checkSenses(snap)
+  snap.child.wounds[1].bandaged = true
+  settle("was_treated")                            -- was_treated
+  snap.firstAid = { his = {}, yours = {} }
+  snap.zombies, snap.child.hurt = {}, {}           -- (or he would run)
+  service:treatPlayer({})
+  service.child:decide(snap)
+  service:passNews(snap)
+  service:checkSenses(snap)                        -- treated_player
+  service.lastSnap = snap                          -- (first_aid in the next status)
   snap.player.blood = cfg.bloodLots
   settle("player_bloody")                          -- player_bloody
   snap.player.drunk = cfg.drunkVery

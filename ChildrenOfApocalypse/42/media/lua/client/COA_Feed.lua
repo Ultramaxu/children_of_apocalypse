@@ -4,12 +4,13 @@
 -- you hand over the one you pick (COA.Belongings.give). He eats or drinks by
 -- himself when hungry or thirsty (COA/domain behaviors Base:needs). The
 -- right-click menu also opens his inventory, where anything can be given
--- (COA_InventoryWindow).
+-- (COA_InventoryWindow), and has first aid (COA_FirstAid).
 
 require "ISUI/ISContextMenu"
 require "COA/adapters/PZWorld"
 require "COA_Belongings"
 require "COA_InventoryWindow"
+require "COA_FirstAid"
 
 COA = COA or {}
 
@@ -74,4 +75,6 @@ Events.OnFillWorldObjectContextMenu.Add(function(playerNum, context, worldObject
   end
   F.addOptions(context, getSpecificPlayer(playerNum))
   context:addOption(COA.Child.name() .. "'s things", nil, COAInventoryWindow.open)
+  context:addOption("Check " .. COA.Child.name() .. "'s health", nil, COA.FirstAid.check)
+  context:addOption("Ask " .. COA.Child.name() .. " to treat me", nil, COA.FirstAid.treatMe)
 end)
