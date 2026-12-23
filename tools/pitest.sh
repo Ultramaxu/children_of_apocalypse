@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Mutation testing for the Java half's pure classes (Records, NpcFile) with Pitest.
+# Mutation testing for the Java half's pure classes (Records, NpcFile, KeptBodies, Proportions) with Pitest.
 #   tools/pitest.sh            report in java/build/pitest-report/index.html
 # The rest of the Java half talks to the game and is tried in the game, not here.
 #
@@ -68,7 +68,7 @@ run_cp="$OUT/classes,$OUT/test,$PZ_DIR/projectzomboid.jar,${tool_cp//:/,}"
 mkdir -p "$OUT/tmp"
 "$JAVA_HOME/bin/java" -Djava.io.tmpdir="$OUT/tmp" -cp "$tool_cp" org.pitest.mutationtest.commandline.MutationCoverageReport \
   --reportDir build/pitest-report \
-  --targetClasses 'childrenofapocalypse.Records,childrenofapocalypse.Records$*,childrenofapocalypse.NpcFile,childrenofapocalypse.NpcFile$*,childrenofapocalypse.Proportions,childrenofapocalypse.Proportions$*' \
+  --targetClasses 'childrenofapocalypse.Records,childrenofapocalypse.Records$*,childrenofapocalypse.NpcFile,childrenofapocalypse.NpcFile$*,childrenofapocalypse.KeptBodies,childrenofapocalypse.Proportions,childrenofapocalypse.Proportions$*' \
   --jvmArgs "-Djava.io.tmpdir=$OUT/tmp" \
   --targetTests childrenofapocalypse.PitestTests \
   --sourceDirs src \

@@ -86,7 +86,7 @@ makes no difference. All three are at 100% (equivalent changes listed, with why)
 |---|---|---|
 | Lua (domain, app, lib) | `python3 tools/mutate_lua.py` (13 s) | `tools/mutation-ignore-lua.txt` |
 | Python (sidecar) | `cd sidecar && uv run mutmut run`, then `uv run mutmut results` (30 s) | `# pragma: no mutate` in the code |
-| Java (Records, NpcFile) | `tools/pitest.sh` (Pitest; report in `java/build/pitest-report/`) | none so far |
+| Java (Records, NpcFile, KeptBodies, Proportions) | `tools/pitest.sh` (Pitest; report in `java/build/pitest-report/`) | none so far |
 
 The Lua tool is ours (no Lua mutation tool fits our test runner); config
 tables are left alone, since you tune them and the specs read them. The
@@ -109,7 +109,7 @@ run on fakes: nothing in them proves that the game behaves as we assume.
 
 | | Code | Why |
 |---|---|---|
-| **Every line** | `java/`: `NpcStore`, `NpcFile`, `Patches`, `Npcs`. `sidecar/`: `minds.py`, `memory.py`, `budget.py`. Lua: `COA/app/` | Can lose a save, break the game for the player, or spend money |
+| **Every line** | `java/`: `NpcStore`, `KeptBodies`, `NpcFile`, `Patches`, `Npcs`. `sidecar/`: `minds.py`, `memory.py`, `budget.py`. Lua: `COA/app/` | Can lose a save, break the game for the player, or spend money |
 | **The specs, then skim** | `COA/domain/` with `tests/` | Pure logic: ask whether the spec describes what you *want* |
 | **Play it** | `client/COA/adapters/`, panels and windows | Only the game can tell |
 | **When it breaks** | `Json`, `tools/`, debug panel, dev server | A mistake here is cheap or obvious |
@@ -154,9 +154,6 @@ A good order for a first read: `docs/protocol.md`, `ChildService.lua`,
 
 Found while writing this section, not fixed yet:
 
-- [ ] **A child can be lost.** `NpcStore.placePending` forgets a saved body
-      before rebuilding it. If that fails, the next save overwrites the file
-      without the child; the same if `saveOne` fails.
 - [ ] **A damaged or newer memory can stop the sidecar.** `memory.json` with an
       unknown or missing field raises a `TypeError` that `switch_save` does not
       catch (`budget.json` without `day`: a `KeyError`).

@@ -24,6 +24,7 @@ public class TestMain {
         if (registered.isEmpty()) {
             RecordsTest.register();
             NpcFileTest.register();
+            KeptBodiesTest.register();
             ProportionsTest.register();
         }
         return List.copyOf(registered);

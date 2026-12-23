@@ -8,7 +8,7 @@ import java.util.List;
 /** The NPC body file: a NpcBodies record (JSON), and the old binary file (coa/v0). */
 class NpcFileTest {
     static NpcFile.Body body(float x, byte... data) {
-        return new NpcFile.Body(x, 20.5f, 0f, data);
+        return new NpcFile.Body(x, 20.5f, 0f, 253, data);
     }
 
     static void register() {
@@ -20,6 +20,18 @@ class NpcFileTest {
             NpcFile.Body b = back.bodies().get(0);
             eq(b.x() + "," + b.y() + "," + b.z(), "10.5,20.5,0.0", "position");
             eq(java.util.Arrays.toString(b.data()), "[1, 2, -1]", "data, bytes as they were");
+        });
+        test("npc file: each body keeps the game version that wrote it", () -> {
+            // kept from an older game, next to one saved by this game
+            NpcFile.Body old = new NpcFile.Body(1f, 2f, 0f, 240, new byte[] { 1 });
+            NpcFile.Bodies back = NpcFile.decode(NpcFile.encode(new NpcFile.Bodies(253, List.of(old, body(10.5f))), 777));
+            eq(back.bodies().get(0).worldVersion(), 240, "the old one");
+            eq(back.bodies().get(1).worldVersion(), 253, "the new one");
+        });
+        test("npc file: a body from before that has the file's version", () -> {
+            String before = "{\"apiVersion\":\"coa/v1\",\"kind\":\"NpcBodies\",\"spec\":{\"worldVersion\":249,"
+                    + "\"bodies\":[{\"x\":1,\"y\":2,\"z\":0,\"data\":\"AQ==\"}]}}";
+            eq(NpcFile.decode(before).bodies().get(0).worldVersion(), 249, "world version");
         });
         test("npc file: it is a coa/v1 NpcBodies record", () -> {
             org.json.JSONObject r = new org.json.JSONObject(NpcFile.encode(new NpcFile.Bodies(253, List.of()), 777));
@@ -35,6 +47,7 @@ class NpcFileTest {
             NpcFile.Bodies bodies = NpcFile.decodeLegacy(old.array());
             eq(bodies.worldVersion(), 253, "world version");
             eq(java.util.Arrays.toString(bodies.bodies().get(0).data()), "[7, 8, 9]", "data");
+            eq(bodies.bodies().get(0).worldVersion(), 253, "the body's world version");
         });
         test("npc file: refuses a file from a newer mod", () -> {
             String newer = "{\"apiVersion\":\"coa/v9\",\"kind\":\"NpcBodies\",\"spec\":{}}";
