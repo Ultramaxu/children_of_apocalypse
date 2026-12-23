@@ -159,8 +159,8 @@ function ChildService:belongingsChanged(what, item)
 end
 
 -- What the player gave him, took and so on, once nothing changed for a
--- while: the mind hears of it (he may say something), or, with none online,
--- he says a line of his own.
+-- while: the mind hears of it, and may say something. With none online,
+-- nothing is said.
 function ChildService:tellBelongings(now)
   if #self.belongingsNews == 0 then return end
   self.belongingsAt = self.belongingsAt or now

@@ -8,6 +8,8 @@ Written from scratch. It shares no code or assets with other NPC mods.
 The daughter's body mesh (`GirlBody.x`) is made from the game's own two bodies
 by `tools/make_girl_body.py`, until there is a child's mesh of our own.
 
+**Reviewing or maintaining it:** start with [Reviewing this code](#reviewing-this-code).
+
 **How to install and play:** the docs site in [`website/`](website/) (`cd website && npm install && npm start`).
 
 ## Decisions so far
@@ -91,6 +93,91 @@ tables are left alone, since you tune them and the specs read them. The
 sidecar's log lines are not mutated. Pitest gets the Java half's own tests
 through a JUnit adapter (`java/pitest/`), so the mod and `java/build.sh test`
 stay framework-free; the rest of the Java half talks to the game.
+
+## Reviewing this code
+
+Most of this code, and its tests, were written by an AI agent (Claude Code),
+faster than anyone can read line by line. So don't review it commit by commit:
+read what exists today, closely where a mistake is expensive, lightly elsewhere.
+
+**Green tests are not a review.** The same agent wrote the code and the specs,
+so both can share a wrong idea. 100% in mutation testing means the specs notice
+when the code changes, not that the code does the right thing. The specs also
+run on fakes: nothing in them proves that the game behaves as we assume.
+
+### How closely to read what
+
+| | Code | Why |
+|---|---|---|
+| **Every line** | `java/`: `NpcStore`, `NpcFile`, `Patches`, `Npcs`. `sidecar/`: `minds.py`, `memory.py`, `budget.py`. Lua: `COA/app/` | Can lose a save, break the game for the player, or spend money |
+| **The specs, then skim** | `COA/domain/` with `tests/` | Pure logic: ask whether the spec describes what you *want* |
+| **Play it** | `client/COA/adapters/`, panels and windows | Only the game can tell |
+| **When it breaks** | `Json`, `tools/`, debug panel, dev server | A mistake here is cheap or obvious |
+
+A good order for a first read: `docs/protocol.md`, `ChildService.lua`,
+`Child.lua`, `behaviors/Base.lua`, `minds.py`, `memory.py`, `NpcStore.java`,
+`Patches.java`.
+
+### What to look for
+
+**Saves** (`NpcStore`, `NpcFile`, `PZStore`, `memory.py`, the three `Records`)
+- On every failure path: is the old file still there afterwards?
+- A changed saved shape needs a new version and a migration, or must be
+  optional on read ([docs/records.md](docs/records.md)). `Records` exists in
+  Lua, Python and Java: a rule changed in one must change in all three.
+- Is it right after loading an *older* save, and for the *next* child after
+  one died or was despawned? State kept in memory is easily forgotten here.
+
+**Game patches** (`Patches`, `Npcs`, `watchTransfers` in `PZInventory`)
+- Does it touch only our NPCs (`Npcs.isOurs`)? They share `playerIndex` 0 with
+  the real player, so a missing check changes the player's own game.
+- Is every advice body in try/catch, and cheap? Some run every frame.
+- What it assumes of the game can change with any B42 update: check these
+  first after one.
+
+**The mind** (`minds.py`, `budget.py`, `adapters/claude.py`)
+- Can anything call the LLM without `budget.allows`, or in a loop? The day's
+  cap counts calls, not money, and folding memories is never capped.
+- Model output is untrusted input: is every tool argument checked, here or in
+  the game's handler, before it changes anything?
+- Does the child still act sensibly with the sidecar off, slow or crashed?
+  Nothing urgent may wait on the LLM.
+
+**The child's logic** (`COA/domain`, `COA/app`)
+- Domain and app never call the game; adapters make no decisions.
+- Does it hold for a son *and* a daughter?
+- The child stays dressed, and underwear is never shown or handled
+  (`Belongings.lua`). Enforced in `PZInventory`, not only in the window.
+- Is it what a player would want? No test answers that one.
+
+### Known weak spots
+
+Found while writing this section, not fixed yet:
+
+- [ ] **A child can be lost.** `NpcStore.placePending` forgets a saved body
+      before rebuilding it. If that fails, the next save overwrites the file
+      without the child; the same if `saveOne` fails.
+- [ ] **A damaged or newer memory can stop the sidecar.** `memory.json` with an
+      unknown or missing field raises a `TypeError` that `switch_save` does not
+      catch (`budget.json` without `day`: a `KeyError`).
+- [ ] **A new child knows the last one's secrets.** `ChildService:forget` does
+      not clear `secretList` (house rules broken unseen).
+- [ ] **The local ports have no authentication.** Any program on the PC, and
+      possibly a web page, can post to the bridge (7124), and to the dev server
+      (7123), which runs any Lua it gets. The dev server is off unless
+      `~/Zomboid/coa_dev_server` exists: keep it off when you just play.
+
+### For each change
+
+Keep it to one feature and about 400 lines of production code, so that it can
+be read. The author, human or agent, writes in the pull request:
+
+1. what changes for the player, and what was left out on purpose;
+2. which files to read closely, and what they are least sure of;
+3. what was tried **in the game**, and what was only tested outside it.
+
+The reviewer merges when they have played it, and can explain how it works
+without looking.
 
 ## Layout
 
