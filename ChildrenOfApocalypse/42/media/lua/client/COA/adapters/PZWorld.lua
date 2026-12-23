@@ -115,7 +115,7 @@ local function roomOf(chr)
   return ok and v or nil
 end
 
--- What he can eat and drink: the food in his inventory, and containers
+-- What he can eat and drink: the food on him (his bag included), and containers
 -- holding a beverage (water, juice, ...), as the vanilla Drink menu tells
 -- them. Read at most every PANTRY_MS.
 local PANTRY_MS = 1000
@@ -129,12 +129,14 @@ end
 
 local function pantryOf(npc)
   local foods, drinks = {}, {}
-  local items = npc:getInventory():getItems()
+  local items = npc:getInventory():getAllEvalRecurse(function(item)
+    return instanceof(item, "Food") or isDrink(item)
+  end)
   for i = 0, items:size() - 1 do
     local item = items:get(i)
     if instanceof(item, "Food") then
       foods[#foods + 1] = { id = item:getID(), name = item:getDisplayName(), rotten = item:isRotten() }
-    elseif isDrink(item) then
+    else
       drinks[#drinks + 1] = { id = item:getID(), name = item:getDisplayName() }
     end
   end
@@ -150,7 +152,7 @@ function PZWorld:pantry(npc, now)
   return self.pantryData
 end
 
--- After he ate or drank: read his pantry again next tick.
+-- After he ate or drank, or was given or lost something: read his pantry again next tick.
 function PZWorld:pantryChanged()
   self.pantryAt = 0
 end

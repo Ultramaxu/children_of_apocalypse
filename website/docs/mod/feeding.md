@@ -14,8 +14,9 @@ he carries, by himself, when he needs to; you give him the food and drink.
   lists the food and drinks you carry, bags included.
 - Or **Give...** on the [child panel](child-panel.md): the same list.
 
-Pick one and it goes into his inventory (you need to be within 3 tiles). He
-thanks you, in his own words (or a line of his own with the sidecar off).
+Pick one and you hand it over (you need to be within 3 tiles): into his bag if
+he wears one, else his pockets. The [inventory window](inventory.md) does it
+too, and shows what he has left. He may thank you, in his own words (with the sidecar off he says nothing).
 
 Drinks are containers holding a beverage: water, juice, and so on (the same
 ones the vanilla Drink menu offers).

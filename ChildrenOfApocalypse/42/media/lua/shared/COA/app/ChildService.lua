@@ -20,7 +20,8 @@
 --           zombies_many, player_hurt, child_hurt, player_back; sent only
 --           while a mind is online), broke_rule { id, rule, activity, caught }
 --           (seen breaking a house rule; with no mind online he says a line),
---           given { kind, name } (the player gave him food or drink),
+--           belongings { given?, taken?, put_on?, took_off? } (what the
+--           player gave him, took, put on him or took off him; COA/domain/Belongings),
 --           encounter_over { seconds, zombies } (safe again after zombies; with
 --           no mind online he may remark on it himself)
 --   mind:  online() -> bool  (optional) is a mind there to react? If not, he
@@ -33,12 +34,14 @@ require "COA/domain/Places"
 require "COA/domain/Wakeups"
 require "COA/domain/HouseRules"
 require "COA/domain/ChildBody"
+require "COA/domain/Belongings"
 local Child = COA.Domain.Child -- by global: PZ's require may not return the module
 local Lines = COA.Domain.Lines
 local ChildBody = COA.Domain.ChildBody
 local Places = COA.Domain.Places
 local Wakeups = COA.Domain.Wakeups
 local HouseRules = COA.Domain.HouseRules
+local Belongings = COA.Domain.Belongings
 
 COA.App = COA.App or {}
 
@@ -63,11 +66,18 @@ function ChildService.new(ports, opts)
   s.template, s.random = opts.template, opts.random
   s.child = s:newChild()
   s.placesData = nil  -- loaded on first use: at file load, the save's data may not be there yet
-  s.insideAreas = nil -- the areas to avoid he is in (names, lower case); nil: not looked yet
-  s.wakeups = Wakeups.new()
   s.rulesData = nil   -- the house rules, loaded on first use (like places)
-  s.secretList = {}   -- rules he broke unseen (this game session), for the mind
+  s:startAfresh()
   return s
+end
+
+-- What is kept about one child, and not saved: the next one has none of it.
+function ChildService:startAfresh()
+  self.insideAreas = nil  -- the areas to avoid he is in (names, lower case); nil: not looked yet
+  self.wakeups = Wakeups.new()
+  self.belongingsNews = Belongings.newNews()
+  self.belongingsAt = nil -- when they last changed (the tick after); nil: just now
+  self.secretList = {}    -- rules he broke unseen (this game session), for the mind
 end
 
 -- His places (COA/domain/Places): home and areas to avoid. They belong to the
@@ -140,19 +150,29 @@ function ChildService:secrets()
   return self.secretList
 end
 
--- Eat or drink now ("eat" | "drink"): the mind told him to.
-function ChildService:eatNow(kind)
-  if self.body:exists() then self.child:eatNow(kind) end
+-- Eat or drink now ("eat" | "drink"): the mind told him to, or the player,
+-- who may say which (the item's id).
+function ChildService:eatNow(kind, id)
+  if self.body:exists() then self.child:eatNow(kind, id) end
 end
 
--- The player gave him something ({ kind = "food" | "drink", name }): the mind
--- hears of it (he may thank them), or, with none online, he thanks them.
-function ChildService:given(item)
-  if self.mind.online() then
-    self.events:emit("given", item)
-  else
-    self:sayLine("thanks")
-  end
+-- The player changed what he has on him: what = "given" | "taken" | "put_on" |
+-- "took_off", item = { id, name }. Told once they are done (tellBelongings).
+function ChildService:belongingsChanged(what, item)
+  Belongings.note(self.belongingsNews, what, item)
+  self.belongingsAt = nil
+end
+
+-- What the player gave him, took and so on, once nothing changed for a
+-- while: the mind hears of it, and may say something. With none online,
+-- nothing is said.
+function ChildService:tellBelongings(now)
+  if #self.belongingsNews == 0 then return end
+  self.belongingsAt = self.belongingsAt or now
+  if now - self.belongingsAt < Belongings.config.quietMs then return end
+  local event = Belongings.eventOf(self.belongingsNews)
+  self.belongingsNews = Belongings.newNews()
+  if event and self.mind.online() then self.events:emit("belongings", event) end
 end
 
 -- His obedience (0..1), or nil (Child:obedience).
@@ -243,6 +263,7 @@ function ChildService:forget()
   self.store:saveOrders({ kind = "none" })
   self.store:saveMood(nil)
   self.savedOrders = nil
+  self:startAfresh()
 end
 
 -- sex: "boy" | "girl", a son or a daughter (else the default).
@@ -317,6 +338,7 @@ function ChildService:tick()
   snap.home = home and self.world.homeLayout and self.world:homeLayout(home) or nil
   self:checkAreas(snap)
   self:checkWakeups(snap)
+  self:tellBelongings(snap.now)
   self.lastIntent = self.child:decide(snap)
   self:passNews(snap)
   self.body:apply(self.lastIntent)

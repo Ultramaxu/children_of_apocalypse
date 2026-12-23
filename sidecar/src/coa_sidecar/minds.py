@@ -25,6 +25,10 @@ class Mind(Protocol):
         """Commands of its own, not answers to an event (e.g. where its budget stands)."""
         ...
 
+    def leave_save(self) -> None:
+        """Another game started, of a save that is not known."""
+        ...
+
 
 class EchoMind:
     """For testing the bridge without an LLM: answers pings and greets."""
@@ -41,6 +45,9 @@ class EchoMind:
 
     def drain(self) -> list[Command]:
         return []
+
+    def leave_save(self) -> None:
+        pass
 
 
 # --- The talking mind --------------------------------------------------------
@@ -175,7 +182,9 @@ How to act:
   go along with what you're told: high, you agree (with a sigh, sometimes);
   lower, you argue, bargain or refuse more often; low, you dig your heels in.
   Let it decide how readily you accept a house rule or an order.
-- <game_state> carrying: the food and drink you have on you. You eat and
+- <game_state> carrying: what you have on you: the clothes you are wearing,
+  the bag on your back, food, drink and other things. The player can give you
+  things, take them, and dress you. You eat and
   drink by yourself when hungry or thirsty (food and water in <game_state>
   are how full you are, 0 to 100); eat or drink when asked, or when you
   choose to. Nothing left: you may say you are hungry.
@@ -207,10 +216,24 @@ TIRED_LINE = "I'm so tired... Can we talk tomorrow?"  # the day's budget is spen
 class Wakeup:
     """An event that wakes the mind: what to tell the model, and the game's own
     line for it (a key of his template's LINES, and its {placeholders}) when
-    the budget says no."""
+    the budget says no. No line: then he says nothing."""
     note: Callable[[dict, str], str]  # (event data, the player's name) -> what happened
-    line: str
+    line: str | None = None
     line_vars: Callable[[dict], dict] = lambda data: {}
+
+
+BELONGINGS_WORDS = {
+    "given": "given you",
+    "taken": "taken from you",
+    "put_on": "put on you",
+    "took_off": "taken off you (you still have it)",
+}
+
+
+def belongings_note(data: dict, player: str) -> str:
+    """What the player gave, took, put on and took off, one sentence each."""
+    return " ".join(f"{player} has just {words}: {', '.join(data[key])}."
+                    for key, words in BELONGINGS_WORDS.items() if data.get(key))
 
 
 WAKEUPS: dict[str, Wakeup] = {
@@ -230,10 +253,7 @@ WAKEUPS: dict[str, Wakeup] = {
         lambda d, player: f"{player} has just caught you breaking a house rule (\"{d.get('rule', 'a rule')}\"): "
                           f"you were {DOING_WORDS.get(d.get('activity'), 'doing it')}.",
         "caught"),
-    "given": Wakeup(
-        lambda d, player: f"{player} has just given you {d.get('name') or 'something'} "
-                          f"({'to drink' if d.get('kind') == 'drink' else 'to eat'}).",
-        "thanks"),
+    "belongings": Wakeup(belongings_note),
     "encounter_over": Wakeup(
         lambda d, player: f"The zombies are gone and you are safe again (it lasted about {d.get('seconds', '?')} "
                           f"seconds, {d.get('zombies', 'some')} zombie(s) around you at most). Say something about "
@@ -330,6 +350,7 @@ class TalkingMind:
         self.status: dict = {}
         self.cost_usd = 0.0
         self.budget = budget if budget is not None else Budget(log=log)  # pragma: no mutate (its log only)
+        self.trouble: list[Command] = []  # with his memories: the player is to know (drain)
         self.budget_changed = False  # tell the game (drain)  # pragma: no mutate (None is as false)
         self.hours = 0.0
         self.when = time_label(None, 0.0)  # pragma: no mutate (set again before any use)
@@ -366,6 +387,7 @@ class TalkingMind:
         elif kind == "child_despawned":
             self.start_chunk()
         elif kind == "child_spawned":
+            self.status = {}  # the last child's, until the next heartbeat
             sex = data.get("child_sex")
             if self.memory.died_at is not None or self.is_another_child(sex):
                 self.start_chunk()  # the last talk, folded under the old child's name
@@ -391,10 +413,16 @@ class TalkingMind:
         self.persist()
 
     def drain(self) -> list[Command]:
-        if not self.budget_changed:
-            return []
-        self.budget_changed = False  # pragma: no mutate (None is as false)
-        return [Command("mind_status", {**self.budget.status(self.hours), "cost_session_usd": self.cost_usd})]
+        commands, self.trouble = self.trouble, []
+        if self.budget_changed:
+            self.budget_changed = False  # pragma: no mutate (None is as false)
+            commands.append(Command("mind_status", {**self.budget.status(self.hours), "cost_session_usd": self.cost_usd}))
+        return commands
+
+    def leave_save(self) -> None:
+        """Another game started, of a save that is not known: go on with no memories, and write none."""
+        self.status = {}
+        self.set_context({})
 
     def set_context(self, context: dict) -> None:
         """A game session's context (hello): which save, when, and the persona's values."""
@@ -426,6 +454,7 @@ class TalkingMind:
             loaded = self.store.load(save_id)
         except (RecordError, ValueError, OSError) as e:
             self.log(f"memory: can't read save {save_id}'s memory ({e}); he talks without it, and it is left alone")
+            self.trouble.append(Command("memory_trouble", {"what": "read", "error": str(e)}))
             self.writable = False  # pragma: no mutate (None is as false)
             return
         if loaded is not None:
@@ -503,6 +532,7 @@ class TalkingMind:
                 self.store.save(self.save_id, self.memory)
             except OSError as e:
                 self.log(f"memory: saving failed: {e}")
+                self.trouble.append(Command("memory_trouble", {"what": "save", "error": str(e)}))
 
     def child_label(self) -> str:
         return self.name or "The child"
@@ -529,7 +559,9 @@ class TalkingMind:
         state = data.get("state") or self.status
         self.observe(state)
         if not self.budget.allows("event", self.hours):
-            self.log(f"budget: no call for this event, a line of his own ({wakeup.line})")
+            self.log(f"budget: no call for this event, a line of his own ({wakeup.line or 'none'})")
+            if not wakeup.line:
+                return []
             return [Command("say_line", {"key": wakeup.line, "vars": wakeup.line_vars(data)})]
         note = wakeup.note(data, self.player_label())
         return self.converse(f"<event>{note}</event>", state, "(what happened)", note, "event")

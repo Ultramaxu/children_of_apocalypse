@@ -41,7 +41,7 @@ Each line you say goes with the game's state, which he lets colour what he
 says without reciting it: the time, his orders, how scared he is, his health,
 food and water, whether he is outside, zombies near, how far you are, his
 home, areas to avoid and the places he knows, what he is doing at home, the
-house rules (and the ones he broke unseen), and the food and drink he carries.
+house rules (and the ones he broke unseen), and what he wears and carries.
 
 ## Tips
 

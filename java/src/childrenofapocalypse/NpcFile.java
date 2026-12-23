@@ -14,9 +14,11 @@ import org.json.JSONObject;
  * The NPC body file's format (pure: no game). A NpcBodies record (docs/records.md):
  *
  *   { apiVersion: coa/v1, kind: NpcBodies, metadata: { savedAt },
- *     spec: { worldVersion, bodies: [ { x, y, z, data } ] } }
+ *     spec: { worldVersion, bodies: [ { x, y, z, worldVersion, data } ] } }
  *
- * data: the IsoPlayer.save bytes, base64. The old binary file (coa_npcs.bin:
+ * data: the IsoPlayer.save bytes, base64; a body's worldVersion: the game
+ * version that wrote them, needed to read them (added within coa/v1: without
+ * it, the file's). Its schema: schemas/NpcBodies.v1.json. The old binary file (coa_npcs.bin:
  * "COAN", format 1, world version, count, then x, y, z, length, bytes per
  * body) is read as coa/v0.
  */
@@ -24,14 +26,15 @@ public final class NpcFile {
     public static final String KIND = "NpcBodies";
     private static final int LEGACY_MAGIC = 0x434F414E; // "COAN"
 
-    public record Body(float x, float y, float z, byte[] data) {}
+    public record Body(float x, float y, float z, int worldVersion, byte[] data) {}
 
     public record Bodies(int worldVersion, List<Body> bodies) {}
 
     private static final Records records = new Records();
     static {
         // v0 (the old binary file) is read into the same spec shape.
-        records.register(KIND, "coa/v1", Map.of("coa/v0", new Records.Migration("coa/v1", spec -> spec)));
+        records.register(KIND, "coa/v1", Map.of("coa/v0", new Records.Migration("coa/v1", spec -> spec)),
+                Schema.load(KIND, "coa/v1"));
     }
 
     private NpcFile() {}
@@ -62,9 +65,10 @@ public final class NpcFile {
                 float x = in.getFloat(), y = in.getFloat(), z = in.getFloat();
                 byte[] data = new byte[in.getInt()];
                 in.get(data);
-                bodies.add(new Body(x, y, z, data));
+                bodies.add(new Body(x, y, z, worldVersion, data));
             }
-            JSONObject v0 = toSpec(new Bodies(worldVersion, bodies)); // no apiVersion: coa/v0
+            // No apiVersion: coa/v0. Through text, for the same number types as from a file (the schema check has no floats).
+            JSONObject v0 = new JSONObject(toSpec(new Bodies(worldVersion, bodies)).toString());
             return fromSpec(records.read(KIND, v0).orElseThrow());
         } catch (BufferUnderflowException | NegativeArraySizeException e) {
             throw new Records.RecordException("npc file: the old binary file is cut short", e);
@@ -75,19 +79,22 @@ public final class NpcFile {
         JSONArray list = new JSONArray();
         for (Body b : bodies.bodies()) {
             list.put(new JSONObject().put("x", b.x()).put("y", b.y()).put("z", b.z())
+                    .put("worldVersion", b.worldVersion())
                     .put("data", Base64.getEncoder().encodeToString(b.data())));
         }
         return new JSONObject().put("worldVersion", bodies.worldVersion()).put("bodies", list);
     }
 
+    /** spec: one that fits the schema. */
     private static Bodies fromSpec(JSONObject spec) {
-        JSONArray list = spec.optJSONArray("bodies", new JSONArray());
+        int fileVersion = spec.getInt("worldVersion");
+        JSONArray list = spec.getJSONArray("bodies");
         List<Body> bodies = new ArrayList<>();
         for (int i = 0; i < list.length(); i++) {
             JSONObject b = list.getJSONObject(i);
             bodies.add(new Body((float) b.getDouble("x"), (float) b.getDouble("y"), (float) b.getDouble("z"),
-                    Base64.getDecoder().decode(b.getString("data"))));
+                    b.optInt("worldVersion", fileVersion), Base64.getDecoder().decode(b.getString("data"))));
         }
-        return new Bodies(spec.getInt("worldVersion"), bodies);
+        return new Bodies(fileVersion, bodies);
     }
 }

@@ -124,8 +124,9 @@ function Child:orders()
 end
 
 -- Eat ("eat") or drink ("drink") now, hungry or not (the mind's eat / drink).
-function Child:eatNow(kind)
-  self.wantNow = kind
+-- id: that one of his foods or drinks (none: whichever).
+function Child:eatNow(kind, id)
+  self.wantNow, self.wantItem = kind, id
 end
 
 -- How likely he is to keep a house rule right now (0..1), or nil when his

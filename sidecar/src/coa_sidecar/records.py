@@ -3,12 +3,16 @@
 Everything the sidecar saves is an envelope {apiVersion, kind, metadata, spec};
 older records are migrated step by step on read; data from before records is
 coa/v0; a record newer than the code is refused (and must not be overwritten).
+So is one that does not fit its kind's JSON Schema (schemas/<kind>.v<N>.json):
+damaged, or edited by hand.
 Mirrors the game's COA/lib/Records.lua.
 """
 from __future__ import annotations
 
 import re
 from typing import Any, Callable
+
+from .schema import Schema
 
 LEGACY = "coa/v0"
 Migration = tuple[str, Callable[[dict], dict]]  # (to version, migrate(spec) -> spec)
@@ -26,11 +30,16 @@ def _number(version: Any) -> int | None:
 class Records:
     def __init__(self) -> None:
         self.kinds: dict[str, tuple[str, dict[str, Migration]]] = {}
+        self.schemas: dict[str, Schema] = {}
 
-    def register(self, kind: str, current: str, migrations: dict[str, Migration]) -> None:
+    def register(self, kind: str, current: str, migrations: dict[str, Migration],
+                 schema: Schema | None = None) -> None:
+        """schema: of the spec at the current version; without one, any spec is taken."""
         if _number(current) is None:
             raise ValueError(f"records: bad current version for {kind}: {current}")
         self.kinds[kind] = (current, migrations)
+        if schema is not None:
+            self.schemas[kind] = schema
 
     def wrap(self, kind: str, spec: dict, saved_at: float) -> dict:
         current, _ = self._kind(kind)
@@ -63,6 +72,9 @@ class Records:
             except Exception as e:  # a migration is code too: report, don't crash
                 raise RecordError(f"records: migrating {kind} from {version}: {e}") from e
             version = to
+        problem = self.schemas[kind].problem(spec) if kind in self.schemas else None
+        if problem is not None:
+            raise RecordError(f"records: {kind} does not fit its schema at {problem}")
         return spec
 
     def _kind(self, kind: str) -> tuple[str, dict[str, Migration]]:

@@ -1,10 +1,13 @@
 """Memory (coa_sidecar.memory): what the child remembers of a save, and where it's kept."""
 import json
+import re
+from dataclasses import fields
 
 import pytest
 
 from coa_sidecar.memory import Episode, Fact, FileMemoryStore, Line, Memory
 from coa_sidecar.records import RecordError
+from coa_sidecar.schema import load_schema
 
 
 def a_memory():
@@ -93,6 +96,62 @@ def test_a_memory_from_a_newer_sidecar_is_refused(tmp_path):
     path.write_text(json.dumps({"apiVersion": "coa/v9", "kind": "ChildMemory", "spec": {}}))
     with pytest.raises(RecordError):
         FileMemoryStore(tmp_path).load("s1")
+
+
+FACT = {"text": "The mall is dangerous", "hours": 5.0, "when": "day 1"}
+EPISODE = {"text": "We found a home", "from_hours": 1.0, "to_hours": 2.0, "when": "day 1"}
+
+
+@pytest.mark.parametrize("spec, where", [
+    (None, "$"),
+    ([], "$"),
+    ({"dreams": ["a dog"]}, "$"),  # a newer sidecar's: refused, or writing it back would drop it
+    ({"facts": None}, "$.facts"),
+    ({"facts": ["The mall"]}, "$.facts[0]"),
+    ({"facts": [FACT, {**FACT, "mood": "sad"}]}, "$.facts[1]"),
+    ({"facts": [{"text": "The mall"}]}, "$.facts[0]"),
+    ({"facts": [{**FACT, "hours": "late"}]}, "$.facts[0].hours"),
+    ({"facts": [{**FACT, "text": 5}]}, "$.facts[0].text"),
+    ({"episodes": [{**EPISODE, "to_hours": None}]}, "$.episodes[0].to_hours"),
+    ({"transcript": [FACT]}, "$.transcript[0]"),
+    ({"recent": [FACT]}, "$.recent[0]"),
+    ({"folded": [FACT]}, "$.folded[0]"),
+    ({"long_ago": "a while"}, "$.long_ago"),
+    ({"died_at": "noon"}, "$.died_at"),
+    ({"child_sex": "robot"}, "$.child_sex"),
+])
+def test_a_damaged_memory_is_refused_and_says_where(tmp_path, spec, where):
+    path = tmp_path / "saves" / "s1" / "memory.json"
+    path.parent.mkdir(parents=True)
+    path.write_text(json.dumps({"apiVersion": "coa/v1", "kind": "ChildMemory", "metadata": {}, "spec": spec}))
+    with pytest.raises(RecordError, match=re.escape(f"ChildMemory does not fit its schema at {where}: ")):
+        FileMemoryStore(tmp_path).load("s1")
+
+
+@pytest.mark.parametrize("cls, part", [(Memory, None), (Fact, "fact"), (Episode, "episode"), (Line, "line")])
+def test_the_schema_has_every_field_we_save(cls, part):
+    """A field added to one and not the other would make every new memory unreadable."""
+    schema = load_schema("ChildMemory", "coa/v1")
+    assert set((schema["$defs"][part] if part else schema)["properties"]) == {f.name for f in fields(cls)}
+
+
+def test_a_full_memory_fits_its_schema(tmp_path):
+    memory = a_memory()
+    memory.recent, memory.folded = memory.transcript[:1], memory.episodes[:1]
+    memory.long_ago, memory.died_at, memory.child_sex = memory.episodes[0], 40.5, "girl"
+    store = FileMemoryStore(tmp_path)
+    store.save("s1", memory)
+    assert store.load("s1") == memory
+
+
+def test_a_memory_from_before_the_later_fields_is_read(tmp_path):
+    path = tmp_path / "saves" / "s1" / "memory.json"
+    path.parent.mkdir(parents=True)
+    old = {"facts": [{**FACT, "hours": 5}], "episodes": [EPISODE], "transcript": [], "died_at": None}
+    path.write_text(json.dumps({"apiVersion": "coa/v1", "kind": "ChildMemory", "metadata": {}, "spec": old}))
+    memory = FileMemoryStore(tmp_path).load("s1")
+    assert (memory.facts[0].hours, memory.episodes[0].text) == (5, "We found a home")
+    assert (memory.recent, memory.folded, memory.long_ago, memory.died_at, memory.child_sex) == ([], [], None, None, "boy")
 
 
 def test_archiving_keeps_the_old_memory_beside_and_frees_the_slot(tmp_path):

@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "NpcBodies coa/v1",
+  "description": "The spec of a NpcBodies record, coa_npcs.json in the save folder: the children's bodies, as the game saves a player.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["worldVersion", "bodies"],
+  "properties": {
+    "worldVersion": {
+      "description": "The version of the game that wrote the file.",
+      "type": "integer"
+    },
+    "bodies": { "type": "array", "items": { "$ref": "#/$defs/body" } }
+  },
+  "$defs": {
+    "body": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["x", "y", "z", "data"],
+      "properties": {
+        "x": { "type": "number" },
+        "y": { "type": "number" },
+        "z": { "type": "number" },
+        "worldVersion": {
+          "description": "The version of the game that wrote this body. Added within v1: without it, the file's.",
+          "type": "integer"
+        },
+        "data": {
+          "description": "The bytes of IsoPlayer.save. No pattern here: an error would print them all; the decoder refuses what is not base64.",
+          "type": "string",
+          "contentEncoding": "base64"
+        }
+      }
+    }
+  }
+}

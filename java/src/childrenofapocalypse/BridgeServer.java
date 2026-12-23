@@ -24,7 +24,8 @@ import zombie.Lua.LuaManager;
 /**
  * The bridge's transport (docs/protocol.md): the game serves, the sidecar
  * polls. Only moves strings: events and commands are JSON text made and read
- * by Lua (COA/app/Bridge.lua).
+ * by Lua (COA/app/Bridge.lua). It checks commands against their schema
+ * (Commands), and Lua gets what does not fit along with them.
  *
  *   GET  /events?after=N&wait=S  events with id > N; waits up to S seconds
  *                                (max 30) for one. {"session":..,"events":[..]}
@@ -40,7 +41,7 @@ public class BridgeServer {
     private static final long ONLINE_GRACE_MS = 5000;
 
     private record Event(long id, String json) {}
-    private record Command(String json, long receivedAt) {}
+    private record Command(String json, long receivedAt, Optional<String> problem) {}
 
     private static final Object lock = new Object();
     private static final Deque<Event> outbox = new ArrayDeque<>();      // guarded by lock
@@ -97,8 +98,9 @@ public class BridgeServer {
     }
 
     /**
-     * The next command for Lua: { json, age } (age: ms it waited). Returns nil
-     * to Lua when there is none: Lua's "nothing".
+     * The next command for Lua: { json, age, problem } (age: ms it waited;
+     * problem: where it does not fit its schema, not set when it does).
+     * Returns nil to Lua when there is none: Lua's "nothing".
      */
     @LuaMethod(name = "coaBridgeNextCommand", global = true)
     public static KahluaTable nextCommand() {
@@ -107,6 +109,7 @@ public class BridgeServer {
         KahluaTable t = LuaManager.platform.newTable();
         t.rawset("json", c.get().json());
         t.rawset("age", (double) (System.currentTimeMillis() - c.get().receivedAt()));
+        c.get().problem().ifPresent(problem -> t.rawset("problem", problem));
         return t;
     }
 
@@ -171,7 +174,7 @@ public class BridgeServer {
             reply(ex, 400, "{\"error\":\"empty body\"}");
             return;
         }
-        inbox.add(new Command(body, System.currentTimeMillis()));
+        inbox.add(new Command(body, System.currentTimeMillis(), Commands.problem(body)));
         reply(ex, 202, "{\"queued\":" + inbox.size() + "}");
     }
 

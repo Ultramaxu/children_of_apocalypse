@@ -89,3 +89,12 @@ def test_a_new_game_session_is_first_contact_again():
     game.poll()
     game.poll()
     assert [e["id"] for e in game.poll()] == [2]
+
+
+@pytest.mark.parametrize("reply", [
+    [], {"session": "g1", "events": None}, {"session": "g1", "events": ["hi"]}, {"session": "g1", "events": [{"type": "ping"}]},
+    {"session": "g1", "events": [{"id": "1"}]}, {"session": "g1", "events": [{"id": 1, "t": "noon"}]}])
+def test_an_answer_that_is_not_the_games_is_as_no_game(reply):
+    # It could not move its cursor past them: it would ask again and again, without a pause.
+    with pytest.raises(GameUnavailable, match="^not the game's answer$"):
+        link(FakeHttp([reply])).poll()

@@ -8,6 +8,8 @@ Written from scratch. It shares no code or assets with other NPC mods.
 The daughter's body mesh (`GirlBody.x`) is made from the game's own two bodies
 by `tools/make_girl_body.py`, until there is a child's mesh of our own.
 
+**Reviewing or maintaining it:** start with [Reviewing this code](#reviewing-this-code).
+
 **How to install and play:** the docs site in [`website/`](website/) (`cd website && npm install && npm start`).
 
 ## Decisions so far
@@ -54,13 +56,19 @@ media/lua/shared/COA/domain/   the child's decisions: orders + world snapshot ->
                                Obedience (methods mixed into the template)
   HouseRules.lua, Places.lua,  what he knows: house rules, places, what wakes
   Wakeups.lua, Mood.lua        the mind, his mood
+  Belongings.lua               what he wears and carries: slots, bag, load, news
   Templates.lua                templates by name
-media/lua/shared/COA/app/      ChildService: wires the domain to its ports
+media/lua/shared/COA/app/      ChildService: wires the domain to its ports;
+                               Notices: what the player is told when loading or saving fails
 media/lua/client/COA/adapters/ Project Zomboid side of the ports:
                                PZWorld (reads the game into a snapshot),
-                               PZBody (carries out intents), PZStore (ModData)
+                               PZBody (carries out intents), PZStore (ModData),
+                               PZInventory (his items: reads them, dresses him),
+                               PZNotice (dialogs and passing texts for the player)
 media/lua/client/COA_Child.lua wiring and game events; COA.Child is the API
 media/lua/client/COA_ChildPanel.lua the player's panel (sidebar button): gauges, orders
+media/lua/client/COA_InventoryWindow.lua, COA_Belongings.lua  the inventory window, and
+                               giving, taking and dressing
 java/                          what Lua cannot reach (draw, save, input patches)
 tests/                         specs for domain and app, with fake ports
 ```
@@ -80,13 +88,90 @@ makes no difference. All three are at 100% (equivalent changes listed, with why)
 |---|---|---|
 | Lua (domain, app, lib) | `python3 tools/mutate_lua.py` (13 s) | `tools/mutation-ignore-lua.txt` |
 | Python (sidecar) | `cd sidecar && uv run mutmut run`, then `uv run mutmut results` (30 s) | `# pragma: no mutate` in the code |
-| Java (Records, NpcFile) | `tools/pitest.sh` (Pitest; report in `java/build/pitest-report/`) | none so far |
+| Java (Records, Schema, NpcFile, KeptBodies, Proportions) | `tools/pitest.sh` (Pitest; report in `java/build/pitest-report/`) | none so far |
 
 The Lua tool is ours (no Lua mutation tool fits our test runner); config
 tables are left alone, since you tune them and the specs read them. The
 sidecar's log lines are not mutated. Pitest gets the Java half's own tests
 through a JUnit adapter (`java/pitest/`), so the mod and `java/build.sh test`
 stay framework-free; the rest of the Java half talks to the game.
+
+## Reviewing this code
+
+Most of this code, and its tests, were written by an AI agent (Claude Code),
+faster than anyone can read line by line. So don't review it commit by commit:
+read what exists today, closely where a mistake is expensive, lightly elsewhere.
+
+**Green tests are not a review.** The same agent wrote the code and the specs,
+so both can share a wrong idea. 100% in mutation testing means the specs notice
+when the code changes, not that the code does the right thing. The specs also
+run on fakes: nothing in them proves that the game behaves as we assume.
+
+### How closely to read what
+
+| | Code | Why |
+|---|---|---|
+| **Every line** | `java/`: `NpcStore`, `KeptBodies`, `NpcFile`, `Patches`, `Npcs`. `sidecar/`: `minds.py`, `memory.py`, `budget.py`. Lua: `COA/app/` | Can lose a save, break the game for the player, or spend money |
+| **The specs, then skim** | `COA/domain/` with `tests/` | Pure logic: ask whether the spec describes what you *want* |
+| **Play it** | `client/COA/adapters/`, panels and windows | Only the game can tell |
+| **When it breaks** | `Json`, `tools/`, debug panel, dev server | A mistake here is cheap or obvious |
+
+A good order for a first read: `docs/protocol.md`, `ChildService.lua`,
+`Child.lua`, `behaviors/Base.lua`, `minds.py`, `memory.py`, `NpcStore.java`,
+`Patches.java`.
+
+### What to look for
+
+**Saves** (`NpcStore`, `NpcFile`, `PZStore`, `memory.py`, the three `Records`)
+- On every failure path: is the old file still there afterwards?
+- A changed saved shape needs a new version and a migration, or must be
+  optional on read ([docs/records.md](docs/records.md)). `Records` exists in
+  Lua, Python and Java: a rule changed in one must change in all three.
+- Is it right after loading an *older* save, and for the *next* child after
+  one died or was despawned? State kept in memory is easily forgotten here.
+
+**Game patches** (`Patches`, `Npcs`, `watchTransfers` in `PZInventory`)
+- Does it touch only our NPCs (`Npcs.isOurs`)? They share `playerIndex` 0 with
+  the real player, so a missing check changes the player's own game.
+- Is every advice body in try/catch, and cheap? Some run every frame.
+- What it assumes of the game can change with any B42 update: check these
+  first after one.
+
+**The mind** (`minds.py`, `budget.py`, `adapters/claude.py`)
+- Can anything call the LLM without `budget.allows`, or in a loop? The day's
+  cap counts calls, not money, and folding memories is never capped.
+- Model output is untrusted input: is every tool argument checked, here or in
+  the game's handler, before it changes anything?
+- Does the child still act sensibly with the sidecar off, slow or crashed?
+  Nothing urgent may wait on the LLM.
+
+**The child's logic** (`COA/domain`, `COA/app`)
+- Domain and app never call the game; adapters make no decisions.
+- Does it hold for a son *and* a daughter?
+- The child stays dressed, and underwear is never shown or handled
+  (`Belongings.lua`). Enforced in `PZInventory`, not only in the window.
+- Is it what a player would want? No test answers that one.
+
+### Known weak spots
+
+Found while writing this section, not fixed yet:
+
+- [ ] **The local ports have no authentication.** Any program on the PC, and
+      possibly a web page, can post to the bridge (7124), and to the dev server
+      (7123), which runs any Lua it gets. The dev server is off unless
+      `~/Zomboid/coa_dev_server` exists: keep it off when you just play.
+
+### For each change
+
+Keep it to one feature and about 400 lines of production code, so that it can
+be read. The author, human or agent, writes in the pull request:
+
+1. what changes for the player, and what was left out on purpose;
+2. which files to read closely, and what they are least sure of;
+3. what was tried **in the game**, and what was only tested outside it.
+
+The reviewer merges when they have played it, and can explain how it works
+without looking.
 
 ## Layout
 
@@ -214,7 +299,9 @@ later, and he still remembers both, and acts on them.
 
 - [ ] Needs: hunger, thirst, sleep, fear, boredom. Hunger and thirst are the
       game's own; give him food and drink (right-click, or the child panel)
-      and he eats and drinks by himself when he needs to. Sleep, fear and
+      and he eats and drinks by himself when he needs to. An inventory
+      window: change the child's clothes, give a backpack, manage what is in
+      it *(to test in the game)*. Sleep, fear and
       boredom still to do
 - [ ] Events that wake the mind on their own (with limits): the game emits
       an event, the mind reacts with an LLM call (he says something, changes

@@ -1,0 +1,25 @@
+{"session": "side1", "id": 1, "action": "hello", "args": {}}
+{"session": "side1", "id": 2, "action": "event_refused", "args": {"event": "nonsense", "reason": "mismatch", "error": "$.data: [1] is not of type 'object'"}}
+{"session": "side1", "id": 3, "action": "set_name", "args": {"name": "Maya"}}
+{"session": "side1", "id": 4, "action": "say", "args": {"text": "I'm \"fine\"."}}
+{"session": "side1", "id": 5, "action": "follow", "args": {}}
+{"session": "side1", "id": 6, "action": "stay", "args": {}}
+{"session": "side1", "id": 7, "action": "hide", "args": {}}
+{"session": "side1", "id": 8, "action": "eat", "args": {}}
+{"session": "side1", "id": 9, "action": "drink", "args": {}}
+{"session": "side1", "id": 10, "action": "set_home", "args": {"name": "home", "x": 14, "y": 20, "z": 0}}
+{"session": "side1", "id": 11, "action": "go_home", "args": {}}
+{"session": "side1", "id": 12, "action": "avoid", "args": {"name": "the shed", "x": 30, "y": 40, "z": 0, "radius": 15}}
+{"session": "side1", "id": 13, "action": "unavoid", "args": {"name": "the shed"}}
+{"session": "side1", "id": 14, "action": "house_rule", "args": {"text": "no TV after 10 pm", "kind": "forbid", "activity": "tv", "room": "bedroom", "from": 22, "to": 7}}
+{"session": "side1", "id": 15, "action": "house_rule", "args": {"text": "in bed by 9:30 pm", "kind": "bedtime", "at": 21.5}}
+{"session": "side1", "id": 16, "action": "drop_house_rule", "args": {"id": "r1"}}
+{"session": "side1", "id": 17, "action": "mind_status", "args": {"events_this_hour": 0, "events_per_game_hour": 0, "calls_today": 1, "calls_per_day": 10, "cost_today_usd": 0.001, "cost_session_usd": 0.001}}
+{"session": "side1", "id": 18, "action": "say_line", "args": {"key": "avoidArea", "vars": {"place": "the mall"}}}
+{"session": "side1", "id": 19, "action": "say_line", "args": {"key": "zombiesMany", "vars": {}}}
+{"session": "side1", "id": 20, "action": "say_line", "args": {"key": "playerHurt", "vars": {}}}
+{"session": "side1", "id": 21, "action": "say_line", "args": {"key": "childHurt", "vars": {}}}
+{"session": "side1", "id": 22, "action": "say_line", "args": {"key": "caught", "vars": {}}}
+{"session": "side1", "id": 23, "action": "say_line", "args": {"key": "fightOver", "vars": {}}}
+{"session": "side1", "id": 24, "action": "say_line", "args": {"key": "playerBack", "vars": {}}}
+{"session": "side1", "id": 25, "action": "memory_trouble", "args": {"what": "read", "error": "damaged"}}

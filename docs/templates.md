@@ -136,8 +136,9 @@ wakes the mind (or, with none online, he says a line naming it).
 ## Eating and drinking (every child)
 
 Give him food or drink: right-click next to him ("Give Theo"), or Give on
-the child panel; what you pick goes into his inventory (the mind hears of
-it, and he may thank you). Hungry enough (`eatAtHunger`, the game's
+the child panel, or the inventory window; what you pick goes into his bag or
+pockets (`COA/domain/Belongings.lua`; the mind hears of it, and may thank
+you; there is no built-in line for it). He eats and drinks from both. Hungry enough (`eatAtHunger`, the game's
 "Hungry") with food on him, he eats some (`eatPortion`: all of it); thirsty
 enough (`drinkAtThirst`) with a drink, he drinks some (`drinkPortion` of the
 container). Thirst first, one at a time, each at most every

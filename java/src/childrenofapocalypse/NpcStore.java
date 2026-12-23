@@ -26,7 +26,8 @@ import zombie.iso.IsoWorld;
  * The file is a NpcBodies record (docs/records.md, NpcFile). The old binary
  * coa_npcs.bin is read as coa/v0 when there is no JSON file yet, and left
  * where it is. A file we can't read (from a newer mod, or damaged) is never
- * overwritten: saving is off for that game, and the log says why.
+ * overwritten: saving is off for that game, and the log says why. A single
+ * body that cannot be rebuilt or saved stays in the file (KeptBodies).
  *
  * Loading rebuilds each body the way a multiplayer client builds a remote
  * player: new IsoPlayer(cell), then load(). A body whose square is not loaded
@@ -40,9 +41,8 @@ public class NpcStore {
     private static final String FILE = "coa_npcs.json";
     private static final String LEGACY_FILE = "coa_npcs.bin";
 
-    private record Pending(NpcFile.Body body, int worldVersion) {}
-
-    private static final List<Pending> pending = new ArrayList<>();
+    private static final List<NpcFile.Body> pending = new ArrayList<>();
+    private static final KeptBodies<IsoPlayer> kept = new KeptBodies<>();
     /** Set when this game's file could not be read: we must not overwrite it. */
     private static boolean refused = false;
 
@@ -50,21 +50,29 @@ public class NpcStore {
         return ZomboidFileSystem.instance.getFileInCurrentSave(name);
     }
 
-    /** Lua OnSave: write every living registered NPC. Returns how many, -1 when not saved. */
+    /**
+     * Lua OnSave: write every living registered NPC. Returns how many bodies
+     * are in the file, -1 when one of them, or the file, could not be saved.
+     */
     @LuaMethod(name = "coaNpcSaveAll", global = true)
     public static int saveAll() {
         if (refused) {
             System.out.println("[COA-Java] not saving NPCs: this save's NPC file could not be read (see above)");
             return -1;
         }
-        List<NpcFile.Body> bodies = new ArrayList<>();
+        // First in the file is placed last: a child who is here now stays the one adopted.
+        List<NpcFile.Body> bodies = new ArrayList<>(kept.unbuilt());
+        boolean allSaved = true;
         IsoCell world = IsoWorld.instance.getCell();
         for (IsoPlayer npc : Npcs.all) {
             if (npc.isDead() || !world.getObjectList().contains(npc)) continue;
-            saveOne(npc).ifPresent(blob -> bodies.add(new NpcFile.Body(npc.getX(), npc.getY(), npc.getZ(), blob)));
+            Optional<NpcFile.Body> saved = saveOne(npc).map(blob ->
+                    new NpcFile.Body(npc.getX(), npc.getY(), npc.getZ(), IsoWorld.getWorldVersion(), blob));
+            allSaved &= saved.isPresent();
+            kept.latest(npc, saved).ifPresent(bodies::add);
         }
         // NPCs still waiting to be placed must not be lost by this save.
-        for (Pending p : pending) bodies.add(p.body());
+        bodies.addAll(pending);
         String json = NpcFile.encode(new NpcFile.Bodies(IsoWorld.getWorldVersion(), bodies), System.currentTimeMillis());
         try {
             File f = file(FILE);
@@ -72,7 +80,7 @@ public class NpcStore {
             Files.writeString(tmp.toPath(), json, StandardCharsets.UTF_8);
             Files.move(tmp.toPath(), f.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
             System.out.println("[COA-Java] saved " + bodies.size() + " NPC(s) to " + f);
-            return bodies.size();
+            return allSaved ? bodies.size() : -1;
         } catch (IOException e) {
             System.out.println("[COA-Java] saving NPCs failed: " + e);
             return -1;
@@ -120,11 +128,12 @@ public class NpcStore {
         // A new game: forget NPCs and pending bodies from any earlier game in this JVM.
         Npcs.all.clear();
         pending.clear();
+        kept.clear();
         refused = false;
         try {
             Optional<NpcFile.Bodies> saved = read();
             if (saved.isEmpty()) return 0;
-            for (NpcFile.Body b : saved.get().bodies()) pending.add(new Pending(b, saved.get().worldVersion()));
+            pending.addAll(saved.get().bodies());
             System.out.println("[COA-Java] read " + pending.size() + " NPC(s)");
         } catch (Throwable t) {
             refused = true;
@@ -141,12 +150,18 @@ public class NpcStore {
         int placed = 0;
         IsoCell cell = IsoWorld.instance.getCell();
         for (int i = pending.size() - 1; i >= 0; i--) {
-            Pending p = pending.get(i);
-            NpcFile.Body b = p.body();
+            NpcFile.Body b = pending.get(i);
             IsoGridSquare sq = cell.getGridSquare((int) b.x(), (int) b.y(), (int) b.z());
             if (sq == null) continue; // the game returns null for squares not loaded yet
             pending.remove(i);
-            if (build(cell, sq, p).isPresent()) placed++;
+            Optional<IsoPlayer> npc = build(cell, sq, b);
+            if (npc.isPresent()) {
+                kept.good(npc.get(), b);
+                placed++;
+            } else {
+                kept.notBuilt(b);
+                System.out.println("[COA-Java] that NPC stays in the save file, to try again at the next load");
+            }
         }
         return placed;
     }
@@ -156,17 +171,28 @@ public class NpcStore {
         return pending.size();
     }
 
+    /** How many could not be rebuilt since the game was loaded (they stay in the file). */
+    @LuaMethod(name = "coaNpcUnbuiltCount", global = true)
+    public static int unbuiltCount() {
+        return kept.unbuilt().size();
+    }
+
+    /** Could this save's file not be read? Then it is not written either. */
+    @LuaMethod(name = "coaNpcSavingOff", global = true)
+    public static boolean savingOff() {
+        return refused;
+    }
+
     /** The i-th registered NPC (0-based). Returns nil to Lua when there is none: Lua's "nothing". */
     @LuaMethod(name = "coaNpcGet", global = true)
     public static IsoPlayer get(int i) {
         return i >= 0 && i < Npcs.all.size() ? Npcs.all.get(i) : null;
     }
 
-    private static Optional<IsoPlayer> build(IsoCell cell, IsoGridSquare sq, Pending p) {
+    private static Optional<IsoPlayer> build(IsoCell cell, IsoGridSquare sq, NpcFile.Body b) {
         try {
-            NpcFile.Body b = p.body();
             IsoPlayer npc = new IsoPlayer(cell);
-            npc.load(ByteBuffer.wrap(b.data()), p.worldVersion(), false);
+            npc.load(ByteBuffer.wrap(b.data()), b.worldVersion(), false);
             npc.setX(b.x());
             npc.setY(b.y());
             npc.setZ(b.z());

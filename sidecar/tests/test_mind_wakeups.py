@@ -106,18 +106,35 @@ def test_safe_again_over_the_budget_maybe_a_line_of_his_own():
         Command("say_line", {"key": "fightOver", "vars": {}})]
 
 
-def test_given_food_wakes_him_and_says_what():
+def told(data):
+    """What the model is told of a belongings event."""
+    llm = FakeLLM(SAYS)
+    mind(llm).handle(wake("belongings", data))
+    return talks(llm)[0].turns[-1].text.split("<event>")[1].split("</event>")[0]
+
+
+def test_given_food_wakes_the_child_and_says_what():
     llm = FakeLLM(([("say", {"text": "Crackers! Thanks."})], "", "done"))
-    assert mind(llm).handle(wake("given", {"kind": "food", "name": "Crackers"})) == [
+    assert mind(llm).handle(wake("belongings", {"given": ["Crackers"]})) == [
         Command("say", {"text": "Crackers! Thanks."})]
     text = talks(llm)[0].turns[-1].text
-    assert "<event>" in text and "Bob" in text and "Crackers" in text
+    assert "<event>Bob has just given you: Crackers." in text
 
 
-def test_given_over_the_budget_he_thanks_with_a_line_of_his_own():
+def test_given_a_coat_and_dressed_in_it():
+    assert told({"given": ["Coat", "Nails x20"], "put_on": ["Coat"], "took_off": ["Old Coat"]}) == (
+        "Bob has just given you: Coat, Nails x20. Bob has just put on you: Coat. "
+        "Bob has just taken off you (you still have it): Old Coat.")
+
+
+def test_things_taken():
+    assert told({"taken": ["Knife"]}) == "Bob has just taken from you: Knife."
+
+
+def test_belongings_over_the_budget_nothing_is_said():
     llm = FakeLLM(SAYS, SAYS)
     m = mind(llm)
     m.handle(wake("player_hurt", hours=10.0))
     m.handle(wake("child_hurt", hours=10.1))
-    assert m.handle(wake("given", {"kind": "drink", "name": "Water"}, hours=10.2)) == [
-        Command("say_line", {"key": "thanks", "vars": {}})]
+    assert m.handle(wake("belongings", {"given": ["Hat"], "put_on": ["Hat"]}, hours=10.2)) == []
+    assert len(talks(llm)) == 2

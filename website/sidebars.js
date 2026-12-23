@@ -23,6 +23,7 @@ const sidebars = {
         'mod/places',
         'mod/home-life',
         'mod/feeding',
+        'mod/inventory',
         'mod/what-wakes-him',
         'mod/debug-panel',
         'mod/tuning',

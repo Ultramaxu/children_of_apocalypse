@@ -5,12 +5,15 @@
 --
 -- Ports:
 --   transport: push(json, id)              an event, as JSON text, and its id
---              nextCommand() -> json, ageMs | nil   a command, and how long it waited
+--              nextCommand() -> json, ageMs, problem | nil   a command, how long it waited,
+--                                          and where it does not fit its schema (nil: it does)
 --              mindOnline() -> bool        is the sidecar polling?
 --   clock:     now() -> ms, paused() -> bool
 --   handlers:  action -> function(args)    errors are reported back
 --   status:    function() -> table         the heartbeat's data
 --   log:       function(message)
+--   mismatch:  function(error)          a command this game cannot take: the mind and
+--                                       the mod are not made for each other
 --
 -- Events:   { id, t, type, data }          id counts up from 1 per game
 -- Commands: { session, id, action, args }  id counts up per sidecar session
@@ -40,6 +43,7 @@ function Bridge.new(ports, opts)
   b.transport, b.clock, b.handlers = ports.transport, ports.clock, ports.handlers or {}
   b.status = ports.status or function() return {} end
   b.log = ports.log or function() end
+  b.mismatch = ports.mismatch or function() end
   b.cfg = {}
   for k, v in pairs(Bridge.DEFAULTS) do b.cfg[k] = v end
   for k, v in pairs(opts or {}) do b.cfg[k] = v end
@@ -69,6 +73,7 @@ end
 function Bridge:fail(replyTo, err)
   self:emit("command_failed", { reply_to = replyTo, error = err })
   self.log("command failed: " .. tostring(err))
+  self.mismatch(err)
 end
 
 function Bridge:notePause(from, to)
@@ -87,8 +92,8 @@ end
 
 -- One command, as JSON text, that waited ageMs. Time the game was paused
 -- does not count: a reply that came while the player was in the menu (Esc)
--- is not stale.
-function Bridge:handle(json, ageMs)
+-- is not stale. problem: where it does not fit its schema, or nil.
+function Bridge:handle(json, ageMs, problem)
   local cmd, err = Json.decode(json)
   if type(cmd) ~= "table" then return self:fail(nil, "not a command: " .. tostring(err)) end
   if type(cmd.id) ~= "number" or type(cmd.action) ~= "string" then
@@ -99,6 +104,7 @@ function Bridge:handle(json, ageMs)
   end
   if cmd.id <= self.lastCommandId then return end    -- applied already
   self.lastCommandId = cmd.id
+  if problem then return self:fail(cmd.id, cmd.action .. " does not fit its schema at " .. problem) end
   local now = self.clock.now()
   local waited = (ageMs or 0) - self:pausedDuring(now - (ageMs or 0), now)
   if waited > self.cfg.staleMs then
@@ -136,9 +142,9 @@ function Bridge:tick()
     self:emit("heartbeat", self.status())
   end
   for _ = 1, self.cfg.commandsPerTick do
-    local json, age = self.transport.nextCommand(self.transport)
+    local json, age, problem = self.transport.nextCommand(self.transport)
     if not json then break end
-    self:handle(json, age)
+    self:handle(json, age, problem)
   end
 end
 

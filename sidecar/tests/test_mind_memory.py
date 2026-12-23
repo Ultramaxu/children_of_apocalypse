@@ -1,5 +1,7 @@
 """TalkingMind with memory: per save, across chunks, sessions and restarts."""
-from coa_sidecar.memory import Episode, Fact, InMemoryStore, Line, Memory
+import json
+
+from coa_sidecar.memory import Episode, Fact, FileMemoryStore, InMemoryStore, Line, Memory
 from coa_sidecar.minds import Command, TalkingMind
 from fakes import event
 from test_talking_mind import FakeLLM, talks
@@ -190,6 +192,43 @@ def test_a_memory_from_a_newer_sidecar_is_left_alone():
     assert store.saved == [], "and never overwrites it"
 
 
+def test_a_damaged_memory_file_does_not_stop_him_and_is_kept(tmp_path):
+    path = tmp_path / "saves" / "s1" / "memory.json"
+    path.parent.mkdir(parents=True)
+    damaged = json.dumps({"apiVersion": "coa/v1", "kind": "ChildMemory", "metadata": {},
+                          "spec": {"facts": [{"text": "The mall is dangerous"}]}})
+    path.write_text(damaged)
+    llm = FakeLLM(([("say", {"text": "Hi."})], "", "done"))
+    m, _ = make(llm, FileMemoryStore(tmp_path))
+    m.handle(hello())
+    [trouble] = m.drain()
+    assert (trouble.action, trouble.args["what"]) == ("memory_trouble", "read"), "the player is to know"
+    assert "$.facts[0]" in trouble.args["error"], "and where to look"
+    assert m.handle(said("Hi")) == [Command("say", {"text": "Hi."})], "he still talks"
+    assert path.read_text() == damaged
+    assert [c.action for c in m.drain()] == ["mind_status"], "told once"
+
+
+def test_a_memory_that_can_be_read_or_is_not_there_is_no_trouble(tmp_path):
+    m, _ = make(FakeLLM(), FileMemoryStore(tmp_path))
+    m.handle(hello())
+    assert m.drain() == []
+
+
+def test_a_memory_that_cannot_be_saved_is_told_and_he_talks_on():
+    class Full(InMemoryStore):
+        def save(self, save_id, memory):
+            raise OSError("disk full")
+
+    m, _ = make(FakeLLM(([("say", {"text": "Hi."})], "", "done")), Full())
+    m.handle(hello())
+    m.drain()
+    assert m.handle(said("Hi")) == [Command("say", {"text": "Hi."})]
+    trouble, status = m.drain()
+    assert trouble == Command("memory_trouble", {"what": "save", "error": "disk full"})
+    assert status.action == "mind_status"
+
+
 def test_closing_a_chunk_keeps_its_last_lines_word_for_word():
     llm = FakeLLM(*[([("say", {"text": f"answer {i}"})], "", "done") for i in range(8)],
                   ([], "We talked a lot.", "done"), ([], "", "done"))
@@ -246,3 +285,14 @@ def test_if_long_ago_fails_the_episodes_stay():
     m, _ = make(BrokenLLM(), store, max_episodes=5, keep_episodes=3)
     m.handle(hello(hours=10))
     assert len(store.load("s1").episodes) == 6 and store.load("s1").long_ago is None
+
+
+def test_leaving_the_save_forgets_how_the_child_was_doing_there():
+    llm = FakeLLM(([], "", "done"), ([("say", {"text": "Run!"})], "", "done"))
+    m, _ = make(llm)
+    m.handle(event(1, "hello", {"child": {"present": False, "home_activity": "harmonica"}, "context": {"save_id": "s1"}}))
+    m.handle(event(2, "zombies_many", {"count": 12}))
+    assert "harmonica" in talks(llm)[-1].turns[-1].text, "an event without a state: the last one known"
+    m.leave_save()
+    assert m.handle(event(3, "zombies_many", {"count": 12})) == [Command("say", {"text": "Run!"})]
+    assert "harmonica" not in talks(llm)[-1].turns[-1].text

@@ -11,6 +11,28 @@ Game (Java BridgeServer)                    Sidecar (Python)
   GET  /status                                   (debugging)
 ```
 
+## Checked against a schema
+
+Both kinds of message have a JSON Schema, the only full list of their fields:
+`Event.v1.json` and `Command.v1.json` in `sidecar/src/coa_sidecar/schemas/`.
+Whoever receives a message checks it: the sidecar events (`runner.py`), Java
+commands (`Commands.java`, for Lua). One that does not fit is logged with
+where and why, skipped, and the other side told: `command_failed`, or
+`event_refused` (below). The player is told once per game, in red text.
+
+- Fields and types a side does not know are let through: the mod and the
+  sidecar may be of different versions, and a message is not stored.
+- Lua cannot tell an empty list from an empty object: it sends `{}` for both.
+  A number that is not finite is sent as `null`.
+- The tests are stricter: every field must be in the schema. The game's own
+  code makes `sidecar/tests/examples/events.jsonl` (`tests/protocol_test.lua`),
+  which the sidecar's tests check and give to the mind; the mind makes
+  `commands.jsonl` (`test_protocol.py`), which Java checks and the game applies.
+
+To add or change a message: the schema, the code, then make the examples again
+with `COA_WRITE_EXAMPLES=1` before `lua5.1 tests/run.lua` and `uv run pytest`,
+and read their diff.
+
 ## Events (game -> mind)
 
 `GET /events?after=N&wait=S` returns the events with `id > N`, waiting up to
@@ -29,7 +51,7 @@ Game (Java BridgeServer)                    Sidecar (Python)
 | type | data |
 |---|---|
 | `hello` | `{ game_session, child, context }`: the game started (child: see heartbeat; context: `{ save_id, world_hours, player_name, player_first_name, town, child_sex }`: which save and how old it is in game hours, and what the persona template needs) |
-| `heartbeat` | every 10 s: `{ present, template, orders, pos, alert, hope, time, world_hours, places, health, food, water, outside, zombies_near, player_distance }` (or `{ present = false }`); `world_hours` stamps his memories, the model doesn't see it; `places`: `{ home = { name, distance, direction }?, avoid = [ { name, radius, distance, direction } ], known = [ { id, what, rooms?, x, y, z, distance, direction? } ] }`, distances and directions from the player; `known` ids: `here`, `building:<id>`, `note:<n>`; `carrying`: `{ food = { name, ... }, drink = { name, ... } }` (rotten food marked); `willingness`: how ready he is to go along with what he is told, 0..100 (his obedience; cautious_smart only); home life: `home_activity` (roam, window, sit, read, tv, idle, sleep, hide), `house_rules` (`[ { id, text } ]`), `secrets` (`[ { rule, activity, at } ]`: rules he broke unseen) |
+| `heartbeat` | every 10 s: `{ present, template, orders, pos, alert, hope, time, world_hours, places, health, food, water, outside, zombies_near, player_distance }` (or `{ present = false }`); `world_hours` stamps his memories, the model doesn't see it; `places`: `{ home = { name, distance, direction }?, avoid = [ { name, radius, distance, direction } ], known = [ { id, what, rooms?, x, y, z, distance, direction? } ] }`, distances and directions from the player; `known` ids: `here`, `building:<id>`, `note:<n>`; `carrying`: `{ wearing, food, drink, other = { name, ... }, bag = name? }` (what the child has on them; the same things counted, "Nails x20", rotten food marked, at most 12 names a list); `willingness`: how ready he is to go along with what he is told, 0..100 (his obedience; cautious_smart only); home life: `home_activity` (roam, window, sit, read, tv, idle, sleep, hide), `house_rules` (`[ { id, text } ]`), `secrets` (`[ { rule, activity, at } ]`: rules he broke unseen) |
 | `ping` | from the debug panel's "Ping mind" |
 | `player_said` | `{ text, state }`: the player talked to him (the talk box); `state` as in heartbeat |
 | `child_spawned` | `{ child_sex }`: `boy` or `girl`, a son or a daughter. Not the child the memories are of: those are kept aside and the new child starts afresh |
@@ -40,7 +62,7 @@ Game (Java BridgeServer)                    Sidecar (Python)
 | `player_hurt` | `{}`: the player lost 5+ health (at most once a minute) |
 | `child_hurt` | `{ by? }`: he lost 5+ health (`by`: `"zombie"` or `"other"`; at most once a minute) |
 | `player_back` | `{ hours }`: the player came back within 10 tiles after 2+ game hours farther than 40 |
-| `given` | `{ kind = "food" \| "drink", name }`: the player gave him something (right-click, or Give on the child panel). Like the wakeups: only while a mind is online, else he thanks them himself |
+| `belongings` | `{ given?, taken?, put_on?, took_off? = { name, ... } }`: what the player gave the child, took, put on them or took off them (the inventory window, right-click, or any vanilla transfer). One event for several changes: sent 3 s after the last, and nothing for what was undone. Never underwear. Only while a mind is online: there is no line of the child's own for it, so with no mind, or the budget spent, nothing is said |
 | `encounter_over` | `{ seconds, zombies }`: safe again after zombies (a fight or a flee): how long, how many around him at most. The mind may say something, or not; like the wakeups, only while a mind is online, else he may say a line |
 | `broke_rule` | `{ id, rule, activity, caught = true }`: the player saw him break a house rule (`activity` `sleep`: up past bedtime). Like the wakeups: only while a mind is online, else he says a line |
 
@@ -49,7 +71,7 @@ template's config). They are sent only while a mind is online; with none,
 he says a line of his own. The mind makes an LLM call for each, within its
 budget (`coa_sidecar/budget.py`); over it, it sends `say_line` instead.
 | `command_done` | `{ reply_to, ok, error? }` |
-| `command_failed` | `{ reply_to?, error }`: unknown action, bad JSON |
+| `command_failed` | `{ reply_to?, error }`: unknown action, bad JSON, or it does not fit its schema |
 | `command_dropped` | `{ reply_to, reason = "stale" }`: it waited over 10 s (e.g. the game was paused) |
 
 ## Commands (mind -> game)
@@ -79,6 +101,8 @@ budget (`coa_sidecar/budget.py`); over it, it sends `say_line` instead.
 | `unavoid` | `{ name }`: forget that area (and its mark) |
 | `house_rule` | `{ text, kind, activity?, room?, from?, to?, at? }`: a house rule (`COA/domain/HouseRules.lua`); one he cannot follow fails |
 | `drop_house_rule` | `{ id }`: that house rule no longer holds |
+| `event_refused` | `{ event, reason, error }`: the mind could not take that event. `reason`: `mismatch` (it does not fit its schema) or `error` (the mind failed on it). Sent once per game for the same trouble |
+| `memory_trouble` | `{ what, error }`: the mind cannot `read` the save's memories (the file is left alone, and nothing is remembered until it can), or `save` them (tried again after each talk). The player is told |
 | `hello` | `{}`: send `hello` again. The sidecar asks when it reaches a game whose hello it missed (it started, or restarted, after the game) |
 
 ## The mind online

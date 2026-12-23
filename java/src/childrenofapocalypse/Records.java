@@ -13,7 +13,8 @@ import org.json.JSONObject;
  * Mirrors COA/lib/Records.lua and coa_sidecar/records.py: an envelope
  * { apiVersion, kind, metadata, spec }; older records migrated step by step
  * on read; data from before records is coa/v0; a record newer than the code
- * is refused (and must not be overwritten).
+ * is refused (and must not be overwritten). So is one that does not fit its
+ * kind's JSON Schema: damaged, or edited by hand.
  */
 public final class Records {
     public static final String LEGACY = "coa/v0";
@@ -28,13 +29,23 @@ public final class Records {
         public RecordException(String message, Throwable cause) { super(message, cause); }
     }
 
-    private record Kind(String current, Map<String, Migration> migrations) {}
+    private record Kind(String current, Map<String, Migration> migrations, Optional<Schema> schema) {}
 
     private final Map<String, Kind> kinds = new HashMap<>();
 
+    /** Without a schema, any spec is taken. */
     public void register(String kind, String current, Map<String, Migration> migrations) {
+        register(kind, current, migrations, Optional.empty());
+    }
+
+    /** schema: of the spec at the current version. */
+    public void register(String kind, String current, Map<String, Migration> migrations, Schema schema) {
+        register(kind, current, migrations, Optional.of(schema));
+    }
+
+    private void register(String kind, String current, Map<String, Migration> migrations, Optional<Schema> schema) {
         if (number(current).isEmpty()) throw new IllegalArgumentException("records: bad version " + current);
-        kinds.put(kind, new Kind(current, Map.copyOf(migrations)));
+        kinds.put(kind, new Kind(current, Map.copyOf(migrations), schema));
     }
 
     public JSONObject wrap(String kind, JSONObject spec, long savedAt) {
@@ -73,6 +84,11 @@ public final class Records {
                 throw new RecordException("records: migrating " + kind + " from " + version + ": " + e, e);
             }
             version = step.to();
+        }
+        JSONObject current = spec;
+        Optional<String> problem = k.schema().flatMap(schema -> schema.problem(current));
+        if (problem.isPresent()) {
+            throw new RecordException("records: " + kind + " does not fit its schema at " + problem.get());
         }
         return Optional.of(spec);
     }

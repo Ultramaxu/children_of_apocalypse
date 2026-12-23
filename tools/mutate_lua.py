@@ -194,6 +194,8 @@ class Sandbox:
         self.dir = Path(tempfile.mkdtemp(prefix="coa-mutate-"))
         shutil.copytree(ROOT / LUA, self.dir / LUA)
         shutil.copytree(ROOT / "tests", self.dir / "tests")
+        for shared in ("sidecar/src/coa_sidecar/schemas", "sidecar/tests/examples"):  # tests/protocol_test.lua
+            shutil.copytree(ROOT / shared, self.dir / shared)
         models = LUA.parent / "models_X"
         (self.dir / models).symlink_to(ROOT / models)  # the specs check that the look's meshes exist
         r = subprocess.run(["lua5.1", "tests/run.lua"], cwd=self.dir, capture_output=True, text=True)

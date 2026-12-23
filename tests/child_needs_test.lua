@@ -123,6 +123,21 @@ describe("needs: every template", function()
 end)
 
 describe("needs: edges", function()
+  it("told to eat a particular one: that one, or nothing if it is gone or went bad", function()
+    local APPLE = { id = 13, name = "Apple", rotten = false }
+    local c = child()
+    c:eatNow("eat", APPLE.id)
+    eq(c:decide(world({ foods = { CRACKERS, APPLE } })).consume.id, APPLE.id)
+    c:eatNow("eat", 99)
+    local i = c:decide(world({ now = 1, foods = { CRACKERS } }))
+    eq({ i.consume, i.say }, { nil, Templates.basic.LINES.noFood[1] })
+    c:eatNow("eat", OLD_BREAD.id)
+    i = c:decide(world({ now = 2, foods = { CRACKERS, OLD_BREAD } }))
+    eq({ i.consume, i.say }, { nil, Templates.basic.LINES.rotten[1] })
+    c:eatNow("eat")
+    eq(c:decide(world({ now = 3, foods = { CRACKERS, APPLE } })).consume.id, CRACKERS.id, "any, next time")
+  end)
+
   it("no hunger or thirst reading: as if full", function()
     local w = world({ foods = { CRACKERS }, drinks = { WATER } })
     w.child.hunger, w.child.thirst = nil, nil

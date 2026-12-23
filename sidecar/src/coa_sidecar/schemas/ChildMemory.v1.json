@@ -1,0 +1,75 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ChildMemory coa/v1",
+  "description": "The spec of a ChildMemory record: what the child remembers of a save. Hours are the game's world hours; 'when' is the time as the game shows it.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "facts": {
+      "description": "What the child chose to remember.",
+      "type": "array", "items": { "$ref": "#/$defs/fact" }
+    },
+    "episodes": {
+      "description": "Earlier conversations, each folded into a few sentences.",
+      "type": "array", "items": { "$ref": "#/$defs/episode" }
+    },
+    "transcript": {
+      "description": "The open conversation, line by line.",
+      "type": "array", "items": { "$ref": "#/$defs/line" }
+    },
+    "recent": {
+      "description": "The last lines of the conversation folded last, word for word. Added within v1.",
+      "type": "array", "items": { "$ref": "#/$defs/line" }
+    },
+    "long_ago": {
+      "description": "The oldest episodes, folded into one. Added within v1.",
+      "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/episode" }]
+    },
+    "folded": {
+      "description": "The episodes long_ago was made of. Added within v1.",
+      "type": "array", "items": { "$ref": "#/$defs/episode" }
+    },
+    "died_at": {
+      "description": "When the child died, if they did.",
+      "type": ["number", "null"]
+    },
+    "child_sex": {
+      "description": "Whose memories these are, a son's or a daughter's. Added within v1: without it, a son's.",
+      "enum": ["boy", "girl"]
+    }
+  },
+  "$defs": {
+    "fact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["text", "hours", "when"],
+      "properties": {
+        "text": { "type": "string" },
+        "hours": { "type": "number" },
+        "when": { "type": "string" }
+      }
+    },
+    "episode": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["text", "from_hours", "to_hours", "when"],
+      "properties": {
+        "text": { "type": "string" },
+        "from_hours": { "type": "number" },
+        "to_hours": { "type": "number" },
+        "when": { "type": "string" }
+      }
+    },
+    "line": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["who", "text", "hours", "when"],
+      "properties": {
+        "who": { "type": "string" },
+        "text": { "type": "string" },
+        "hours": { "type": "number" },
+        "when": { "type": "string" }
+      }
+    }
+  }
+}

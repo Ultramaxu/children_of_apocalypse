@@ -131,3 +131,17 @@ def test_a_new_child_after_a_daughter_died_is_a_daughter_unless_told():
     assert m.handle(spawned()) == [Command("set_name", {"name": DAUGHTER})]
     assert archived == ["s1"]
     assert store.load("s1").child_sex == "girl"
+
+
+@pytest.mark.parametrize("gone", ["child_died", "child_despawned", None])  # None: it missed how the last one went
+def test_a_new_child_does_not_know_how_the_last_one_was_doing(gone):
+    # Until the first heartbeat, an event without a state goes by the last one known: not the last child's.
+    llm = FakeLLM()
+    m, _, _ = make(llm=llm)
+    m.handle(event(1, "heartbeat", {"present": True, "world_hours": 10.0,
+                                    "secrets": [{"rule": "no TV", "activity": "tv", "at": "22:30"}]}))
+    if gone:
+        m.handle(event(2, gone))
+    m.handle(spawned("girl"))
+    m.handle(event(3, "zombies_many", {"count": 12}))
+    assert "no TV" not in talks(llm)[-1].turns[-1].text

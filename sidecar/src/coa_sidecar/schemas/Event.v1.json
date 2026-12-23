@@ -1,0 +1,286 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Event v1",
+  "description": "A message from the game to the mind (docs/protocol.md). Unknown fields and unknown types are let through: the game and the sidecar may be of different versions, and nothing is stored, so nothing is lost. The tests allow neither.",
+  "type": "object",
+  "required": ["id", "t", "type", "data"],
+  "properties": {
+    "id": {"description": "Counts up from 1 in each game session.", "type": "integer"},
+    "t": {"description": "The game's clock, ms.", "type": "number"},
+    "type": {"type": "string"},
+    "data": {"type": "object"}
+  },
+  "allOf": [
+    {"if": {"properties": {"type": {"const": "hello"}}}, "then": {"properties": {"data": {"$ref": "#/$defs/hello"}}}},
+    {
+      "if": {"properties": {"type": {"const": "heartbeat"}}},
+      "then": {"properties": {"data": {"$ref": "#/$defs/state"}}}
+    },
+    {"if": {"properties": {"type": {"const": "ping"}}}, "then": {"properties": {"data": {"$ref": "#/$defs/ping"}}}},
+    {
+      "if": {"properties": {"type": {"const": "player_said"}}},
+      "then": {"properties": {"data": {"$ref": "#/$defs/player_said"}}}
+    },
+    {
+      "if": {"properties": {"type": {"const": "child_spawned"}}},
+      "then": {"properties": {"data": {"$ref": "#/$defs/child_spawned"}}}
+    },
+    {
+      "if": {"properties": {"type": {"const": "child_despawned"}}},
+      "then": {"properties": {"data": {"$ref": "#/$defs/nothing"}}}
+    },
+    {
+      "if": {"properties": {"type": {"const": "child_died"}}},
+      "then": {"properties": {"data": {"$ref": "#/$defs/nothing"}}}
+    },
+    {
+      "if": {"properties": {"type": {"const": "orders_changed"}}},
+      "then": {"properties": {"data": {"$ref": "#/$defs/orders"}}}
+    },
+    {
+      "if": {"properties": {"type": {"const": "entered_avoid_area"}}},
+      "then": {"properties": {"data": {"$ref": "#/$defs/entered_avoid_area"}}}
+    },
+    {
+      "if": {"properties": {"type": {"const": "zombies_many"}}},
+      "then": {"properties": {"data": {"$ref": "#/$defs/zombies_many"}}}
+    },
+    {
+      "if": {"properties": {"type": {"const": "player_hurt"}}},
+      "then": {"properties": {"data": {"$ref": "#/$defs/nothing"}}}
+    },
+    {
+      "if": {"properties": {"type": {"const": "child_hurt"}}},
+      "then": {"properties": {"data": {"$ref": "#/$defs/child_hurt"}}}
+    },
+    {
+      "if": {"properties": {"type": {"const": "player_back"}}},
+      "then": {"properties": {"data": {"$ref": "#/$defs/player_back"}}}
+    },
+    {
+      "if": {"properties": {"type": {"const": "belongings"}}},
+      "then": {"properties": {"data": {"$ref": "#/$defs/belongings"}}}
+    },
+    {
+      "if": {"properties": {"type": {"const": "encounter_over"}}},
+      "then": {"properties": {"data": {"$ref": "#/$defs/encounter_over"}}}
+    },
+    {
+      "if": {"properties": {"type": {"const": "broke_rule"}}},
+      "then": {"properties": {"data": {"$ref": "#/$defs/broke_rule"}}}
+    },
+    {
+      "if": {"properties": {"type": {"const": "command_done"}}},
+      "then": {"properties": {"data": {"$ref": "#/$defs/command_done"}}}
+    },
+    {
+      "if": {"properties": {"type": {"const": "command_failed"}}},
+      "then": {"properties": {"data": {"$ref": "#/$defs/command_failed"}}}
+    },
+    {
+      "if": {"properties": {"type": {"const": "command_dropped"}}},
+      "then": {"properties": {"data": {"$ref": "#/$defs/command_dropped"}}}
+    }
+  ],
+  "$defs": {
+    "empty": {
+      "description": "Lua's empty table: it cannot tell an empty list from an empty object, and sends {}.",
+      "type": "object",
+      "maxProperties": 0
+    },
+    "names": {"anyOf": [{"type": "array", "items": {"type": "string"}}, {"$ref": "#/$defs/empty"}]},
+    "measure": {"description": "null: the game's number was not finite.", "type": ["number", "null"]},
+    "nothing": {"type": "object", "properties": {}},
+    "sex": {"enum": ["boy", "girl"]},
+    "hello": {
+      "type": "object",
+      "required": ["child", "context"],
+      "properties": {"game_session": {"type": "string"}, "child": {"$ref": "#/$defs/state"}, "context": {"$ref": "#/$defs/context"}}
+    },
+    "context": {
+      "description": "Which save, how old it is in game hours, and what the persona needs. What the game does not know is left out.",
+      "type": "object",
+      "properties": {
+        "save_id": {"type": "string"},
+        "world_hours": {"$ref": "#/$defs/measure"},
+        "player_name": {"type": "string"},
+        "player_first_name": {"type": "string"},
+        "town": {"type": "string"},
+        "child_sex": {"$ref": "#/$defs/sex"}
+      }
+    },
+    "state": {
+      "description": "The child, as the mind sees them; only present when there is none.",
+      "type": "object",
+      "required": ["present"],
+      "properties": {
+        "present": {"type": "boolean"},
+        "template": {"type": "string"},
+        "orders": {"$ref": "#/$defs/orders"},
+        "pos": {"type": "object", "properties": {"x": {"type": "number"}, "y": {"type": "number"}, "z": {"type": "number"}}},
+        "alert": {"$ref": "#/$defs/measure"},
+        "hope": {"$ref": "#/$defs/measure"},
+        "time": {
+          "type": "object",
+          "properties": {"day": {"type": "integer"}, "hour": {"type": "integer"}, "minute": {"type": "integer"}}
+        },
+        "world_hours": {"$ref": "#/$defs/measure"},
+        "places": {"$ref": "#/$defs/places"},
+        "carrying": {"$ref": "#/$defs/carrying"},
+        "home_activity": {"type": "string"},
+        "willingness": {"$ref": "#/$defs/measure"},
+        "house_rules": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["id", "text"],
+                "properties": {"id": {"type": "string"}, "text": {"type": "string"}}
+              }
+            },
+            {"$ref": "#/$defs/empty"}
+          ]
+        },
+        "secrets": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {"rule": {"type": "string"}, "activity": {"type": "string"}, "at": {"type": "string"}}
+              }
+            },
+            {"$ref": "#/$defs/empty"}
+          ]
+        },
+        "health": {"$ref": "#/$defs/measure"},
+        "food": {"$ref": "#/$defs/measure"},
+        "water": {"$ref": "#/$defs/measure"},
+        "outside": {"type": "boolean"},
+        "zombies_near": {"$ref": "#/$defs/measure"},
+        "player_distance": {"$ref": "#/$defs/measure"}
+      }
+    },
+    "orders": {
+      "type": "object",
+      "required": ["kind"],
+      "properties": {
+        "kind": {"type": "string"},
+        "x": {"type": "number"},
+        "y": {"type": "number"},
+        "z": {"type": "number"},
+        "run": {"type": "boolean"}
+      }
+    },
+    "places": {
+      "type": "object",
+      "properties": {
+        "home": {
+          "type": "object",
+          "properties": {"name": {"type": "string"}, "distance": {"type": "number"}, "direction": {"type": "string"}}
+        },
+        "avoid": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["name"],
+                "properties": {
+                  "name": {"type": "string"},
+                  "radius": {"type": "number"},
+                  "distance": {"type": "number"},
+                  "direction": {"type": "string"}
+                }
+              }
+            },
+            {"$ref": "#/$defs/empty"}
+          ]
+        },
+        "known": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["id", "what", "x", "y"],
+                "properties": {
+                  "id": {"type": "string"},
+                  "what": {"type": "string"},
+                  "rooms": {"type": "string"},
+                  "x": {"type": "number"},
+                  "y": {"type": "number"},
+                  "z": {"type": "number"},
+                  "distance": {"type": "number"},
+                  "direction": {"type": "string"}
+                }
+              }
+            },
+            {"$ref": "#/$defs/empty"}
+          ]
+        }
+      }
+    },
+    "carrying": {
+      "type": "object",
+      "properties": {
+        "wearing": {"$ref": "#/$defs/names"},
+        "food": {"$ref": "#/$defs/names"},
+        "drink": {"$ref": "#/$defs/names"},
+        "other": {"$ref": "#/$defs/names"},
+        "bag": {"type": "string"}
+      }
+    },
+    "ping": {"type": "object", "properties": {"from": {"type": "string"}}},
+    "player_said": {
+      "type": "object",
+      "required": ["text", "state"],
+      "properties": {"text": {"type": "string"}, "state": {"$ref": "#/$defs/state"}}
+    },
+    "child_spawned": {"type": "object", "required": ["child_sex"], "properties": {"child_sex": {"$ref": "#/$defs/sex"}}},
+    "entered_avoid_area": {"type": "object", "required": ["name"], "properties": {"name": {"type": "string"}}},
+    "zombies_many": {"type": "object", "required": ["count"], "properties": {"count": {"type": "integer"}}},
+    "child_hurt": {"type": "object", "properties": {"by": {"type": "string"}}},
+    "player_back": {"type": "object", "required": ["hours"], "properties": {"hours": {"type": "number"}}},
+    "belongings": {
+      "type": "object",
+      "properties": {
+        "given": {"$ref": "#/$defs/names"},
+        "taken": {"$ref": "#/$defs/names"},
+        "put_on": {"$ref": "#/$defs/names"},
+        "took_off": {"$ref": "#/$defs/names"}
+      }
+    },
+    "encounter_over": {
+      "type": "object",
+      "required": ["seconds", "zombies"],
+      "properties": {"seconds": {"type": "number"}, "zombies": {"type": "integer"}}
+    },
+    "broke_rule": {
+      "type": "object",
+      "required": ["rule", "activity"],
+      "properties": {
+        "id": {"type": "string"},
+        "rule": {"type": "string"},
+        "activity": {"type": "string"},
+        "caught": {"type": "boolean"}
+      }
+    },
+    "command_done": {
+      "type": "object",
+      "required": ["reply_to", "ok"],
+      "properties": {"reply_to": {"type": "integer"}, "ok": {"type": "boolean"}, "error": {"type": "string"}}
+    },
+    "command_failed": {
+      "type": "object",
+      "required": ["error"],
+      "properties": {"reply_to": {"type": "integer"}, "error": {"type": "string"}}
+    },
+    "command_dropped": {
+      "type": "object",
+      "required": ["reply_to", "reason"],
+      "properties": {"reply_to": {"type": "integer"}, "reason": {"type": "string"}}
+    }
+  }
+}

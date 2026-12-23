@@ -32,6 +32,16 @@ local HANDLERS = {
   drop_house_rule = function(a) COA.Child.dropHouseRule(a.id) end,
   -- A mind that missed hello (started after the game) asks for it: sent next tick.
   hello = function() COA.Bridge.helloSent = false end,
+  -- The mind could not take an event: reason "mismatch" | "error".
+  event_refused = function(a)
+    log("the mind could not take " .. a.event .. ": " .. a.error)
+    COA.Child.tellMind(a.reason)
+  end,
+  -- The mind can't "read" or "save" the child's memories.
+  memory_trouble = function(a)
+    log("the mind can't " .. a.what .. " the child's memories: " .. a.error)
+    COA.Child.tellMemory(a.what)
+  end,
 }
 
 local transport = {
@@ -39,7 +49,7 @@ local transport = {
   nextCommand = function()
     local c = coaBridgeNextCommand()
     if not c then return nil end
-    return c.json, c.age
+    return c.json, c.age, c.problem
   end,
   mindOnline = function() return coaBridgeMindOnline() end,
 }
@@ -67,6 +77,7 @@ Events.OnGameStart.Add(function()
     handlers = HANDLERS,
     status = function() return COA.Child.status() end,
     log = log,
+    mismatch = function() COA.Child.tellMind("mismatch") end,
   })
   -- The child's life goes out as events too.
   COA.Child.service.events = { emit = function(_, type, data) B.emit(type, data) end }
