@@ -57,8 +57,9 @@ media/lua/shared/COA/domain/   the child's decisions: orders + world snapshot ->
   HouseRules.lua, Places.lua,  what he knows: house rules, places, what wakes
   Wakeups.lua, Mood.lua        the mind, his mood
   Belongings.lua               what he wears and carries: slots, bag, load, news
-  Senses.lua, senses/          what he notices (you armed, your clothes, what you gave
-                               him), and whether his alert lets him remark on it
+  Senses.lua, senses/          what he notices (your wounds, blood and clothes, his
+                               needs, the weather, ...), and whether his alert lets
+                               him remark on it; Sight.lua: what he can see
   Templates.lua                templates by name
 media/lua/shared/COA/app/      ChildService: wires the domain to its ports;
                                Notices: what the player is told when loading or saving fails
@@ -309,8 +310,10 @@ later, and he still remembers both, and acts on them.
       an event, the mind reacts with an LLM call (he says something, changes
       what he does). Built (`COA/domain/Wakeups.lua`): more than 10 zombies
       within 20 tiles; the player getting injured; the child getting
-      injured; you came back after a long time. Still to do: a TV or radio
-      playing; he's hungry; it's thundering
+      injured; you came back after a long time; a bite on you. And what he
+      notices (`COA/domain/Senses.lua`), as calm as he is: your wounds,
+      blood, drink, weapon and clothes, his own needs, bodies, the weather.
+      Still to do: a TV or radio playing
 - [ ] Simple autonomy at home: wander between rooms, sleep at night, hide
       when there's danger. Built in the domain (cautious_smart home life:
       roam, window, sit, read, TV; bed at night; hiding in the house) with

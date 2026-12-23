@@ -138,7 +138,7 @@ end)
 describe("wakeups: his own line when no mind answers", function()
   it("has a line for each", function()
     eq(Wakeups.LINES, { zombies_many = "zombiesMany", player_hurt = "playerHurt", child_hurt = "childHurt",
-                        player_back = "playerBack" })
+                        player_bitten = "playerBitten", player_back = "playerBack" })
     for _, key in pairs(Wakeups.LINES) do truthy(Templates.basic.LINES[key], key) end
   end)
 end)
@@ -182,5 +182,50 @@ describe("wakeups: distances, exactly", function()
     Wakeups.check(s, at({ hours = 100, pdx = CFG.absenceTiles + 1 }), CFG)
     eq(Wakeups.check(s, at({ hours = 100 + CFG.absenceHours, pdx = CFG.backTiles }), CFG),
        { { type = "player_back", data = { hours = CFG.absenceHours } } })
+  end)
+end)
+
+describe("wakeups: a bite on the player", function()
+  local function look(s, wounds, o)
+    local w = world()
+    w.player.seen, w.player.wounds = true, wounds
+    for k, v in pairs(o or {}) do w.player[k] = v end
+    return Wakeups.check(s, w, CFG)
+  end
+  local function bite(part, o)
+    local b = { part = part, bitten = true, bleeding = true, bandaged = false, covered = false }
+    for k, v in pairs(o or {}) do b[k] = v end
+    return b
+  end
+
+  it("wakes the mind once he sees it, and only once", function()
+    local s = Wakeups.new()
+    eq(look(s, {}), {})
+    eq(look(s, { bite("Neck") }), { { type = "player_bitten", data = { where = { "Neck" } } } })
+    eq(look(s, { bite("Neck") }), {})
+    eq(look(s, { bite("Neck"), bite("Left Hand"), bite("Head", { bitten = false }) }),
+       { { type = "player_bitten", data = { where = { "Left Hand" } } } })
+  end)
+
+  it("hidden, he does not know: under a bandage, under clothes, out of sight, on another floor", function()
+    local s = Wakeups.new()
+    look(s, {})
+    eq(look(s, { bite("Neck", { bandaged = true }) }), {})
+    eq(look(s, { bite("Neck", { covered = true }) }), {})
+    eq(look(s, { bite("Neck") }, { seen = false }), {})
+    eq(look(s, { bite("Neck") }, { z = 1 }), {})
+    eq(look(s, { bite("Neck") }, { x = 0.5 + CFG.noticeTiles + 0.1 }), {})
+    eq(#look(s, { bite("Neck") }), 1, "in plain sight")
+  end)
+
+  it("one he sees at his first look at the player is no news", function()
+    local s = Wakeups.new()
+    eq(look(s, { bite("Neck") }, { seen = false }), {}, "not a look yet")
+    eq(look(s, { bite("Neck") }), {})
+    eq(look(s, { bite("Neck") }), {})
+  end)
+
+  it("he has a line for it", function()
+    truthy(Templates.basic.LINES[Wakeups.LINES.player_bitten])
   end)
 end)

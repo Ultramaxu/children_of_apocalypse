@@ -73,12 +73,41 @@ Base.config = {
   noticeTiles = 10,         -- he sees how the player looks from this close
   weaponMinDamage = 0.6,    -- a weapon does this much (a pen: 0.1, a knife: 0.6 and up, an axe: 1.5)
   weaponFamiliarMs = 1800000, -- a weapon is news again when he has not seen it this long
+  bloodMin = 0.15,          -- blood on the player (0..1, over the whole body) that he notices...
+  bloodStep = 0.15,         -- ...and this much more is news again...
+  bloodLots = 0.5,          -- ...from this on, it is a lot
+  drunkTipsy = 30,          -- the player's intoxication (0..100) that shows (the game's "Inebriated")...
+  drunkVery = 50,           -- ...and that he calls drunk ("Plastered")
+  thunderMemoryMs = 20000,  -- a clap of thunder is worth a remark this long
+  coldBelow = 3,            -- degrees C where he is: cold
+  weatherAgainHours = 6,    -- thunder, rain or cold is news again after this many game hours without
+  tiredFromHour = 22,       -- still up from this hour of the day...
+  tiredToHour = 5,          -- ...to this one, he is tired
+  needAgainHours = 4,       -- hungry, thirsty or tired still: said again after this many game hours
+  -- What raises his alert, where the template's MOOD_RULES have it (COA/domain/Mood)
+  thunderAlert = 6,         -- a clap of thunder: this much...
+  thunderAlertMax = 45,     -- ...up to this
+  bodyAlert = 6,            -- a dead body he had not seen before: this much...
+  bodyAlertMax = 45,        -- ...up to this...
+  bodyAlertHold = 20,       -- ...and with one in sight he does not calm down below this
   reactions = {
+    player_wounded = { quietMs = 2000, cooldownMs = 90000, keepMs = 300000,
+                       chance = { calm = 1, uneasy = 1, scared = 0.6 } },
+    player_bloody = { quietMs = 3000, cooldownMs = 90000, keepMs = 300000,
+                      chance = { calm = 0.9, uneasy = 0.8, scared = 0.3 } },
+    player_drunk = { quietMs = 3000, cooldownMs = 90000, keepMs = 300000,
+                     chance = { calm = 0.9, uneasy = 0.7 } },
+    own_needs = { quietMs = 5000, cooldownMs = 90000, keepMs = 600000,
+                  chance = { calm = 1, uneasy = 0.8 } },
+    bodies_near = { quietMs = 2000, cooldownMs = 90000, keepMs = 120000,
+                    chance = { calm = 0.8, uneasy = 0.8, scared = 0.4 } },
+    weather = { minor = true, quietMs = 1500, cooldownMs = 90000, keepMs = 60000,
+                chance = { calm = 0.5, uneasy = 0.6, scared = 0.3 } },
     belongings = { quietMs = 3000, cooldownMs = 0, keepMs = 300000,
                    chance = { calm = 1, uneasy = 1 } },
-    player_armed = { quietMs = 2000, cooldownMs = 90000, keepMs = 60000,
+    player_armed = { minor = true, quietMs = 2000, cooldownMs = 90000, keepMs = 60000,
                      chance = { calm = 0.6, uneasy = 0.8, scared = 0.3 } },
-    player_outfit = { quietMs = 4000, cooldownMs = 90000, keepMs = 60000,
+    player_outfit = { minor = true, quietMs = 4000, cooldownMs = 90000, keepMs = 60000,
                       chance = { calm = 0.7, uneasy = 0.3 } },
   },
 }
@@ -94,6 +123,7 @@ Base.LINES = {
   zombiesMany = { "There's so many of them...", "That's a lot of zombies." },
   playerHurt = { "Are you okay?!", "You're bleeding!" },
   childHurt = { "Ow! It hurts!", "Ow..." },
+  playerBitten = { "Is that... a bite?", "Did one of them bite you?!" },
   playerBack = { "You came back!", "You were gone so long." },
   fightOver = { "Is it over?", "Are they gone?" }, -- safe again after zombies
   noFood = { "I don't have anything to eat.", "There's nothing to eat." },
@@ -106,6 +136,34 @@ Base.LINES = {
   playerArmed_scared = { "Stay close to me, okay?", "Please don't miss." },
   playerOutfit_calm = { "You look different.", "Did you change?", "That looks kind of funny on you." },
   playerOutfit_uneasy = { "Oh. It's just you.", "I almost didn't recognize you." },
+  playerWounded_calm = { "You're bleeding.", "Does it hurt?", "You should put something on that." },
+  playerWounded_uneasy = { "You're bleeding...", "That looks bad." },
+  playerWounded_scared = { "You're bleeding!", "Please don't die." },
+  playerBloody_calm = { "Is that your blood?", "You've got blood on you.", "Eww. You need to wash." },
+  playerBloody_uneasy = { "Is that... yours?", "There's blood on you." },
+  playerBloody_scared = { "There's so much blood...", "Whose blood is that?" },
+  playerDrunk_tipsy_calm = { "You smell funny.", "Have you been drinking?" },
+  playerDrunk_tipsy_uneasy = { "Don't drink that stuff now.", "Are you okay to walk?" },
+  playerDrunk_drunk_calm = { "You're drunk.", "Why are you talking like that?" },
+  playerDrunk_drunk_uneasy = { "Stop drinking. Please.", "I don't like it when you're like this." },
+  ownNeeds_thirsty_calm = { "I'm thirsty.", "Is there anything to drink?" },
+  ownNeeds_thirsty_uneasy = { "I'm really thirsty.", "My mouth's all dry." },
+  ownNeeds_hungry_calm = { "I'm hungry.", "Is there anything to eat?" },
+  ownNeeds_hungry_uneasy = { "My tummy hurts. I'm hungry.", "When do we eat?" },
+  ownNeeds_tired_calm = { "I'm tired.", "Can we sleep soon?" },
+  ownNeeds_tired_uneasy = { "Can we stop somewhere? I'm tired.", "It's so late..." },
+  bodiesNear_calm = { "Is he... dead?", "Eww. A dead one." },
+  bodiesNear_uneasy = { "Can we go? I don't like it here.", "Don't make me look." },
+  bodiesNear_scared = { "I don't want to be here.", "Are they really dead?" },
+  weather_thunder_calm = { "I don't like thunder.", "Did you hear that?" },
+  weather_thunder_uneasy = { "That was close...", "I hate thunder." },
+  weather_thunder_scared = { "Make it stop!", "Can we go inside? Please?" },
+  weather_rain_calm = { "It's raining.", "We're going to get wet." },
+  weather_rain_uneasy = { "I can't hear anything with this rain.", "Great. Rain." },
+  weather_rain_scared = { "I can't hear them in the rain...", "Let's get inside." },
+  weather_cold_calm = { "I'm cold.", "Brrr." },
+  weather_cold_uneasy = { "It's freezing out here.", "Can we go somewhere warm?" },
+  weather_cold_scared = { "I'm c-cold...", "I'm shivering." },
 }
 
 -- A new behaviour based on this one: spec = { name, config, LINES, ... }.
@@ -163,10 +221,10 @@ end
 function Base:beforeTree(c, w) end
 
 -- Which mood rules apply. The basic child: none rise his alert (it only decays).
-Base.MOOD_RULES = { sightings = false, damage = false, hardship = false }
+Base.MOOD_RULES = { sightings = false, damage = false, hardship = false, thunder = false, bodies = false }
 
 function Base:updateMood(c, w)
-  Mood.update(c.moodData, w, self.MOOD_RULES)
+  Mood.update(c.moodData, w, self.MOOD_RULES, c.cfg)
 end
 
 -- The orders a behaviour handles, each by the method of the same name.

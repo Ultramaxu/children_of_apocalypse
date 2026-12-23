@@ -61,21 +61,31 @@ and read their diff.
 | `zombies_many` | `{ count }`: more than 10 zombies within 20 tiles of him (again only once down to 5) |
 | `player_hurt` | `{}`: the player lost 5+ health (at most once a minute) |
 | `child_hurt` | `{ by? }`: he lost 5+ health (`by`: `"zombie"` or `"other"`; at most once a minute) |
+| `player_bitten` | `{ where = { name, ... } }`: he sees a bite on the player that he did not know of, by body part: not under a bandage or whole clothes |
 | `player_back` | `{ hours }`: the player came back within 10 tiles after 2+ game hours farther than 40 |
 | `belongings` | `{ given?, taken?, put_on?, took_off? = { name, ... }, tone }`: what the player gave the child, took, put on them or took off them (the inventory window, right-click, or any vanilla transfer). One event for several changes: sent 3 s after the last (scared, he waits to be calmer, at most 5 minutes), and nothing for what was undone. Never underwear. Only while a mind is online: there is no line of the child's own for it, so with no mind, or the budget spent, nothing is said |
 | `player_armed` | `{ weapon, kind = "gun" or "melee", tone }`: he sees a weapon in the player's hands that he does not know, or has not seen for 30 minutes |
 | `player_outfit` | `{ put_on?, took_off? = { name, ... }, tone }`: he sees the player dressed otherwise: clothes put on; a hat, a mask or a bag taken off. Never underwear, nor the player undressing |
+| `player_wounded` | `{ where = { name, ... }, tone }`: he sees the player bleed, by body part (not a bite, nor under a bandage or clothes) |
+| `player_bloody` | `{ amount = "some" or "lots", tone }`: blood on the player, theirs or not |
+| `player_drunk` | `{ level = "tipsy" or "drunk", tone }` |
+| `own_needs` | `{ need = "thirsty", "hungry" or "tired", tone }`: thirsty or hungry with nothing on him for it; tired: up late |
+| `bodies_near` | `{ count, tone }`: dead bodies he had not seen before; how many he sees |
+| `weather` | `{ what = "thunder", "rain" or "cold", tone }` |
 | `encounter_over` | `{ seconds, zombies }`: safe again after zombies (a fight or a flee): how long, how many around him at most. The mind may say something, or not; like the wakeups, only while a mind is online, else he may say a line |
 | `broke_rule` | `{ id, rule, activity, caught = true }`: the player saw him break a house rule (`activity` `sleep`: up past bedtime). Like the wakeups: only while a mind is online, else he says a line |
 
-`belongings`, `player_armed` and `player_outfit` are what he notices
+`belongings`, `own_needs`, `bodies_near`, `weather` and the `player_...` ones
+with a `tone` are what he notices
 (`COA/domain/Senses.lua`). His alert decides whether he remarks on it at all,
 and the `tone`: `calm`, `uneasy`, `scared` or `panicked`, which the mind is
 told in words. With no mind online, or over its budget, he says his own line
 for that tone (`playerArmed_uneasy`, ...); `belongings` has none. Their calls
-are "remarks", with an hourly budget apart from the urgent events'.
+are "remarks", with an hourly budget apart from the urgent events'. `minor =
+true` marks small talk (`player_armed`, `player_outfit`, `weather`): it leaves
+the hour's last remark for the others.
 
-`zombies_many`, `player_hurt`, `child_hurt` and `player_back` wake the mind whatever his alert (`COA/domain/Wakeups.lua`; the numbers are his
+`zombies_many`, `player_hurt`, `child_hurt`, `player_bitten` and `player_back` wake the mind whatever his alert (`COA/domain/Wakeups.lua`; the numbers are his
 template's config). They are sent only while a mind is online; with none,
 he says a line of his own. The mind makes an LLM call for each, within its
 budget (`coa_sidecar/budget.py`); over it, it sends `say_line` instead.

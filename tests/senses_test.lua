@@ -34,7 +34,7 @@ local function setup(o)
   function g.look(ms)
     g.w.now = g.w.now + (ms or 0)
     local r = Senses.check(g.s, g.w, g.c)
-    if r then g.s.spokeAt = g.w.now end
+    if r then Senses.spoke(g.s, g.w.now, r.minor) end
     return r
   end
   -- The same, waited out: a first look, then again once it has settled.
@@ -87,7 +87,7 @@ describe("senses: whether he remarks on it, and in which tone", function()
     g.w.player.weapon = AXE
     eq(g.look(), nil, "just now")
     eq(g.look(ARMED.quietMs - 1), nil, "not settled")
-    eq(g.look(1), { type = "player_armed", line = "playerArmed_calm",
+    eq(g.look(1), { type = "player_armed", line = "playerArmed_calm", minor = true,
                     data = { weapon = "Axe", kind = "melee", tone = "calm" } })
     eq(g.look(ARMED.cooldownMs), nil, "said")
   end)
@@ -342,8 +342,9 @@ describe("senses: the templates' settings", function()
       local cfg = template:configFor()
       for _, sense in ipairs(Senses.LIST) do
         for tone, chance in pairs(cfg.reactions[sense.type].chance) do
-          if sense.line and chance > 0 then
-            truthy(template.LINES[sense.line .. "_" .. tone], name .. ": " .. sense.line .. "_" .. tone)
+          for _, variant in ipairs(sense.variants or { "" }) do
+            local key = tostring(sense.line) .. (variant ~= "" and "_" .. variant or "") .. "_" .. tone
+            if sense.line and chance > 0 then truthy(template.LINES[key], name .. ": " .. key) end
           end
         end
       end

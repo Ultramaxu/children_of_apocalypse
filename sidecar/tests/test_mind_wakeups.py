@@ -171,7 +171,9 @@ def test_a_tone_this_side_does_not_know_is_left_out():
     assert text == "Bob has just given you: Hat."
 
 
-REMARKS = {"belongings": {"given": ["Hat"]}, "player_armed": {"weapon": "Axe"}, "player_outfit": {"put_on": ["Hat"]}}
+REMARKS = {"belongings": {"given": ["Hat"]}, "player_armed": {"weapon": "Axe"}, "player_outfit": {"put_on": ["Hat"]},
+           "player_wounded": {"where": ["Head"]}, "player_bloody": {"amount": "some"}, "player_drunk": {"level": "tipsy"},
+           "own_needs": {"need": "hungry"}, "bodies_near": {"count": 1}, "weather": {"what": "rain"}}
 
 
 def test_what_he_notices_is_a_remark_with_a_budget_of_its_own():
@@ -200,3 +202,53 @@ def test_over_the_budget_his_own_line_has_the_tone():
     assert m.handle(wake("player_outfit", {"put_on": ["Hat"], "tone": "calm"})) == [
         Command("say_line", {"key": "playerOutfit_calm", "vars": {}})]
     assert m.handle(wake("belongings", {"given": ["Hat"], "tone": "calm"})) == []
+
+
+def test_what_he_notices_of_the_player_and_around_him():
+    cases = [
+        ("player_wounded", {"where": ["Left Hand", "Neck"]}, "You see that Bob is bleeding: Left Hand, Neck."),
+        ("player_bloody", {"amount": "some"}, "You see blood on Bob. You don't know whose it is."),
+        ("player_bloody", {"amount": "lots"}, "You see that Bob is covered in blood. You don't know whose it is."),
+        ("player_drunk", {"level": "tipsy"}, "You notice that Bob has been drinking: a bit tipsy."),
+        ("player_drunk", {"level": "drunk"}, "You notice that Bob has been drinking: properly drunk."),
+        ("own_needs", {"need": "thirsty"}, "You are thirsty, and you have nothing to drink on you."),
+        ("own_needs", {"need": "hungry"}, "You are hungry, and you have nothing to eat on you."),
+        ("own_needs", {"need": "tired"}, "It is late at night, and you are tired."),
+        ("bodies_near", {"count": 3}, "You see dead bodies lying near you: 3."),
+        ("weather", {"what": "thunder"}, "It is thundering."),
+        ("weather", {"what": "rain"}, "It has started to rain."),
+        ("weather", {"what": "cold"}, "It is cold where you are."),
+    ]
+    for kind, data, note in cases:
+        text, _ = noticed(kind, {**data, "tone": "calm"})
+        assert text == f"{note} {IF_YOU_LIKE} {TONES['calm']}", kind
+
+
+def test_a_bite_on_the_player_is_urgent():
+    text, m = noticed("player_bitten", {"where": ["Neck"]})
+    assert text == "You see a bite on Bob: Neck. You know what a bite can mean."
+    assert m.budget.status(10.0)["events_this_hour"] == 1
+    m = mind(FakeLLM(), Limits(events_per_game_hour=0, remarks_per_game_hour=9, calls_per_day=5))
+    assert m.handle(wake("player_bitten", {"where": ["Neck"]})) == [
+        Command("say_line", {"key": "playerBitten", "vars": {}})]
+
+
+def test_over_the_budget_the_line_is_the_one_for_what_it_is():
+    m = mind(FakeLLM(), Limits(events_per_game_hour=9, remarks_per_game_hour=0, calls_per_day=5))
+    for kind, data, key in [("own_needs", {"need": "hungry"}, "ownNeeds_hungry_calm"),
+                            ("player_drunk", {"level": "drunk"}, "playerDrunk_drunk_calm"),
+                            ("weather", {"what": "thunder"}, "weather_thunder_calm"),
+                            ("player_wounded", {"where": ["Head"]}, "playerWounded_calm"),
+                            ("player_bloody", {"amount": "lots"}, "playerBloody_calm"),
+                            ("bodies_near", {"count": 2}, "bodiesNear_calm")]:
+        assert m.handle(wake(kind, {**data, "tone": "calm"})) == [Command("say_line", {"key": key, "vars": {}})]
+
+
+def test_small_talk_leaves_the_last_remark_for_what_matters():
+    llm = FakeLLM(*[SAYS] * 3)
+    m = mind(llm, Limits(events_per_game_hour=9, remarks_per_game_hour=2, calls_per_day=9))
+    m.handle(wake("weather", {"what": "rain", "tone": "calm", "minor": True}))
+    assert m.handle(wake("player_outfit", {"put_on": ["Hat"], "tone": "calm", "minor": True})) == [
+        Command("say_line", {"key": "playerOutfit_calm", "vars": {}})]
+    m.handle(wake("player_wounded", {"where": ["Head"], "tone": "calm"}))
+    assert len(talks(llm)) == 2

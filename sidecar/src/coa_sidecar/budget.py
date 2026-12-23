@@ -6,7 +6,8 @@ Four kinds of call:
   the day's cap.
 - "remark": he starts it himself, on something he noticed (the player's
   weapon or clothes, his own things). Capped the same way, by a number of its
-  own: remarks never use up the urgent events' calls.
+  own: remarks never use up the urgent events' calls. A minor one (small talk:
+  the weather, new clothes) leaves the hour's last for what matters.
 - "talk": the player talked to him. Capped only by the day's cap.
 - "upkeep": folding his memories. Always allowed (rare, and memory must not
   be lost), but counted.
@@ -118,12 +119,17 @@ class Budget:
         self.started[kind] = [h for h in self.started[kind] if h <= hours]  # after it: an older save was loaded
         return sum(1 for h in self.started[kind] if h > hours - 1.0)
 
-    def allows(self, kind: str, hours: float) -> bool:
+    def allows(self, kind: str, hours: float, minor: bool = False) -> bool:
         if kind == "upkeep":
             return True
         if self._roll().calls >= self.limits.calls_per_day:
             return False
-        return kind not in self.per_hour or self._in_hour(kind, hours) < self.per_hour[kind]
+        if kind not in self.per_hour:
+            return True
+        cap = self.per_hour[kind]
+        if minor:
+            cap = min(cap, max(1, cap - 1))  # with one an hour, first come, first served
+        return self._in_hour(kind, hours) < cap
 
     def spend(self, kind: str, hours: float, cost_usd: float) -> None:
         day = self._roll()

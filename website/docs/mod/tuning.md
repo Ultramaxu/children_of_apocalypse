@@ -30,10 +30,16 @@ these values, so tuning them does not break the tests.)
 | `manyZombies` / `manyZombiesRange` / `manyZombiesRearm` | 10 / 20 / 5 | "Many zombies": more than this many within this many tiles; again once down to this. |
 | `hurtMinDrop` / `hurtCooldownMs` | 5 / 60000 | Health lost that counts as hurt; told at most this often. |
 | `absenceTiles` / `absenceHours` / `backTiles` | 40 / 2 / 10 | "You came back": farther than this, this long (game hours), then this close. |
-| `toneUneasy` / `toneScared` / `tonePanicked` | 25 / 50 / 80 | From this alert on, his remarks have that tone (calm below). |
+| `toneUneasy` / `toneScared` / `tonePanicked` | 15 / 50 / 80 | From this alert on, his remarks have that tone (calm below). |
 | `noticeTiles` | 10 | He sees what you wear and hold from this close. |
 | `weaponMinDamage` / `weaponFamiliarMs` | 0.6 / 1800000 | A weapon does this much damage; it is news again when not seen this long. |
-| `reactions` | see [what wakes him](what-wakes-him.md) | For each thing he notices: `quietMs` (settled this long), `cooldownMs` (this long after his last remark), `keepMs` (worth saying this long) and `chance` by tone (none: he waits to be calmer). |
+| `bloodMin` / `bloodStep` / `bloodLots` | 0.15 / 0.15 / 0.5 | Blood on you (0 to 1, over the whole body) that he notices; news again with this much more; "a lot". The debug panel shows it. |
+| `drunkTipsy` / `drunkVery` | 30 / 50 | Your intoxication (0 to 100) that he calls tipsy, and drunk. |
+| `thunderMemoryMs` / `coldBelow` / `weatherAgainHours` | 20000 / 3 / 6 | A clap is worth a remark this long; cold below this (°C); news again after this many game hours without. |
+| `tiredFromHour` / `tiredToHour` / `needAgainHours` | 22 / 5 / 4 | Up between these hours, he is tired; says a need again after this many game hours. |
+| `thunderAlert` / `thunderAlertMax` | 6 / 45 | Each clap raises his alert by this, up to this (cautious_smart). |
+| `bodyAlert` / `bodyAlertMax` / `bodyAlertHold` | 6 / 45 / 20 | Each new body does too; with one in sight he stays at least this alert, if he was. |
+| `reactions` | see [what wakes him](what-wakes-him.md) | For each thing he notices: `quietMs` (settled this long), `cooldownMs` (this long after his last remark), `keepMs` (worth saying this long), `minor` (small talk: after the rest) and `chance` by tone (none: he waits to be calmer). |
 
 ## cautious_smart (CautiousSmart.lua)
 

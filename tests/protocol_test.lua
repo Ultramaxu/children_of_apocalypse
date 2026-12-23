@@ -128,7 +128,7 @@ local function inGame(fn)
                despawn = function() game.present = false end, release = function() game.present = false end,
                say = function(_, text) table.insert(game.said, text) end }
     end },
-    PZWorld = { new = function() return { pantryChanged = nothing, snapshot = function() return game.snap end } end },
+    PZWorld = { new = function() return { pantryChanged = nothing, watchThunder = nothing, snapshot = function() return game.snap end } end },
     PZStore = { new = function() return store end },
     PZInventory = { new = function()
       return { watchTransfers = nothing, limitLoad = nothing, things = function() return things end }
@@ -201,12 +201,26 @@ local function everyEvent(game)
   settle("belongings")                             -- belongings
   snap.player.seen, snap.player.wearing = true, {}
   service:checkSenses(snap)                        -- his first look at the player
+  service:checkWakeups(snap)                       -- ...and for bites
   snap.player.weapon = { name = "Axe", gun = false, damage = cfg.weaponMinDamage }
   settle("player_armed")                           -- player_armed
   snap.player.wearing = { { id = 7, name = "Gas Mask", location = "base:maskeyes" } }
   settle("player_outfit")                          -- player_outfit, put on...
   snap.player.wearing = {}
   settle("player_outfit")                          -- ...and taken off
+  snap.player.wounds = { { part = "Left Hand", bleeding = true }, { part = "Neck", bleeding = true, bitten = true } }
+  service:checkWakeups(snap)                       -- his first look for bites was with none: player_bitten
+  settle("player_wounded")                         -- player_wounded
+  snap.player.blood = cfg.bloodLots
+  settle("player_bloody")                          -- player_bloody
+  snap.player.drunk = cfg.drunkVery
+  settle("player_drunk")                           -- player_drunk
+  snap.child.pantry, snap.child.hunger = { foods = {}, drinks = {} }, 1
+  settle("own_needs")                              -- own_needs
+  snap.bodies = { { id = "b1", seen = true } }
+  settle("bodies_near")                            -- bodies_near
+  snap.weather = { raining = true }
+  settle("weather")                                -- weather
   B.emit("heartbeat", C.status())                  -- with how the player looks
   local child = service.child
   child.behavior:watchCaught(child, snap, {}, rule, "tv")
@@ -270,6 +284,18 @@ describe("protocol: commands", function()
         eq(replies, { "command_done true" }, json)
       end
     end)
+  end)
+
+  it("every line the mind may ask him for is one he has", function()
+    local asked = 0
+    for _, json in ipairs(lines(readFile(EXAMPLES .. "commands.jsonl"))) do
+      local c = Json.decode(json)
+      if c.action == "say_line" then
+        asked = asked + 1
+        truthy(COA.Domain.Templates.basic.LINES[c.args.key], c.args.key)
+      end
+    end
+    truthy(asked > 0, "examples")
   end)
 
   it("one Java found wrong is not applied: said where, and the player is told once", function()

@@ -55,6 +55,16 @@ def test_remarks_never_use_up_the_urgent_events_nor_the_other_way_round():
     assert not b.allows("remark", 10.0)
 
 
+@pytest.mark.parametrize("cap, small", [(0, 0), (1, 1), (2, 1), (5, 4)])
+def test_small_remarks_leave_the_hours_last_one_for_what_matters(cap, small):
+    b = budget(Limits(events_per_game_hour=3, remarks_per_game_hour=cap, calls_per_day=99))
+    for _ in range(small):
+        assert b.allows("remark", 10.0, minor=True)
+        b.spend("remark", 10.0, 0.0)
+    assert not b.allows("remark", 10.0, minor=True)
+    assert b.allows("remark", 10.0) == (small < cap)
+
+
 def test_all_calls_are_capped_per_real_day():
     day = Day()
     b = budget(day=day)

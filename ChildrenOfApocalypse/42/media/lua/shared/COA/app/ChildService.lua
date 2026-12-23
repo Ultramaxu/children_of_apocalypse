@@ -17,13 +17,15 @@
 --   events: emit(type, data)  (optional) what happens to him, for the mind:
 --           child_spawned { child_sex }, child_despawned, child_died, orders_changed,
 --           entered_avoid_area { name }, and the wakeups (COA/domain/Wakeups:
---           zombies_many, player_hurt, child_hurt, player_back; sent only
+--           zombies_many, player_hurt, child_hurt, player_bitten, player_back; sent only
 --           while a mind is online), broke_rule { id, rule, activity, caught }
 --           (seen breaking a house rule; with no mind online he says a line),
 --           what he notices, when his alert lets him remark on it, each with
---           the tone (COA/domain/Senses): player_armed { weapon, kind, tone },
---           player_outfit { put_on?, took_off?, tone } (with no mind online he
---           says a line), belongings { given?, taken?, put_on?, took_off?, tone }
+--           the tone (COA/domain/Senses), and minor if it is small talk:
+--           player_wounded { where }, player_bloody { amount }, player_drunk { level },
+--           own_needs { need }, bodies_near { count }, weather { what },
+--           player_armed { weapon, kind }, player_outfit { put_on?, took_off? }
+--           (with no mind online he says a line), belongings { given?, taken?, put_on?, took_off? }
 --           (what the player gave him, took, put on him or took off him),
 --           encounter_over { seconds, zombies } (safe again after zombies; with
 --           no mind online he may remark on it himself)
@@ -175,13 +177,14 @@ function ChildService:checkSenses(snap)
   local remark = Senses.check(self.senses, snap, self.child)
   if not remark then return end
   if self.mind.online() then
+    remark.data.minor = remark.minor
     self.events:emit(remark.type, remark.data)
   elseif remark.line then
     self:sayLine(remark.line, remark.data)
   else
     return
   end
-  self.senses.spokeAt = snap.now
+  Senses.spoke(self.senses, snap.now, remark.minor)
 end
 
 -- His obedience (0..1), or nil (Child:obedience).
@@ -240,6 +243,7 @@ function ChildService:checkWakeups(snap)
     else
       self:sayLine(Wakeups.LINES[e.type])
     end
+    Senses.spoke(self.senses, snap.now)
   end
 end
 

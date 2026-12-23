@@ -60,3 +60,7 @@ COA/domain/Belongings.lua | if bag and not item.noBag and item.weight <= bag.fre
 COA/domain/senses/BelongingsChanged.lua | return { news = Belongings.newNews(), changes = 0 } | '0' -> '1'  # counts from elsewhere, still different each time
 COA/domain/senses/BelongingsChanged.lua | seen.changes = seen.changes + 1 | '+' -> '-'  # counts down, still different each time
 COA/domain/senses/BelongingsChanged.lua | seen.changes = seen.changes + 1 | '1' -> '2'  # skips, still different each time
+# The bodies he had not seen: the count only has to differ when there are more.
+COA/domain/senses/BodiesNear.lua | if not seen.known[b.id] then new = new + 1 end | '+' -> '-'  # counts down, still different each time
+COA/domain/senses/BodiesNear.lua | if not seen.known[b.id] then new = new + 1 end | '1' -> '2'  # skips, still different each time
+COA/domain/senses/PlayerDrunk.lua | local drunk = w.player.drunk or 0 | '0' -> '1'  # of 100: the thresholds are far above

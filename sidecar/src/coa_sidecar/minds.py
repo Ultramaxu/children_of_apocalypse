@@ -220,12 +220,20 @@ class Wakeup:
     """An event that wakes the mind: what to tell the model, and the game's own
     line for it (a key of his template's LINES, and its {placeholders}) when
     the budget says no. No line: then he says nothing. An event with a tone
-    (TONES) tells the model so, and has a line for each: <line>_<tone>. The kind
+    (TONES) tells the model so, and has a line for each: <line>_<tone>, or
+    <line>_<variant>_<tone>, the variant being that field of its data. The kind
     is the budget its call comes from: an urgent "event", or a "remark"."""
     note: Callable[[dict, str], str]  # (event data, the player's name) -> what happened
     line: str | None = None
     line_vars: Callable[[dict], dict] = lambda data: {}
     kind: str = "event"
+    variant: str | None = None
+
+    def line_for(self, data: dict) -> str | None:
+        """The key of his own line for this one."""
+        if self.line is None:
+            return None
+        return "_".join([self.line] + [str(data[k]) for k in (self.variant, "tone") if k and data.get(k)])
 
 
 BELONGINGS_WORDS = {
@@ -250,6 +258,20 @@ def outfit_note(data: dict, player: str) -> str:
     changes = [f"{words}: {', '.join(data[key])}" for key, words in
                (("put_on", "they have put on"), ("took_off", "they have taken off")) if data.get(key)]
     return f"You see that {player} looks different: {'; '.join(changes)}. {IF_YOU_LIKE}"
+
+
+WEATHER_WORDS = {"thunder": "It is thundering.", "rain": "It has started to rain.", "cold": "It is cold where you are."}
+NEED_WORDS = {
+    "thirsty": "You are thirsty, and you have nothing to drink on you.",
+    "hungry": "You are hungry, and you have nothing to eat on you.",
+    "tired": "It is late at night, and you are tired.",
+}
+DRUNK_WORDS = {"tipsy": "a bit tipsy", "drunk": "properly drunk"}
+
+
+def bloody_note(data: dict, player: str) -> str:
+    seen = f"You see that {player} is covered in blood" if data["amount"] == "lots" else f"You see blood on {player}"
+    return f"{seen}. You don't know whose it is. {IF_YOU_LIKE}"
 
 
 # How he says it: the tone the game made of his alert (COA/domain/Senses), in words.
@@ -284,6 +306,22 @@ WAKEUPS: dict[str, Wakeup] = {
                           f"{' (a gun)' if d.get('kind') == 'gun' else ''}. {IF_YOU_LIKE}",
         "playerArmed", lambda d: {"weapon": d.get("weapon") or "That"}, kind="remark"),
     "player_outfit": Wakeup(outfit_note, "playerOutfit", kind="remark"),
+    "player_wounded": Wakeup(
+        lambda d, player: f"You see that {player} is bleeding: {', '.join(d['where'])}. {IF_YOU_LIKE}",
+        "playerWounded", kind="remark"),
+    "player_bloody": Wakeup(bloody_note, "playerBloody", kind="remark"),
+    "player_drunk": Wakeup(
+        lambda d, player: f"You notice that {player} has been drinking: {DRUNK_WORDS[d['level']]}. {IF_YOU_LIKE}",
+        "playerDrunk", kind="remark", variant="level"),
+    "own_needs": Wakeup(lambda d, player: f"{NEED_WORDS[d['need']]} {IF_YOU_LIKE}", "ownNeeds",
+                        kind="remark", variant="need"),
+    "bodies_near": Wakeup(lambda d, player: f"You see dead bodies lying near you: {d['count']}. {IF_YOU_LIKE}",
+                          "bodiesNear", kind="remark"),
+    "weather": Wakeup(lambda d, player: f"{WEATHER_WORDS[d['what']]} {IF_YOU_LIKE}", "weather",
+                      kind="remark", variant="what"),
+    "player_bitten": Wakeup(
+        lambda d, player: f"You see a bite on {player}: {', '.join(d['where'])}. You know what a bite can mean.",
+        "playerBitten"),
     "encounter_over": Wakeup(
         lambda d, player: f"The zombies are gone and you are safe again (it lasted about {d.get('seconds', '?')} "
                           f"seconds, {d.get('zombies', 'some')} zombie(s) around you at most). Say something about "
@@ -588,9 +626,9 @@ class TalkingMind:
         if the budget allows; else the game says a line of its own."""
         state = data.get("state") or self.status
         tone = data.get("tone")
-        line = f"{wakeup.line}_{tone}" if wakeup.line and tone else wakeup.line
+        line = wakeup.line_for(data)
         self.observe(state)
-        if not self.budget.allows(wakeup.kind, self.hours):
+        if not self.budget.allows(wakeup.kind, self.hours, minor=bool(data.get("minor"))):
             self.log(f"budget: no call for this {wakeup.kind}, a line of his own ({line or 'none'})")
             if not line:
                 return []

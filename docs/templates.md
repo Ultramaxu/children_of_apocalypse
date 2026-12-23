@@ -118,6 +118,11 @@ every tick from what happens, and behaviour reads it. Rules are per template.
     quick at low panic (-1 at 100, -1.7 at 50, -2.6 at 20, -4 at 5).
   - Damage: from anything but a zombie, alert goes up to at least 45; from a
     zombie, to at least 85.
+  - cautious_smart: each clap of thunder raises it by `thunderAlert`, and each
+    dead body he had not seen before by `bodyAlert` (x his hardship
+    efficiency), up to 45 (`thunderAlertMax`, `bodyAlertMax`): uneasy, never
+    scared by that alone. With a body in sight it does not decay below
+    `bodyAlertHold`.
 - **Hardship**: the total time he has spent with alert above 50, over the
   whole game. It wears down how much a sighting rattles him (efficiency):
   0.95 after 5 minutes, then -0.05 per further 10 minutes, down to 0.8.
@@ -134,23 +139,31 @@ sense is a file in `COA/domain/senses/`):
   it must do `weaponMinDamage`;
 - **the player's clothes**: something put on, or a hat, mask or bag taken off.
   Never underwear, nor the player undressing;
-- **his own things**: what the player gave, took, put on him or took off him.
+- **the player bleeding** (not a bite: that is a wakeup), **bloody**, or
+  **drunk**. What a bandage or whole clothes hide, he does not see
+  (`COA/domain/Sight.lua`);
+- **his own things**: what the player gave, took, put on him or took off him;
+- **his own needs**: thirsty or hungry with nothing on him, or up late;
+- **dead bodies** he had not seen before;
+- **the weather**: thunder, rain, cold.
 
-For the first two he must see the player: a clear line, the same floor,
+For what is on the player he must see them: a clear line, the same floor,
 within `noticeTiles`. What changed out of his sight he notices when he sees
 them again.
 
 His alert (or the game's panic, if higher) decides whether he remarks on it,
-and how. It gives a **tone** (`Base:tone`): calm, uneasy (25+), scared (50+),
+and how. It gives a **tone** (`Base:tone`): calm, uneasy (15+), scared (50+),
 panicked (80+). `reactions` has, for each sense, the chance of a remark in each
 tone. No chance in this tone: he waits until he is calmer, and lets it go when
-it is old news (`keepMs`). `cooldownMs` keeps remarks apart (the
+it is old news (`keepMs`). `minor` ones
+(small talk: the weapon, the clothes, the weather) go last, and never make the
+others wait. `cooldownMs` keeps remarks apart (the
 mind's budget for them is its own, apart from urgent things'). cautious_smart has no tone (no remarks)
 in a fight, fleeing, bolting or asleep: his alert rises slowly, so it can
 still be low then.
 
 The mind hears it with the tone in words; without one, he says a line of
-`<line>_<tone>`. A new sense is a file, a line in `Senses.LIST`, a reaction in
+`<line>_<tone>`, or `<line>_<variant>_<tone>` (`weather_rain_calm`). A new sense is a file, a line in `Senses.LIST`, a reaction in
 `Base.config`, its lines, and its event (docs/protocol.md).
 
 ## Places

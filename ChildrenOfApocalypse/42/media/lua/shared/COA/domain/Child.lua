@@ -17,6 +17,9 @@
 --                seen,                              -- in his line of sight
 --                wearing = { { id, name, location, type } },  -- as COA/domain/Belongings' items
 --                weapon = nil | { name, gun, damage },  -- in hand (the game's max damage)
+--                wounds = { { part, bleeding, bitten, bandaged, covered } }, -- COA/domain/Sight
+--                blood,                             -- on skin and clothes, 0..1
+--                drunk,                             -- the game's intoxication, 0..100
 --                lastWindow = nil | { x, y, z, north, safe, at } },
 --     child  = { x, y, z, walking, dead, panic,      -- panic: the game's (vanilla) panic
 --                hearing,                           -- tiles he hears through walls
@@ -26,6 +29,8 @@
 --                pantry = nil | { foods = { { id, name, rotten } }, drinks = { { id, name } } },
 --                hurt = { { source }, ... },        -- damage this tick: "zombie" | "other"
 --                path = { { x, y, z }, ... } },     -- his current path (empty: none yet)
+--     weather = { thunder, raining, temperature },    -- claps since the last tick; degrees C where he is
+--     bodies = { { id, x, y, z, seen }, ... },        -- the dead near him; seen: in his line of sight
 --     places = { home, avoid },                       -- his places (COA/domain/Places)
 --     houseRules = { rules, nextId },                 -- COA/domain/HouseRules
 --     home = nil | { rooms = { { name, x, y, z } },   -- his home's layout (home life)

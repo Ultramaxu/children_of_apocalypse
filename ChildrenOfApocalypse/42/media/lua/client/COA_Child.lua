@@ -30,6 +30,7 @@ local TEMPLATE = COA.Domain.Templates[TEMPLATE_ORDER[1]]
 local store = COA.Adapters.PZStore.new(log)
 
 local world = COA.Adapters.PZWorld.new(body)
+world:watchThunder()
 body.onConsumed = function() world:pantryChanged() end
 local inventory = COA.Adapters.PZInventory.new(body)
 
@@ -287,6 +288,11 @@ function C.statusLines()
     lines[#lines + 1] = string.format("health %.2f   state %s", npc:getHealth(), npc:getActionStateName())
     lines[#lines + 1] = string.format("alert %.1f (%s)   hope %d   hardship %.1f min (x%.2f)",
       m.alert, service.senses.tone or "busy", m.hope, m.hardshipMs / 60000, m.efficiency)
+    local look = world.look
+    if look then
+      lines[#lines + 1] = string.format("you: %s   blood %.2f   drunk %d   wounds %d   bodies %d", look.seen and "in sight" or "out of sight",
+        look.blood, look.drunk, #look.wounds, #(world.dead or {}))
+    end
   end
   if C.lastError then lines[#lines + 1] = "ERROR " .. C.lastError end
   return lines

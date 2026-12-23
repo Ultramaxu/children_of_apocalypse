@@ -28,12 +28,16 @@ cautious_smart: orders follow   activity -
 posture stand   gait walk
 health 1.00   state idle
 alert 12.3 (calm)   hope 50   hardship 0.0 min (x1.00)
+you: in sight   blood 0.00   drunk 0   wounds 0   bodies 0
 mind: online
 llm: events 1/4, remarks 0/2 this game hour, calls 37/300 today
 llm cost: $0.0842 today, $0.0310 this session
 ```
 
 - **alert**: with the tone of his remarks (`busy`: none now, in a fight or asleep).
+- **you**: how you look to him: whether there is a clear line between you, the
+  blood on you (0 to 1), how drunk you are (0 to 100), your open wounds (seen or
+  not), and the dead bodies near him.
 - **mind**: online while the sidecar is connected.
 - **llm**: the [budget](../sidecar/budget.md), after the mind's first call.
 - An `ERROR ...` line (in red) shows the last error in his code, also written

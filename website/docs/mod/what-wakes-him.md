@@ -16,6 +16,7 @@ says a line of his own instead, where there is one.
 | **You are hurt** | You lose 5 or more health; at most once a minute. | "Are you okay?!" |
 | **He is hurt** | He loses 5 or more health (by a zombie, or something else); at most once a minute. | "Ow! It hurts!" |
 | **You come back** | You were more than 40 tiles away for 2+ game hours, and come within 10. | "You came back!" |
+| **You are bitten** | He sees a bite on you he did not know of. Under a bandage or whole clothes, he does not: you can hide it from him. | "Is that... a bite?" |
 | **Safe again** | A fight or a flight from zombies is over. | "Is it over?" (half the time) |
 | **An area to avoid** | He comes into one (once per visit). | "We said we'd stay away from the mall." |
 | **Caught breaking a house rule** | You see him (within 6 tiles). | "I wasn't doing anything!" |
@@ -25,24 +26,38 @@ The mind may also decide nothing needs saying.
 ## What he notices
 
 Smaller things he only remarks on when he is calm enough. His **alert** decides
-whether he says anything, and in which tone: below 25 he is calm (curious, a
-joke), from 25 uneasy (short, quiet), from 50 scared (only what matters), and
+whether he says anything, and in which tone: below 15 he is calm (curious, a
+joke), from 15 uneasy (short, quiet), from 50 scared (only what matters), and
 from 80 he says nothing. In a fight, running away or asleep, nothing either.
 
 | What he notices | When exactly | Calm / uneasy / scared | His own line (no mind) |
 |---|---|---|---|
-| **You are armed** | A weapon in your hands he does not know, or has not seen for 30 minutes. | 60% / 80% / 30% | "Do you know how to use that?", "Is something out there?", "Please don't miss." |
-| **Your clothes** | You put something on, or took off a hat, a mask or a bag. | 70% / 30% / waits | "You look different." |
+| **You are bleeding** | A wound that bleeds, not under a bandage or clothes. | 100% / 100% / 60% | "You're bleeding." |
+| **Blood on you** | Yours or not: some, or lots. Again when there is clearly more, or after you washed. | 90% / 80% / 30% | "Is that your blood?" |
 | **You gave, took or changed his things** | Anything, clothes and bag too: once, 3 seconds after the last change. See [inventory](inventory.md). | always / always / waits | None: only the mind reacts to it. |
+| **You are drunk** | Tipsy, then drunk. Not again until you have sobered up. | 90% / 70% / waits | "You smell funny.", "You're drunk." |
+| **His own needs** | Thirsty or hungry with nothing on him; or up late (22:00 to 5:00). Again after 4 game hours. | 100% / 80% / waits | "Is there anything to eat?" |
+| **Bodies** | Dead ones in sight, within 8 tiles, that he had not seen before. | 80% / 80% / 40% | "Don't make me look." |
+| *Small talk:* **you are armed** | A weapon in your hands he does not know, or has not seen for 30 minutes. | 60% / 80% / 30% | "Do you know how to use that?", "Is something out there?", "Please don't miss." |
+| *Small talk:* **your clothes** | You put something on, or took off a hat, a mask or a bag. | 70% / 30% / waits | "You look different." |
+| *Small talk:* **the weather** | Thunder, rain, or cold (below 3 °C where he is), after 6 game hours without. | 50% / 60% / 30% | "I don't like thunder." |
 
-He has to see you for the first two: within 10 tiles, on the same floor, with
+He has to see you for what is on you: within 10 tiles, on the same floor, with
 nothing in between. When he waits, he speaks once he is calmer, or forgets it
-after a minute (his own things: 5 minutes). For the first two he also waits
-until 90 seconds after his last remark on any of these.
+after a while (a minute for small talk, 2 to 10 for the rest).
+
+After a remark, or something urgent, he makes no other for 90 seconds (your
+gifts aside). What matters goes before **small talk**, and does not wait
+because of it.
+
+**Thunder** and **bodies** also raise his alert, by 6 for each clap and each
+body he had not seen before, up to 45: uneasy, never scared by that alone. With
+a body in sight he does not calm down below 20. (cautious_smart only.)
 
 The mind also knows what you wear and hold, as he last saw you, when you talk.
 
 The mind's calls for these have a [budget](../sidecar/budget.md) of their own (2
-per game hour), so they never use up the ones for urgent things.
+per game hour), so they never use up the ones for urgent things. Small talk
+leaves the last one of the hour for what matters.
 
 All the numbers are settings: see [tuning](tuning.md).

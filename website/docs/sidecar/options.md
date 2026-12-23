@@ -20,7 +20,7 @@ uv run coa-sidecar [--port PORT] [--echo] [--persona FILE]
 | `--data-dir DIR` | `$XDG_DATA_HOME/coa-sidecar` (usually `~/.local/share/coa-sidecar`) | Where his memories (one folder per save) and the day's LLM call count are kept. See [memory](memory.md). |
 | `--no-memory` | off | Keep memories only while the sidecar runs; write nothing to disk (memories and the budget count). |
 | `--events-per-hour N` | `4` | LLM calls he may start **himself** on something urgent (someone hurt, many zombies, ...) per in-game hour. See [the budget](budget.md). |
-| `--remarks-per-hour N` | `2` | LLM calls he may start **himself** on what he notices (your weapon, your clothes, his own things) per in-game hour, apart from the urgent ones. |
+| `--remarks-per-hour N` | `2` | LLM calls he may start **himself** on what he notices (your wounds, your clothes, his needs, the weather, ...) per in-game hour, apart from the urgent ones. |
 | `--calls-per-day N` | `300` | LLM calls per real-world day, **all** included (talking, reacting, folding memories). |
 
 `uv run coa-sidecar --help` prints the same list.

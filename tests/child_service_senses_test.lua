@@ -39,7 +39,7 @@ describe("ChildService: what he notices", function()
     local s, p = setup(true)
     p.snap.child.panic = CFG.toneUneasy
     p.draw(AXE)
-    eq(p.sent, { { "player_armed", { weapon = "Axe", kind = "melee", tone = "uneasy" } } })
+    eq(p.sent, { { "player_armed", { weapon = "Axe", kind = "melee", tone = "uneasy", minor = true } } })
     eq(p.said, {})
   end)
 
@@ -72,6 +72,19 @@ describe("ChildService: what he notices", function()
       p.sent = {}
       p.draw(AXE)
       eq(#p.sent + #p.said, case.armed, case.online and "with a mind" or "without")
+    end
+  end)
+
+  it("something urgent, and small remarks wait", function()
+    for _, online in ipairs({ true, false }) do
+      local s, p = setup(online)
+      p.snap.player.health = 100
+      s:tick()
+      p.snap.player.health = 0
+      s:tick()
+      eq(#p.sent + #p.said, 1, "player_hurt")
+      p.draw(AXE)
+      eq(#p.sent + #p.said, 1)
     end
   end)
 

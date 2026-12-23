@@ -268,3 +268,93 @@ describe("mood: the clockwork (Mood.update directly)", function()
     eq(noRule.hardshipMs, 0, "no hardship rule")
   end)
 end)
+
+describe("mood: thunder (cautious_smart)", function()
+  local CFG = Templates.cautious_smart:configFor()
+  local function clap(c, now, n)
+    local w = world(now)
+    w.weather = { thunder = n }
+    c:decide(w)
+    return c:mood().alert
+  end
+
+  it("each clap raises his alert, up to a point", function()
+    local c = child()
+    near(clap(c, 0, 1), CFG.thunderAlert)
+    near(clap(c, 1, 0), CFG.thunderAlert, "silence")
+    near(clap(c, 2, 2), 3 * CFG.thunderAlert)
+    near(clap(c, 3, 100), CFG.thunderAlertMax)
+  end)
+
+  it("more scared than that already: it changes nothing", function()
+    near(clap(child(nil, { alert = CFG.thunderAlertMax + 20 }), 0, 1), CFG.thunderAlertMax + 20)
+  end)
+
+  it("a storm alone never makes him scared, nor wears him down", function()
+    truthy(CFG.thunderAlertMax < CFG.toneScared and CFG.bodyAlertMax < CFG.toneScared)
+    truthy(CFG.thunderAlertMax <= Mood.HARDSHIP_ALERT and CFG.bodyAlertMax <= Mood.HARDSHIP_ALERT)
+  end)
+
+  it("the basic child does not mind", function()
+    near(clap(child(Templates.basic), 0, 3), 0)
+  end)
+end)
+
+describe("mood: bodies in sight (cautious_smart)", function()
+  local CFG = Templates.cautious_smart:configFor()
+  -- ids: the bodies in sight, by the letter; upper case: there, but not in sight.
+  local function look(c, now, ids)
+    local w = world(now)
+    w.bodies = {}
+    for id in ids:gmatch("%a") do w.bodies[#w.bodies + 1] = { id = id:lower(), x = 3, y = 3, z = 0, seen = id == id:lower() } end
+    c:decide(w)
+    return c:mood().alert
+  end
+
+  it("each one he had not seen before raises his alert, up to a point", function()
+    local c = child()
+    near(look(c, 0, ""), 0)
+    near(look(c, 1, "aB"), CFG.bodyAlert)
+    near(look(c, 2, "ab"), 2 * CFG.bodyAlert)
+    near(look(c, 3, "ab"), 2 * CFG.bodyAlert, "the same ones")
+    near(look(c, 4, "abcdefghijklmnopqrstuvwxyz"), CFG.bodyAlertMax)
+  end)
+
+  it("those there when he came are no shock", function()
+    local c = child()
+    near(look(c, 0, "ab"), 0)
+    near(look(c, 1, "abc"), CFG.bodyAlert)
+  end)
+
+  it("more scared than that already: it changes nothing", function()
+    local c = child(nil, { alert = 90 })
+    look(c, 0, "")
+    near(look(c, 1, "a"), 90)
+  end)
+
+  it("after much hardship they rattle him less", function()
+    local c = child(nil, { hardshipMs = 35 * 60000 })
+    look(c, 0, "")
+    near(look(c, 1, "a"), 0.8 * CFG.bodyAlert)
+  end)
+
+  it("with one in sight he does not calm down below a point", function()
+    local function later(alert, ids)
+      local c = child(nil, { alert = alert })
+      look(c, 0, ids)
+      return look(c, Mood.DECAY_MS, ids)
+    end
+    local hold = CFG.bodyAlertHold
+    near(later(hold + 0.5, "a"), hold, "down to it")
+    near(later(hold - 5, "a"), hold - 5, "calmer already: he stays so")
+    truthy(later(hold, "A") < hold, "none in sight")
+    truthy(later(hold + 20, "a") < hold + 20, "more scared: he calms down some")
+  end)
+
+  it("the basic child does not mind", function()
+    local c = child(Templates.basic, { alert = 5 })
+    look(c, 0, "")
+    near(look(c, 1, "a"), 5)
+    truthy(look(c, Mood.DECAY_MS, "a") < 5)
+  end)
+end)

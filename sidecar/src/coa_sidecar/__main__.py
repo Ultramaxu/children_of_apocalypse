@@ -37,8 +37,8 @@ def main() -> None:
                         help="LLM calls he may start himself on urgent things (someone hurt, many zombies, ...) "
                              "per in-game hour (default %(default)s)")
     parser.add_argument("--remarks-per-hour", type=int, default=Limits.remarks_per_game_hour,
-                        help="LLM calls he may start himself on what he notices (your weapon, your clothes, "
-                             "his things) per in-game hour (default %(default)s)")
+                        help="LLM calls he may start himself on what he notices (your wounds, your clothes, "
+                             "his needs, the weather, ...) per in-game hour (default %(default)s)")
     parser.add_argument("--calls-per-day", type=int, default=Limits.calls_per_day,
                         help="LLM calls per real-world day, all included (default %(default)s)")
     args = parser.parse_args()

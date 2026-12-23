@@ -10,11 +10,12 @@ Every LLM call costs money. The budget keeps the child from spending freely:
 | Kind of call | Capped by |
 |---|---|
 | **Events**: he reacts to something that happened (zombies, someone hurt, you coming back, ...). See [what wakes him](../mod/what-wakes-him.md). | `--events-per-hour` (default **4** per in-game hour), and the day's cap. |
-| **Remarks**: he comments on [what he notices](../mod/what-wakes-him.md#what-he-notices) (your weapon, your clothes, his own things). | `--remarks-per-hour` (default **2** per in-game hour), and the day's cap. |
+| **Remarks**: he comments on [what he notices](../mod/what-wakes-him.md#what-he-notices) (your wounds, blood or clothes, his needs, the weather, ...). | `--remarks-per-hour` (default **2** per in-game hour), and the day's cap. |
 | **Talk**: you said something to him. | The day's cap only. |
 | **Upkeep**: folding his memories. | Never refused (memories must not be lost), but counted. |
 
-Events and remarks are counted apart: however much he remarks on, the urgent
+Small talk (your weapon, your clothes, the weather) leaves the hour's last remark
+for what matters. Events and remarks are counted apart: however much he remarks on, the urgent
 calls are still there when someone gets hurt.
 
 The day's cap, `--calls-per-day` (default **300**), counts every call made on

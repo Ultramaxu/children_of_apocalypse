@@ -62,6 +62,34 @@
       "then": {"properties": {"data": {"$ref": "#/$defs/belongings"}}}
     },
     {
+      "if": {"properties": {"type": {"const": "player_bitten"}}},
+      "then": {"properties": {"data": {"$ref": "#/$defs/player_bitten"}}}
+    },
+    {
+      "if": {"properties": {"type": {"const": "player_wounded"}}},
+      "then": {"properties": {"data": {"$ref": "#/$defs/player_wounded"}}}
+    },
+    {
+      "if": {"properties": {"type": {"const": "player_bloody"}}},
+      "then": {"properties": {"data": {"$ref": "#/$defs/player_bloody"}}}
+    },
+    {
+      "if": {"properties": {"type": {"const": "player_drunk"}}},
+      "then": {"properties": {"data": {"$ref": "#/$defs/player_drunk"}}}
+    },
+    {
+      "if": {"properties": {"type": {"const": "own_needs"}}},
+      "then": {"properties": {"data": {"$ref": "#/$defs/own_needs"}}}
+    },
+    {
+      "if": {"properties": {"type": {"const": "bodies_near"}}},
+      "then": {"properties": {"data": {"$ref": "#/$defs/bodies_near"}}}
+    },
+    {
+      "if": {"properties": {"type": {"const": "weather"}}},
+      "then": {"properties": {"data": {"$ref": "#/$defs/weather"}}}
+    },
+    {
       "if": {"properties": {"type": {"const": "player_armed"}}},
       "then": {"properties": {"data": {"$ref": "#/$defs/player_armed"}}}
     },
@@ -263,24 +291,65 @@
         "taken": {"$ref": "#/$defs/names"},
         "put_on": {"$ref": "#/$defs/names"},
         "took_off": {"$ref": "#/$defs/names"},
-        "tone": {"$ref": "#/$defs/tone"}
+        "tone": {"$ref": "#/$defs/tone"},
+        "minor": {"$ref": "#/$defs/minor"}
       }
     },
     "tone": {
       "description": "How the child would say it, from their alert (COA/domain/Senses).",
       "enum": ["calm", "uneasy", "scared", "panicked"]
     },
+    "minor": {
+      "description": "Small talk: the mind keeps its last remark of the hour for what matters (reactions in the template's config).",
+      "type": "boolean"
+    },
+    "player_bitten": {
+      "type": "object",
+      "required": ["where"],
+      "properties": {"where": {"$ref": "#/$defs/names"}}
+    },
+    "player_wounded": {
+      "type": "object",
+      "required": ["where"],
+      "properties": {"where": {"$ref": "#/$defs/names"}, "tone": {"$ref": "#/$defs/tone"}, "minor": {"$ref": "#/$defs/minor"}}
+    },
+    "player_bloody": {
+      "type": "object",
+      "required": ["amount"],
+      "properties": {"amount": {"enum": ["some", "lots"]}, "tone": {"$ref": "#/$defs/tone"}, "minor": {"$ref": "#/$defs/minor"}}
+    },
+    "player_drunk": {
+      "type": "object",
+      "required": ["level"],
+      "properties": {"level": {"enum": ["tipsy", "drunk"]}, "tone": {"$ref": "#/$defs/tone"}, "minor": {"$ref": "#/$defs/minor"}}
+    },
+    "own_needs": {
+      "type": "object",
+      "required": ["need"],
+      "properties": {"need": {"enum": ["thirsty", "hungry", "tired"]}, "tone": {"$ref": "#/$defs/tone"}, "minor": {"$ref": "#/$defs/minor"}}
+    },
+    "bodies_near": {
+      "type": "object",
+      "required": ["count"],
+      "properties": {"count": {"type": "integer"}, "tone": {"$ref": "#/$defs/tone"}, "minor": {"$ref": "#/$defs/minor"}}
+    },
+    "weather": {
+      "type": "object",
+      "required": ["what"],
+      "properties": {"what": {"enum": ["thunder", "rain", "cold"]}, "tone": {"$ref": "#/$defs/tone"}, "minor": {"$ref": "#/$defs/minor"}}
+    },
     "player_armed": {
       "type": "object",
       "required": ["weapon", "kind"],
-      "properties": {"weapon": {"type": "string"}, "kind": {"enum": ["gun", "melee"]}, "tone": {"$ref": "#/$defs/tone"}}
+      "properties": {"weapon": {"type": "string"}, "kind": {"enum": ["gun", "melee"]}, "tone": {"$ref": "#/$defs/tone"}, "minor": {"$ref": "#/$defs/minor"}}
     },
     "player_outfit": {
       "type": "object",
       "properties": {
         "put_on": {"$ref": "#/$defs/names"},
         "took_off": {"$ref": "#/$defs/names"},
-        "tone": {"$ref": "#/$defs/tone"}
+        "tone": {"$ref": "#/$defs/tone"},
+        "minor": {"$ref": "#/$defs/minor"}
       }
     },
     "encounter_over": {

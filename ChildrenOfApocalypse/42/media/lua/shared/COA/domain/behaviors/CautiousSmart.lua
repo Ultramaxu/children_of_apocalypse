@@ -150,8 +150,8 @@ function CautiousSmart:tone(c, w)
   return Base.tone(self, c, w)
 end
 
--- Sightings and damage raise his alert, and hardship wears him down.
-CautiousSmart.MOOD_RULES = { sightings = true, damage = true, hardship = true }
+-- Sightings, damage, thunder and bodies raise his alert, and hardship wears him down.
+CautiousSmart.MOOD_RULES = { sightings = true, damage = true, hardship = true, thunder = true, bodies = true }
 
 function CautiousSmart:onOrder(c, o)
   Base.onOrder(self, c, o)
