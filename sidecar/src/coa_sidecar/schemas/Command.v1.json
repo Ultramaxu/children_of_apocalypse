@@ -1,0 +1,158 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Command v1",
+  "description": "A message from the mind to the game (docs/protocol.md). Unknown fields and unknown types are let through: the game and the sidecar may be of different versions, and nothing is stored, so nothing is lost. The tests allow neither. An action the game does not have fails there.",
+  "type": "object",
+  "required": ["session", "id", "action", "args"],
+  "properties": {
+    "session": {"description": "The sidecar's session.", "type": "string"},
+    "id": {"description": "Counts up from 1 in each sidecar session.", "type": "integer"},
+    "action": {"type": "string"},
+    "args": {"type": "object"}
+  },
+  "allOf": [
+    {"if": {"properties": {"action": {"const": "say"}}}, "then": {"properties": {"args": {"$ref": "#/$defs/say"}}}},
+    {
+      "if": {"properties": {"action": {"const": "say_line"}}},
+      "then": {"properties": {"args": {"$ref": "#/$defs/say_line"}}}
+    },
+    {
+      "if": {"properties": {"action": {"const": "mind_status"}}},
+      "then": {"properties": {"args": {"$ref": "#/$defs/mind_status"}}}
+    },
+    {
+      "if": {"properties": {"action": {"const": "follow"}}},
+      "then": {"properties": {"args": {"$ref": "#/$defs/nothing"}}}
+    },
+    {
+      "if": {"properties": {"action": {"const": "stay"}}},
+      "then": {"properties": {"args": {"$ref": "#/$defs/nothing"}}}
+    },
+    {
+      "if": {"properties": {"action": {"const": "hide"}}},
+      "then": {"properties": {"args": {"$ref": "#/$defs/nothing"}}}
+    },
+    {
+      "if": {"properties": {"action": {"const": "eat"}}},
+      "then": {"properties": {"args": {"$ref": "#/$defs/nothing"}}}
+    },
+    {
+      "if": {"properties": {"action": {"const": "drink"}}},
+      "then": {"properties": {"args": {"$ref": "#/$defs/nothing"}}}
+    },
+    {"if": {"properties": {"action": {"const": "goto"}}}, "then": {"properties": {"args": {"$ref": "#/$defs/place"}}}},
+    {
+      "if": {"properties": {"action": {"const": "set_name"}}},
+      "then": {"properties": {"args": {"$ref": "#/$defs/set_name"}}}
+    },
+    {
+      "if": {"properties": {"action": {"const": "set_home"}}},
+      "then": {"properties": {"args": {"$ref": "#/$defs/set_home"}}}
+    },
+    {
+      "if": {"properties": {"action": {"const": "go_home"}}},
+      "then": {"properties": {"args": {"$ref": "#/$defs/nothing"}}}
+    },
+    {
+      "if": {"properties": {"action": {"const": "avoid"}}},
+      "then": {"properties": {"args": {"$ref": "#/$defs/avoid"}}}
+    },
+    {
+      "if": {"properties": {"action": {"const": "unavoid"}}},
+      "then": {"properties": {"args": {"$ref": "#/$defs/unavoid"}}}
+    },
+    {
+      "if": {"properties": {"action": {"const": "house_rule"}}},
+      "then": {"properties": {"args": {"$ref": "#/$defs/house_rule"}}}
+    },
+    {
+      "if": {"properties": {"action": {"const": "drop_house_rule"}}},
+      "then": {"properties": {"args": {"$ref": "#/$defs/drop_house_rule"}}}
+    },
+    {
+      "if": {"properties": {"action": {"const": "hello"}}},
+      "then": {"properties": {"args": {"$ref": "#/$defs/nothing"}}}
+    },
+    {
+      "if": {"properties": {"action": {"const": "event_refused"}}},
+      "then": {"properties": {"args": {"$ref": "#/$defs/event_refused"}}}
+    }
+  ],
+  "$defs": {
+    "nothing": {"type": "object", "properties": {}},
+    "say": {"type": "object", "required": ["text"], "properties": {"text": {"type": "string"}}},
+    "say_line": {
+      "type": "object",
+      "required": ["key"],
+      "properties": {
+        "key": {"type": "string"},
+        "vars": {
+          "description": "What fills the line's {placeholders}.",
+          "type": "object",
+          "additionalProperties": {"type": ["string", "number"]}
+        }
+      }
+    },
+    "mind_status": {
+      "type": "object",
+      "properties": {
+        "events_this_hour": {"type": "integer"},
+        "events_per_game_hour": {"type": "integer"},
+        "calls_today": {"type": "integer"},
+        "calls_per_day": {"type": "integer"},
+        "cost_today_usd": {"type": "number"},
+        "cost_session_usd": {"type": "number"}
+      }
+    },
+    "place": {
+      "type": "object",
+      "required": ["x", "y", "z"],
+      "properties": {"x": {"type": "number"}, "y": {"type": "number"}, "z": {"type": "number"}}
+    },
+    "set_name": {"type": "object", "required": ["name"], "properties": {"name": {"type": "string"}}},
+    "set_home": {
+      "type": "object",
+      "required": ["name", "x", "y", "z"],
+      "properties": {"name": {"type": "string"}, "x": {"type": "number"}, "y": {"type": "number"}, "z": {"type": "number"}}
+    },
+    "avoid": {
+      "type": "object",
+      "required": ["name", "x", "y", "z", "radius"],
+      "properties": {
+        "name": {"type": "string"},
+        "x": {"type": "number"},
+        "y": {"type": "number"},
+        "z": {"type": "number"},
+        "radius": {"type": "number"}
+      }
+    },
+    "unavoid": {"type": "object", "required": ["name"], "properties": {"name": {"type": "string"}}},
+    "house_rule": {
+      "description": "Which rules can be followed is the game's to say (COA/domain/HouseRules.lua).",
+      "type": "object",
+      "required": ["text", "kind"],
+      "properties": {
+        "text": {"type": "string"},
+        "kind": {"type": "string"},
+        "activity": {"type": "string"},
+        "room": {"type": "string"},
+        "from": {"type": "number"},
+        "to": {"type": "number"},
+        "at": {"type": "number"}
+      }
+    },
+    "drop_house_rule": {"type": "object", "required": ["id"], "properties": {"id": {"type": "string"}}},
+    "event_refused": {
+      "type": "object",
+      "required": ["event", "reason", "error"],
+      "properties": {
+        "event": {"type": "string"},
+        "reason": {
+          "description": "mismatch: it did not fit its schema. error: the mind failed on it.",
+          "enum": ["mismatch", "error"]
+        },
+        "error": {"type": "string"}
+      }
+    }
+  }
+}

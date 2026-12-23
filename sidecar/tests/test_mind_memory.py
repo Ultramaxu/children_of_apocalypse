@@ -261,3 +261,14 @@ def test_if_long_ago_fails_the_episodes_stay():
     m, _ = make(BrokenLLM(), store, max_episodes=5, keep_episodes=3)
     m.handle(hello(hours=10))
     assert len(store.load("s1").episodes) == 6 and store.load("s1").long_ago is None
+
+
+def test_leaving_the_save_forgets_how_the_child_was_doing_there():
+    llm = FakeLLM(([], "", "done"), ([("say", {"text": "Run!"})], "", "done"))
+    m, _ = make(llm)
+    m.handle(event(1, "hello", {"child": {"present": False, "home_activity": "harmonica"}, "context": {"save_id": "s1"}}))
+    m.handle(event(2, "zombies_many", {"count": 12}))
+    assert "harmonica" in talks(llm)[-1].turns[-1].text, "an event without a state: the last one known"
+    m.leave_save()
+    assert m.handle(event(3, "zombies_many", {"count": 12})) == [Command("say", {"text": "Run!"})]
+    assert "harmonica" not in talks(llm)[-1].turns[-1].text

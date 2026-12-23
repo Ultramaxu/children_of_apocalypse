@@ -25,6 +25,10 @@ class Mind(Protocol):
         """Commands of its own, not answers to an event (e.g. where its budget stands)."""
         ...
 
+    def leave_save(self) -> None:
+        """Another game started, of a save that is not known."""
+        ...
+
 
 class EchoMind:
     """For testing the bridge without an LLM: answers pings and greets."""
@@ -41,6 +45,9 @@ class EchoMind:
 
     def drain(self) -> list[Command]:
         return []
+
+    def leave_save(self) -> None:
+        pass
 
 
 # --- The talking mind --------------------------------------------------------
@@ -408,6 +415,11 @@ class TalkingMind:
             return []
         self.budget_changed = False  # pragma: no mutate (None is as false)
         return [Command("mind_status", {**self.budget.status(self.hours), "cost_session_usd": self.cost_usd})]
+
+    def leave_save(self) -> None:
+        """Another game started, of a save that is not known: go on with no memories, and write none."""
+        self.status = {}
+        self.set_context({})
 
     def set_context(self, context: dict) -> None:
         """A game session's context (hello): which save, when, and the persona's values."""

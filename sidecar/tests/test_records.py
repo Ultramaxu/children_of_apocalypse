@@ -3,6 +3,7 @@ import pytest
 from jsonschema.exceptions import SchemaError
 
 from coa_sidecar.records import RecordError, Records
+from coa_sidecar.schema import Schema
 
 
 def registry():
@@ -59,7 +60,7 @@ def test_a_failing_migration_is_a_record_error():
 def with_schema(migrate=lambda s: {"alert": s["fear"]}):
     r = Records()
     r.register("Mood", current="coa/v2", migrations={"coa/v1": ("coa/v2", migrate)},
-               schema={"type": "object", "required": ["alert"], "properties": {"alert": {"type": "number"}}})
+               schema=Schema({"type": "object", "required": ["alert"], "properties": {"alert": {"type": "number"}}}))
     return r
 
 
@@ -71,7 +72,13 @@ def test_a_spec_that_does_not_fit_its_schema_is_refused_and_says_where_and_why()
 
 def test_a_schema_that_is_wrong_itself_is_noticed_at_once():
     with pytest.raises(SchemaError):
-        Records().register("Mood", current="coa/v1", migrations={}, schema={"type": "nonsense"})
+        Schema({"type": "nonsense"})
+
+
+def test_a_schema_shipped_with_the_sidecar():
+    schema = Schema.load("ChildMemory", "coa/v1")
+    assert schema.problem({"facts": []}) is None
+    assert schema.problem({"facts": 1}).startswith("$.facts: 1 is not ")
 
 
 def test_the_schema_is_for_the_current_version_so_it_is_checked_after_migrating():

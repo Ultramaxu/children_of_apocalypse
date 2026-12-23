@@ -6,7 +6,8 @@ from dataclasses import fields
 import pytest
 
 from coa_sidecar.memory import Episode, Fact, FileMemoryStore, Line, Memory
-from coa_sidecar.records import RecordError, load_schema
+from coa_sidecar.records import RecordError
+from coa_sidecar.schema import load_schema
 
 
 def a_memory():

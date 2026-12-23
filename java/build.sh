@@ -16,6 +16,8 @@ CP="$PZ_DIR/projectzomboid.jar:$PZ_DIR/ZombieBuddy.jar:$SCHEMA_JAR"
 rm -rf build && mkdir -p build/classes "$(dirname "$OUT")"
 "$JAVA_HOME/bin/javac" --release 25 -cp "$CP" -d build/classes $(find src -name '*.java')
 cp -r resources/. build/classes/
+# The mind's commands have one schema, in the sidecar: both sides use it.
+cp ../sidecar/src/coa_sidecar/schemas/Command.v1.json build/classes/childrenofapocalypse/schemas/
 
 if [ "${1:-}" = "test" ]; then
   # The pure parts (records, file formats), with the game's jar for org.json.

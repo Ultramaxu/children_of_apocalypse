@@ -21,6 +21,8 @@ title: Troubleshooting
 | A box: "Theo couldn't be loaded" (or Maya) | The game could not rebuild your child from the save. They stay in the save, and it tries again at each load. Look for `rebuilding an NPC failed` in console.txt, and don't spawn a new child meanwhile: you would end up with both. |
 | A box: "The file with your child in this save can't be read" | `coa_npcs.json` in the save folder is damaged, or from a newer version of the mod (then update the mod); console.txt says where it does not fit (`reading NPCs failed`). It is left alone, and no child is saved in that game. |
 | Red text: "... couldn't be saved" | Look for `[COA-Java]` in console.txt. The last good copy of your child stays in the save. |
+| Red text: "...'s mind and the mod don't match" | The mod and the sidecar are of different versions. Update both, build the jar again (`java/build.sh`), and restart the game and the sidecar. console.txt says what did not fit. |
+| Red text: "Something went wrong in ...'s mind" | The sidecar failed on something the game told it, skipped it and went on. The sidecar's window says where (`could not take ...`). |
 | The sidecar says `game not reachable` | The game is not running, not in a save yet, or the Java half did not load (above). It keeps retrying. |
 | He answers "Huh?" to everything | The mind is offline: start the sidecar. The debug panel says `mind: online` once it is connected. |
 | "I'm so tired... Can we talk tomorrow?" | The day's LLM budget is spent (`budget:` lines in the sidecar's log). Raise `--calls-per-day`, or wait for tomorrow. |

@@ -21,7 +21,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Protocol
 
-from .records import RecordError, Records, load_schema
+from .records import RecordError, Records
+from .schema import Schema
 
 KIND = "LlmBudget"
 
@@ -59,7 +60,7 @@ class InMemoryBudgetStore:
 
 
 _records = Records()
-_records.register(KIND, current="coa/v1", migrations={}, schema=load_schema(KIND, "coa/v1"))
+_records.register(KIND, current="coa/v1", migrations={}, schema=Schema.load(KIND, "coa/v1"))
 
 
 class FileBudgetStore:

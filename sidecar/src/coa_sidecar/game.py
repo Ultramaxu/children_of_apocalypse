@@ -36,8 +36,14 @@ class UrllibHttp:  # pragma: no mutate block
         try:
             with urllib.request.urlopen(request, timeout=timeout) as response:
                 return json.loads(response.read().decode("utf-8"))
-        except (urllib.error.URLError, ConnectionError, TimeoutError) as e:
+        except (urllib.error.URLError, ConnectionError, TimeoutError, ValueError) as e:  # ValueError: not JSON
             raise GameUnavailable(str(e)) from e
+
+
+def _numbered(event: Any) -> bool:
+    """Can the cursor move past it? What else is in it is the runner's to check."""
+    return (isinstance(event, dict) and isinstance(event.get("id"), (int, float))
+            and isinstance(event.get("t", 0), (int, float)))
 
 
 class GameLink:
@@ -73,7 +79,10 @@ class GameLink:
         url = f"{self.base_url}/events?after={self.after}&wait={self.wait_s}"
         reply = self.http.get(url, timeout=self.wait_s + 5)
         self.just_connected = False  # pragma: no mutate (None is as false)
-        session, events = reply.get("session"), reply.get("events", [])
+        events = reply.get("events", []) if isinstance(reply, dict) else None
+        if not isinstance(events, list) or not all(_numbered(e) for e in events):
+            raise GameUnavailable("not the game's answer")
+        session = reply.get("session")
         if session != self.game_session:
             started_over = self.after != 0
             self.game_session = session

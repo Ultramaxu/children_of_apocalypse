@@ -15,7 +15,8 @@ import org.json.JSONObject;
 
 /**
  * The JSON Schema of a kind's spec (pure: no game). The files are in
- * java/resources/childrenofapocalypse/schemas/, one per kind and version.
+ * java/resources/childrenofapocalypse/schemas/, one per kind and version (the
+ * mind's commands: in the sidecar).
  * The library (dev.harrel:json-schema) is in the mod's jar: java/build.sh.
  */
 public final class Schema {

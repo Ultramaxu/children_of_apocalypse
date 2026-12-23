@@ -294,7 +294,8 @@ end
 -- Save and load ---------------------------------------------------------------
 -- The body is saved by Java (NpcStore); the orders by PZStore in ModData.
 
--- When that goes wrong, the player is told (COA/app/Notices).
+-- When that goes wrong, or the talk with the mind, the player is told
+-- (COA/app/Notices).
 
 local notices = COA.App.Notices.new({
   box = COA.Adapters.PZNotice.box,
@@ -311,6 +312,9 @@ local function tellLoaded()
     })
   end)
 end
+
+-- A message to or from the mind was lost (COA_Bridge): "mismatch" | "error".
+function C.tellMind(reason) try("notices", function() notices:mind(reason) end) end
 
 Events.OnSave.Add(function()
   if not coaNpcSaveAll then return end

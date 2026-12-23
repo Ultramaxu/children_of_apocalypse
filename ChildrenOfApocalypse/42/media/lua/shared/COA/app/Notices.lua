@@ -1,6 +1,6 @@
 -- COA/app/Notices.lua
--- What the player is told when the child cannot be loaded or saved. Pure Lua:
--- the game shows it (COA/adapters/PZNotice).
+-- What the player is told when the child cannot be loaded or saved, or cannot
+-- talk with their mind. Pure Lua: the game shows it (COA/adapters/PZNotice).
 --
 -- Ports:
 --   box:  function(text)       a dialog to close; for what the player must know
@@ -32,6 +32,12 @@ local UNBUILT = "%s couldn't be loaded.\n"
 
 local NOT_SAVED = "%s couldn't be saved (see console.txt)"
 
+-- By reason (the bridge's event_refused: docs/protocol.md).
+local MIND = {
+  mismatch = "%s's mind and the mod don't match: update both (see console.txt)",
+  error = "Something went wrong in %s's mind (see console.txt)",
+}
+
 function Notices.new(ports)
   return setmetatable({ box = ports.box, hint = ports.hint, name = ports.name, told = {} }, Notices)
 end
@@ -40,11 +46,11 @@ function Notices:newGame() self.told = {} end
 
 function Notices:who() return self.name() or "Your child" end
 
--- One box per problem and game.
-function Notices:tell(problem, text)
+-- Shown (self.box or self.hint) once per problem and game.
+function Notices:tell(problem, show, text)
   if self.told[problem] then return end
   self.told[problem] = true
-  self.box(text)
+  show(text)
 end
 
 -- Bodies were loaded, or tried to be: at game start, and later as their place
@@ -53,14 +59,20 @@ end
 --          savingOff,  -- the save's file could not be read, so it is not written
 --          unbuilt }   -- how many could not be rebuilt
 function Notices:loaded(state)
-  if not state.java then self:tell("java", NO_JAVA) end
-  if state.savingOff then self:tell("savingOff", SAVING_OFF) end
-  if state.unbuilt > 0 then self:tell("unbuilt", string.format(UNBUILT, self:who())) end
+  if not state.java then self:tell("java", self.box, NO_JAVA) end
+  if state.savingOff then self:tell("savingOff", self.box, SAVING_OFF) end
+  if state.unbuilt > 0 then self:tell("unbuilt", self.box, string.format(UNBUILT, self:who())) end
 end
 
 -- count: how many bodies were saved, -1 when something was not.
 function Notices:saved(count)
   if count < 0 and not self.told.savingOff then self.hint(string.format(NOT_SAVED, self:who())) end
+end
+
+-- A message between the game and the mind was lost. reason: "mismatch" (it was
+-- not what the other side expects) | "error" (the mind failed on it).
+function Notices:mind(reason)
+  self:tell("mind " .. reason, self.hint, string.format(MIND[reason], self:who()))
 end
 
 COA.App.Notices = Notices

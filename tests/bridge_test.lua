@@ -10,11 +10,12 @@ local function fakeTransport()
   local t = { sent = {}, inbox = {}, online = false }
   function t:push(json) table.insert(self.sent, Json.decode(json)) end
   -- queue a command (as JSON text) that has waited ageMs
-  function t:give(cmd, ageMs) table.insert(self.inbox, { json = type(cmd) == "string" and cmd or Json.encode(cmd), age = ageMs or 0 }) end
+  -- (problem: what the transport found wrong with it)
+  function t:give(cmd, ageMs, problem) table.insert(self.inbox, { json = type(cmd) == "string" and cmd or Json.encode(cmd), age = ageMs or 0, problem = problem }) end
   function t:nextCommand()
     local c = table.remove(self.inbox, 1)
     if not c then return nil end
-    return c.json, c.age
+    return c.json, c.age, c.problem
   end
   function t:mindOnline() return self.online end
   return t
@@ -34,6 +35,7 @@ local function setup(o)
       boom = function() error("it broke") end,
     },
     status = function() return { orders = "follow" } end,
+    mismatch = function(err) table.insert(applied, "mismatch " .. err) end,
   }, o)
   return bridge, transport, clock, applied
 end
@@ -147,6 +149,32 @@ describe("bridge: commands in", function()
     local failed = events(transport, "command_failed")
     eq(#failed, 2, "both reported")
     eq(failed[2].data.reply_to, 6, "the second names its id")
+  end)
+
+  it("one that does not fit is not applied: the mind is told why, and the game that they do not match", function()
+    local bridge, transport, _, applied = setup()
+    transport:give({ session = "s1", id = 7, action = "say", args = { text = 5 } }, 0, "$.args.text: not text")
+    bridge:tick()
+    eq(applied, { "mismatch say does not fit its schema at $.args.text: not text" }, "applied")
+    eq(events(transport, "command_failed")[1].data,
+       { reply_to = 7, error = "say does not fit its schema at $.args.text: not text" }, "reply")
+  end)
+
+  it("one that does not fit, given again: not told again", function()
+    local bridge, transport, _, applied = setup()
+    for _ = 1, 2 do transport:give({ session = "s1", id = 7, action = "say" }, 0, "$: no") end
+    bridge:tick()
+    eq(#applied, 1)
+  end)
+
+  it("an unknown action, or no command at all: they do not match either. A handler that fails is no mismatch", function()
+    local bridge, transport, _, applied = setup()
+    transport:give({ session = "s1", id = 1, action = "fly" })
+    transport:give("{")
+    transport:give({ session = "s1", id = 2, action = "boom" })
+    bridge:tick()
+    eq(#applied, 2)
+    eq(applied[1], "mismatch unknown action: fly")
   end)
 
   it("applies at most a few commands per tick", function()

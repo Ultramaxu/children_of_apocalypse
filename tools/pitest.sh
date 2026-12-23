@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Mutation testing for the Java half's pure classes (Records, Schema, NpcFile, KeptBodies, Proportions) with Pitest.
+# Mutation testing for the Java half's pure classes (Records, Schema, Commands, NpcFile, KeptBodies, Proportions) with Pitest.
 #   tools/pitest.sh            report in java/build/pitest-report/index.html
 # The rest of the Java half talks to the game and is tried in the game, not here.
 #
@@ -61,6 +61,7 @@ OUT=build/pitest
 rm -rf "$OUT" && mkdir -p "$OUT/classes" "$OUT/test"
 "$JAVA_HOME/bin/javac" --release 25 -cp "$GAME_CP" -d "$OUT/classes" $(find src -name '*.java')
 cp -r resources/. "$OUT/classes/"
+cp ../sidecar/src/coa_sidecar/schemas/Command.v1.json "$OUT/classes/childrenofapocalypse/schemas/"
 "$JAVA_HOME/bin/javac" --release 25 -cp "$GAME_CP:$OUT/classes:$tool_cp" -d "$OUT/test" \
   $(find test pitest -name '*.java')
 
@@ -70,7 +71,7 @@ run_cp="$OUT/classes,$OUT/test,$PZ_DIR/projectzomboid.jar,$SCHEMA_JAR,${tool_cp/
 mkdir -p "$OUT/tmp"
 "$JAVA_HOME/bin/java" -Djava.io.tmpdir="$OUT/tmp" -cp "$tool_cp" org.pitest.mutationtest.commandline.MutationCoverageReport \
   --reportDir build/pitest-report \
-  --targetClasses 'childrenofapocalypse.Records,childrenofapocalypse.Records$*,childrenofapocalypse.Schema,childrenofapocalypse.NpcFile,childrenofapocalypse.NpcFile$*,childrenofapocalypse.KeptBodies,childrenofapocalypse.Proportions,childrenofapocalypse.Proportions$*' \
+  --targetClasses 'childrenofapocalypse.Records,childrenofapocalypse.Records$*,childrenofapocalypse.Schema,childrenofapocalypse.Commands,childrenofapocalypse.NpcFile,childrenofapocalypse.NpcFile$*,childrenofapocalypse.KeptBodies,childrenofapocalypse.Proportions,childrenofapocalypse.Proportions$*' \
   --jvmArgs "-Djava.io.tmpdir=$OUT/tmp" \
   --targetTests childrenofapocalypse.PitestTests \
   --sourceDirs src \

@@ -23,6 +23,7 @@ public class TestMain {
     static synchronized List<Named> all() {
         if (registered.isEmpty()) {
             SchemaTest.register();
+            CommandsTest.register();
             RecordsTest.register();
             NpcFileTest.register();
             KeptBodiesTest.register();

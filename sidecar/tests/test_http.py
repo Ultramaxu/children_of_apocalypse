@@ -23,7 +23,9 @@ class StandInGame(BaseHTTPRequestHandler):
         self._reply(202, {"queued": 1})
 
     def _reply(self, status, body):
-        data = json.dumps(body).encode()
+        self._send(status, json.dumps(body).encode())
+
+    def _send(self, status, data):
         self.send_response(status)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(data)))
@@ -48,6 +50,12 @@ def test_polls_and_sends_over_real_http(game_url):
     assert [e["type"] for e in game.poll()] == ["ping"]
     game.send("say", text="pong")
     assert StandInGame.commands[-1] == {"session": "side1", "id": 1, "action": "say", "args": {"text": "pong"}}
+
+
+def test_another_program_on_the_port_is_no_game(game_url, monkeypatch):
+    monkeypatch.setattr(StandInGame, "do_GET", lambda self: self._send(200, b"<html>"))
+    with pytest.raises(GameUnavailable):
+        GameLink(UrllibHttp(), base_url=game_url, wait_s=1).poll()
 
 
 def test_no_game_on_the_port_is_game_unavailable():

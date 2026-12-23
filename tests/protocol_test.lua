@@ -1,0 +1,282 @@
+-- Contract: what the game really sends the mind, and does with what the mind
+-- sends (docs/protocol.md). The game's own wiring (COA_Bridge, COA_Child,
+-- COA_Places) and everything below it run here on a faked engine.
+--   sidecar/tests/examples/events.jsonl    made here, an event of every type:
+--       the sidecar's tests check them against its schema and give them to the
+--       mind. After a change on purpose: COA_WRITE_EXAMPLES=1 lua5.1 tests/run.lua
+--   sidecar/tests/examples/commands.jsonl  made by the sidecar's tests, a
+--       command of every kind: applied here.
+local Json = require "COA/lib/Json"
+local describe, it, eq, truthy = T.describe, T.it, T.eq, T.truthy
+
+local EXAMPLES = "sidecar/tests/examples/"
+local SCHEMAS = "sidecar/src/coa_sidecar/schemas/"
+
+local function readFile(path)
+  local f = io.open(path)
+  if not f then return "" end
+  local text = f:read("*a")
+  f:close()
+  return text
+end
+
+local function lines(text)
+  local out = {}
+  for line in text:gmatch("[^\n]+") do out[#out + 1] = line end
+  return out
+end
+
+-- The types (or actions) a schema knows: its if/then list.
+local function schemaKinds(file, key)
+  local kinds = {}
+  for _, rule in ipairs(Json.decode(readFile(SCHEMAS .. file)).allOf) do
+    kinds[#kinds + 1] = rule["if"].properties[key].const
+  end
+  table.sort(kinds)
+  return kinds
+end
+
+local function keys(t)
+  local out = {}
+  for k in pairs(t) do out[#out + 1] = k end
+  table.sort(out)
+  return out
+end
+
+-- The faked engine ---------------------------------------------------------------
+
+local function nothing() end
+
+local FAKED = { "COA", "Events", "getPlayer", "getTimestampMs", "getGameTime", "getCell", "SpawnRegionMgr", "CharacterStat",
+                "ZombRandFloat", "isGamePaused", "coaBridgeStart", "coaBridgePush", "coaBridgeNextCommand",
+                "coaBridgeMindOnline", "coaMapNotes", "coaMapMark", "print" }
+local MODULES = { "COA/adapters/PZBody", "COA/adapters/PZWorld", "COA/adapters/PZStore", "COA/adapters/PZInventory",
+                  "COA/adapters/PZNotice", "COA_Child", "COA_Bridge", "COA_Places" }
+
+local function noList() return { size = function() return 0 end } end
+
+-- Runs fn(game) with the mod's client files loaded on it, then puts everything back.
+local function inGame(fn)
+  local globals, loaded, path = {}, {}, package.path
+  for _, name in ipairs(FAKED) do globals[name] = _G[name] end
+  for _, name in ipairs(MODULES) do loaded[name] = package.loaded[name] end
+  package.path = "ChildrenOfApocalypse/42/media/lua/client/?.lua;" .. path
+
+  local game = { sent = {}, inbox = {}, hints = {}, said = {}, now = 1000, present = false, identity = { saveId = "1797-000001" } }
+  local hooks = {}
+  Events = setmetatable({}, { __index = function(_, name)
+    return { Add = function(f) hooks[name] = hooks[name] or {}; table.insert(hooks[name], f) end }
+  end })
+  function game.fire(name) for _, f in ipairs(hooks[name] or {}) do f() end end
+
+  local person = { getX = function() return 12.5 end, getY = function() return 20.25 end, getZ = function() return 0 end }
+  local npc = setmetatable({
+    getCurrentSquare = function() return { isOutside = function() return false end } end,
+    getStats = function() return { get = function() return 0.25 end } end,
+    getBodyDamage = function() return { getOverallBodyHealth = function() return 97.5 end } end,
+    getDescriptor = function() return { setForename = nothing, setSurname = nothing } end,
+  }, { __index = person })
+  local player = setmetatable({
+    getX = function() return 14.5 end,
+    getCurrentSquare = function() return nil end, -- outside
+    getDescriptor = function()
+      return { getForename = function() return "Bob" end, getSurname = function() return "Smith" end }
+    end,
+  }, { __index = person })
+  getPlayer = function() return player end
+  getTimestampMs = function() return game.now end
+  getGameTime = function()
+    return { getNightsSurvived = function() return 1 end, getHour = function() return 13 end,
+             getMinutes = function() return 5 end, getWorldAgeHours = function() return 30.5 end }
+  end
+  getCell = function() return { getZombieList = noList, getGridSquare = nothing } end
+  SpawnRegionMgr = { getSpawnRegionsAux = function()
+    return { { name = "Muldraugh, KY", points = { all = { { posX = 10, posY = 10 } } } } }
+  end }
+  CharacterStat = { HUNGER = "hunger", THIRST = "thirst", PANIC = "panic" }
+  ZombRandFloat = function() return 0 end
+  isGamePaused = function() return false end
+  print = nothing
+  coaMapNotes = function() return { { text = "food here", x = 30, y = 40 } } end
+  coaBridgeStart = function() return "g1" end
+  coaBridgePush = function(_, json)
+    json = json:gsub('"error":"[^"]-%.lua:%d+: ', '"error":"') -- where in the code: changes with every edit
+    table.insert(game.sent, json)
+  end
+  coaBridgeMindOnline = function() return true end
+  coaBridgeNextCommand = function()
+    local c = table.remove(game.inbox, 1)
+    return c and { json = c.json, age = 0, problem = c.problem } or nil
+  end
+
+  local store = setmetatable({
+    identity = function() return game.identity end,
+    saveIdentity = function(_, id) game.identity = id end,
+    saveSex = function(_, sex) game.identity.sex = sex end,
+    loadPlaces = function() return game.places end,
+    loadHouseRules = function() return game.rules end,
+  }, { __index = function() return nothing end })
+  local things = { items = {
+    { id = 1, name = "Red T-shirt", kind = "clothes", worn = true, location = "base:tshirt" },
+    { id = 2, name = "Apple", kind = "food" }, { id = 3, name = "Old Apple", kind = "food", rotten = true },
+    { id = 4, name = "Nails", kind = "other" }, { id = 5, name = "Nails", kind = "other" },
+    { id = 6, name = "School Bag", kind = "bag", worn = true, location = "base:back" } }, bag = { id = 6, name = "School Bag" } }
+  COA = setmetatable({ Adapters = {
+    PZBody = { new = function()
+      return { npc = function() return game.present and npc or nil end, exists = function() return game.present end,
+               spawnNearPlayer = function() game.present = true; return true end, adoptLoaded = nothing, apply = nothing,
+               despawn = function() game.present = false end, release = function() game.present = false end,
+               say = function(_, text) table.insert(game.said, text) end }
+    end },
+    PZWorld = { new = function() return { pantryChanged = nothing, snapshot = function() return game.snap end } end },
+    PZStore = { new = function() return store end },
+    PZInventory = { new = function()
+      return { watchTransfers = nothing, limitLoad = nothing, things = function() return things end }
+    end },
+    PZNotice = { box = nothing, hint = function(text) table.insert(game.hints, text) end },
+  } }, { __index = globals.COA })
+  for _, name in ipairs(MODULES) do package.loaded[name] = name:find("adapters", 1, true) and true or nil end
+
+  local ok, err = pcall(function()
+    require "COA_Child"
+    require "COA_Places"
+    require "COA_Bridge"
+    game.fire("OnGameStart")
+    fn(game)
+  end)
+  for _, name in ipairs(FAKED) do _G[name] = globals[name] end
+  for _, name in ipairs(MODULES) do package.loaded[name] = loaded[name] end
+  package.path = path
+  if not ok then error(err, 0) end
+end
+
+-- The next command, as the sidecar posts it. problem: what Java found wrong with it.
+local function command(game, action, args, problem)
+  game.commandId = (game.commandId or 0) + 1
+  table.insert(game.inbox, { problem = problem, json = Json.encode({ session = "s1", id = game.commandId, action = action, args = args or {} }) })
+  COA.Bridge.bridge:tick()
+end
+
+-- Every event ----------------------------------------------------------------------
+
+local function everyEvent(game)
+  local C, B = COA.Child, COA.Bridge
+  local service = C.service
+  game.fire("OnTick")                              -- hello and a heartbeat, with no child yet
+  C.spawn("girl")                                  -- child_spawned, orders_changed
+  B.helloSent, B.bridge.nextHeartbeatAt = false, nil
+  B.bridge:tick()                                  -- a heartbeat with lists still empty
+  service:setHome({ name = "the yellow house", x = 5, y = 5, z = 0 })
+  service:avoid({ name = "the mall", x = 100, y = 20, z = 0, radius = 40 })
+  local rule = service:addHouseRule({ kind = "forbid", text = "no TV", activity = "tv" })
+  service.secretList = { { rule = "no TV", activity = "tv", hour = 22.5 } }
+  service.child.homeActivity = "read"
+  B.emit("hello", { game_session = B.session, child = C.status(), context = C.context() })
+  B.emit("ping", { from = "debug panel" })
+  B.emit("player_said", { text = 'Are you "ok"?', state = C.status() })
+  C.goTo(7, 8, 0)                                  -- orders_changed, with a place
+
+  local snap = { now = 0, hours = 100, hour = 12, zombies = {},
+                 player = { x = 500, y = 5, z = 0, health = 100 }, child = { x = 5, y = 5, z = 0, health = 100, hurt = {} } }
+  service:checkAreas(snap)
+  service:checkWakeups(snap)
+  local cfg = service.child.cfg
+  snap.now, snap.hours = 1000, 100 + cfg.absenceHours
+  snap.player = { x = 100, y = 20, z = 0, health = 100 - cfg.hurtMinDrop }
+  snap.child = { x = 100, y = 20, z = 0, health = 100 - cfg.hurtMinDrop, hurt = { { source = "zombie" } } }
+  for i = 1, cfg.manyZombies + 1 do snap.zombies[i] = { x = 101, y = 20 } end
+  service:checkAreas(snap)                         -- entered_avoid_area
+  service:checkWakeups(snap)                       -- zombies_many, player_hurt, child_hurt, player_back
+  service:belongingsChanged("given", { id = 1, name = "Apple" })
+  service:belongingsChanged("taken", { id = 2, name = "Nails" })
+  service:belongingsChanged("put_on", { id = 3, name = "Cap" })
+  service:belongingsChanged("took_off", { id = 4, name = "Gloves" })
+  service:tellBelongings(0)
+  service:tellBelongings(COA.Domain.Belongings.config.quietMs) -- belongings
+  local child = service.child
+  child.behavior:watchCaught(child, snap, {}, rule, "tv")
+  child.behavior:encounterOver(child, 0, 12000, 3)
+  service:passNews(snap)                           -- broke_rule, encounter_over
+
+  command(game, "follow")                          -- command_done
+  command(game, "drop_house_rule", { id = "r9" })  -- command_done, not ok
+  command(game, "fly")                             -- command_failed
+  table.insert(game.inbox, { json = "{" })         -- command_failed, for no command in particular
+  B.bridge.cfg.staleMs = -1
+  command(game, "follow")                          -- command_dropped
+  game.snap = { child = { dead = true } }
+  service:tick()                                   -- child_died
+  C.spawn("boy")
+  C.despawn()                                      -- child_despawned
+end
+
+describe("protocol: events", function()
+  it("the examples are what the game sends, an event of every type the schema knows", function()
+    inGame(function(game)
+      everyEvent(game)
+      local types = {}
+      for _, json in ipairs(game.sent) do types[Json.decode(json).type] = true end
+      eq(keys(types), schemaKinds("Event.v1.json", "type"), "types")
+      local now = table.concat(game.sent, "\n") .. "\n"
+      if os.getenv("COA_WRITE_EXAMPLES") then
+        local f = assert(io.open(EXAMPLES .. "events.jsonl", "w"))
+        f:write(now)
+        f:close()
+      end
+      local kept = lines(readFile(EXAMPLES .. "events.jsonl"))
+      for i, json in ipairs(game.sent) do eq(json, kept[i], "event " .. i .. " (see the top of this file)") end
+      eq(#game.sent, #kept, "how many")
+    end)
+  end)
+end)
+
+describe("protocol: commands", function()
+  it("the game has a handler for every action the schema knows, and no other", function()
+    inGame(function()
+      eq(keys(COA.Bridge.bridge.handlers), schemaKinds("Command.v1.json", "action"))
+    end)
+  end)
+
+  it("the mind's commands are applied, every one", function()
+    inGame(function(game)
+      COA.Child.spawn("girl")
+      COA.Child.addHouseRule({ kind = "forbid", text = "no TV", activity = "tv" })
+      local all = lines(readFile(EXAMPLES .. "commands.jsonl"))
+      truthy(#all > 0, "examples")
+      for _, json in ipairs(all) do
+        game.sent = {}
+        table.insert(game.inbox, { json = json })
+        COA.Bridge.bridge:tick()
+        local replies = {}
+        for _, e in ipairs(game.sent) do
+          local event = Json.decode(e)
+          if event.type:find("^command_") then replies[#replies + 1] = event.type .. " " .. tostring(event.data.ok) .. tostring(event.data.error or "") end
+        end
+        eq(replies, { "command_done true" }, json)
+      end
+    end)
+  end)
+
+  it("one Java found wrong is not applied: said where, and the player is told once", function()
+    inGame(function(game)
+      COA.Child.spawn("girl")
+      game.identity.name = "Maya"
+      command(game, "say", { text = 5 }, "$.args.text: not text")
+      command(game, "say", { text = 6 }, "$.args.text: not text")
+      eq(game.said, {}, "said")
+      eq(#game.hints, 1, "hints")
+      truthy(game.hints[1]:find("Maya's mind", 1, true), game.hints[1])
+    end)
+  end)
+
+  it("an event the mind could not take: the player is told, once for each reason", function()
+    inGame(function(game)
+      for _ = 1, 2 do
+        command(game, "event_refused", { event = "heartbeat", reason = "mismatch", error = "$.data: no" })
+        command(game, "event_refused", { event = "player_said", reason = "error", error = "KeyError" })
+      end
+      eq(#game.hints, 2)
+      truthy(game.hints[1] ~= game.hints[2], "two texts")
+    end)
+  end)
+end)
