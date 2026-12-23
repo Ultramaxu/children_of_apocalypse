@@ -88,7 +88,7 @@ makes no difference. All three are at 100% (equivalent changes listed, with why)
 |---|---|---|
 | Lua (domain, app, lib) | `python3 tools/mutate_lua.py` (13 s) | `tools/mutation-ignore-lua.txt` |
 | Python (sidecar) | `cd sidecar && uv run mutmut run`, then `uv run mutmut results` (30 s) | `# pragma: no mutate` in the code |
-| Java (Records, NpcFile, KeptBodies, Proportions) | `tools/pitest.sh` (Pitest; report in `java/build/pitest-report/`) | none so far |
+| Java (Records, Schema, NpcFile, KeptBodies, Proportions) | `tools/pitest.sh` (Pitest; report in `java/build/pitest-report/`) | none so far |
 
 The Lua tool is ours (no Lua mutation tool fits our test runner); config
 tables are left alone, since you tune them and the specs read them. The

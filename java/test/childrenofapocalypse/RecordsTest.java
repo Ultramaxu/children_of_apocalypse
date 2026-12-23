@@ -15,6 +15,17 @@ class RecordsTest {
         return r;
     }
 
+    static Records withSchema(java.util.function.UnaryOperator<JSONObject> migrate) {
+        Records r = new Records();
+        r.register("Mood", "coa/v2", Map.of("coa/v1", new Records.Migration("coa/v2", migrate)),
+                Schema.of(new JSONObject(SchemaTest.MOOD)));
+        return r;
+    }
+
+    static JSONObject mood(String version, String spec) {
+        return new JSONObject().put("apiVersion", version).put("kind", "Mood").put("spec", new JSONObject(spec));
+    }
+
     static void register() {
         test("records: a bad current version is refused when registering", () -> {
             IllegalArgumentException e = fails(IllegalArgumentException.class,
@@ -70,6 +81,17 @@ class RecordsTest {
             JSONObject v1 = new JSONObject().put("apiVersion", "coa/v1").put("kind", "Gap").put("spec", new JSONObject());
             String message = fails(Records.RecordException.class, () -> r.read("Gap", v1), "gap").getMessage();
             check(message.contains("no migration for Gap from coa/v1"), message);
+        });
+        test("records: a spec that does not fit its schema is refused, saying where", () -> {
+            Records r = withSchema(s -> s);
+            eq(r.read("Mood", mood("coa/v2", "{ \"alert\": 1 }")).orElseThrow().getInt("alert"), 1, "one that fits");
+            eq(fails(Records.RecordException.class, () -> r.read("Mood", mood("coa/v2", "{ \"alert\": \"high\" }")), "high").getMessage(),
+                    "records: Mood does not fit its schema at $.alert: Value is [string] but should be [number]", "message");
+        });
+        test("records: the schema is for the current version, so it is checked after migrating", () -> {
+            JSONObject old = mood("coa/v1", "{ \"fear\": 3 }");
+            eq(withSchema(s -> new JSONObject().put("alert", s.getInt("fear"))).read("Mood", old).orElseThrow().getInt("alert"), 3, "migrated");
+            fails(Records.RecordException.class, () -> withSchema(s -> s).read("Mood", old), "migrated badly");
         });
         test("records: a failing migration is a record error", () -> {
             Records r = new Records();

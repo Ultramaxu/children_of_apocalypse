@@ -28,7 +28,8 @@ title: Installation
 
    It expects the game in `/media/games/steamapps/common/ProjectZomboid/projectzomboid`
    and JDK 25 in `/usr/lib/jvm/java-25-openjdk`; set `PZ_DIR` and `JAVA_HOME`
-   if yours are elsewhere.
+   if yours are elsewhere. The first build downloads one small library (it
+   checks the save file) from Maven Central.
 3. Enable **ZombieBuddy** and **Children of the Apocalypse** in the game's mod list.
 4. Start the game. ZombieBuddy asks you to **approve the mod's jar**: approve
    it. After every rebuild of the jar it asks again; a full game restart is

@@ -22,6 +22,7 @@ public class TestMain {
     /** Every test, registered once. */
     static synchronized List<Named> all() {
         if (registered.isEmpty()) {
+            SchemaTest.register();
             RecordsTest.register();
             NpcFileTest.register();
             KeptBodiesTest.register();

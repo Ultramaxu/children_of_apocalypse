@@ -11,6 +11,16 @@ class NpcFileTest {
         return new NpcFile.Body(x, 20.5f, 0f, 253, data);
     }
 
+    static String oneBody(String fields) {
+        return "{ \"worldVersion\": 253, \"bodies\": [ { \"x\": 1, \"y\": 2, \"z\": 0, " + fields + " } ] }";
+    }
+
+    static void refused(String spec, String says) {
+        String message = fails(Records.RecordException.class, () -> NpcFile.decode(
+                "{\"apiVersion\":\"coa/v1\",\"kind\":\"NpcBodies\",\"spec\":" + spec + "}"), spec).getMessage();
+        check(message.contains(says), "says '" + says + "': " + message);
+    }
+
     static void register() {
         test("npc file: bodies round-trip through the NpcBodies record", () -> {
             String json = NpcFile.encode(new NpcFile.Bodies(253, List.of(body(10.5f, (byte) 1, (byte) 2, (byte) 255))), 777);
@@ -20,6 +30,12 @@ class NpcFileTest {
             NpcFile.Body b = back.bodies().get(0);
             eq(b.x() + "," + b.y() + "," + b.z(), "10.5,20.5,0.0", "position");
             eq(java.util.Arrays.toString(b.data()), "[1, 2, -1]", "data, bytes as they were");
+        });
+        test("npc file: any position the game can have is read back", () -> {
+            for (float x : new float[] { 0f, -0f, 7f, -12.25f, 10.1f, 0.0001f, 19799.998f, 1e12f }) {
+                NpcFile.Bodies back = NpcFile.decode(NpcFile.encode(new NpcFile.Bodies(253, List.of(body(x))), 777));
+                check(back.bodies().get(0).x() == x, "x " + x);
+            }
         });
         test("npc file: each body keeps the game version that wrote it", () -> {
             // kept from an older game, next to one saved by this game
@@ -52,6 +68,23 @@ class NpcFileTest {
         test("npc file: refuses a file from a newer mod", () -> {
             String newer = "{\"apiVersion\":\"coa/v9\",\"kind\":\"NpcBodies\",\"spec\":{}}";
             fails(Records.RecordException.class, () -> NpcFile.decode(newer), "newer");
+        });
+        test("npc file: a damaged file is refused, saying where: never read as no children", () -> {
+            refused("{ \"worldVersion\": 253 }", "at $: ");
+            refused("{ \"worldVersion\": 253, \"bodies\": null }", "at $.bodies: ");
+            refused("{ \"worldVersion\": 253, \"bodies\": \"x\" }", "at $.bodies: ");
+            refused("{ \"worldVersion\": 253, \"bodies\": [], \"bodys\": [] }", "at $.bodys: ");
+            refused("{ \"bodies\": [] }", "at $: ");
+            refused("{ \"worldVersion\": 253, \"bodies\": [ { \"y\": 2, \"z\": 0, \"data\": \"AQ==\" } ] }", "at $.bodies[0]: ");
+            refused(oneBody("\"worldVersion\": \"new\", \"data\": \"AQ==\""), "at $.bodies[0].worldVersion: ");
+            refused(oneBody("\"hat\": 1, \"data\": \"AQ==\""), "at $.bodies[0].hat: ");
+            refused(oneBody("\"data\": 5"), "at $.bodies[0].data: ");
+            refused(oneBody("\"data\": \"%%\""), "not a readable record: ");
+        });
+        test("npc file: a file without its spec, or not JSON at all, is refused", () -> {
+            fails(Records.RecordException.class,
+                    () -> NpcFile.decode("{\"apiVersion\":\"coa/v1\",\"kind\":\"NpcBodies\"}"), "no spec");
+            fails(Records.RecordException.class, () -> NpcFile.decode("{\"apiVersion\":\"coa/v1\",\"ki"), "cut short");
         });
         test("npc file: refuses an old binary file that is not ours", () -> {
             Records.RecordException e = fails(Records.RecordException.class,
