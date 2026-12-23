@@ -56,3 +56,7 @@ COA/domain/ChildBody.lua | enabled = true,       -- child-sized (false: drawn as
 COA/domain/Belongings.lua | return a.item.name < b.item.name | '<' -> '<='  # ties: the same name in the bag and the pockets, either order
 COA/domain/Belongings.lua | return things.load + more <= things.maxLoad + SLACK | '<=' -> '<'  # exactly the slack over is no real weight
 COA/domain/Belongings.lua | if bag and not item.noBag and item.weight <= bag.free + SLACK and canCarry(things, item.weight * (1 - bag.reduction)) then | '<=' -> '<'  # exactly the slack over is no real weight
+# The count of changes only has to differ after each.
+COA/domain/senses/BelongingsChanged.lua | return { news = Belongings.newNews(), changes = 0 } | '0' -> '1'  # counts from elsewhere, still different each time
+COA/domain/senses/BelongingsChanged.lua | seen.changes = seen.changes + 1 | '+' -> '-'  # counts down, still different each time
+COA/domain/senses/BelongingsChanged.lua | seen.changes = seen.changes + 1 | '1' -> '2'  # skips, still different each time

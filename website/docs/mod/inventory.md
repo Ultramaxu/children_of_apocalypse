@@ -63,5 +63,6 @@ first.
 Your child knows what they are wearing and carrying, and notices when you
 give, take or change something. They hear of it once you are done (3 seconds
 after the last change), as one thing, so sorting a whole backpack is one
-remark, in their own words, or none. With the sidecar off (or its budget
+remark, in their own words, or none. Too scared, they wait until they are
+calmer. With the sidecar off (or its budget
 spent) they say nothing about it.

@@ -157,6 +157,38 @@ function PZWorld:pantryChanged()
   self.pantryAt = 0
 end
 
+-- How the player looks to him (COA/domain/Senses). Read at most every LOOK_MS.
+-- seen: a clear line between them (CanSee, as for zombies: whichever way he faces).
+local LOOK_MS = 500
+
+-- What someone wears, as COA/domain/Belongings' items (the few fields a look needs).
+local function wearingOf(chr)
+  local out, worn = {}, chr:getWornItems()
+  for i = 0, worn:size() - 1 do
+    local w = worn:get(i)
+    local item = w:getItem()
+    out[#out + 1] = { id = item:getID(), name = item:getDisplayName(), type = item:getFullType(),
+                      location = tostring(w:getLocation()) }
+  end
+  return out
+end
+
+-- The weapon in their hands, or nil: what the game counts as one (pens too).
+local function weaponOf(chr)
+  local item = chr:getPrimaryHandItem()
+  if not instanceof(item, "HandWeapon") then item = chr:getSecondaryHandItem() end
+  if not instanceof(item, "HandWeapon") then return nil end
+  return { name = item:getDisplayName(), gun = item:isRanged(), damage = item:getMaxDamage() }
+end
+
+function PZWorld:lookAt(p, npc, now)
+  if not self.look or now >= self.lookAgainAt then
+    self.look = { seen = npc:CanSee(p), wearing = wearingOf(p), weapon = weaponOf(p) }
+    self.lookAgainAt = now + LOOK_MS
+  end
+  return self.look
+end
+
 local function statOf(npc, stat)
   return npc:getStats():get(stat)
 end
@@ -301,6 +333,7 @@ function PZWorld:snapshot()
   local now = getTimestampMs()
   self:watchPlayerWindow(p, now)
   local hurt = self:hurtThisTick(npc) -- also keeps self.health
+  local look = self:lookAt(p, npc, now)
   return {
     now = now,
     hours = worldHours(),
@@ -310,6 +343,7 @@ function PZWorld:snapshot()
       sneaking = p:isSneaking(),
       lastWindow = self.lastWindow,
       health = healthOf(p),
+      seen = look.seen, wearing = look.wearing, weapon = look.weapon,
     },
     child = {
       x = npc:getX(), y = npc:getY(), z = npc:getZ(),

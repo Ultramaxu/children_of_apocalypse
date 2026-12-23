@@ -3,7 +3,6 @@
 -- the mind can ask him for one of his lines (when its budget says no).
 local ChildService = require "COA/app/ChildService"
 local Templates = require "COA/domain/Templates"
-local Belongings = require "COA/domain/Belongings"
 local describe, it, eq, truthy, falsy = T.describe, T.it, T.eq, T.truthy, T.falsy
 
 local CFG = Templates.basic:configFor()
@@ -117,7 +116,7 @@ end)
 
 describe("ChildService: food and drink", function()
   local APPLE, COAT = { id = 1, name = "Apple" }, { id = 2, name = "Coat" }
-  local QUIET = Belongings.config.quietMs
+  local QUIET = CFG.reactions.belongings.quietMs
 
   it("given something, the mind hears what, once you are done (either child may thank you)", function()
     local s, p = setup({ online = true })
@@ -128,7 +127,7 @@ describe("ChildService: food and drink", function()
     eq(emitted(p, "belongings"), {}, "you may not be done yet")
     p.snap.now = QUIET
     s:tick()
-    eq(emitted(p, "belongings"), { { given = { "Apple" } } })
+    eq(emitted(p, "belongings"), { { given = { "Apple" }, tone = "calm" } })
     p.snap.now = QUIET * 3
     s:tick()
     eq(#emitted(p, "belongings"), 1, "told once")
@@ -148,7 +147,7 @@ describe("ChildService: food and drink", function()
     eq(emitted(p, "belongings"), {}, "each change starts the wait again")
     p.snap.now = 2 * QUIET - 1
     s:tick()
-    eq(emitted(p, "belongings"), { { given = { "Apple", "Coat" }, put_on = { "Coat" } } })
+    eq(emitted(p, "belongings"), { { given = { "Apple", "Coat" }, put_on = { "Coat" }, tone = "calm" } })
   end)
 
   it("no mind online: nothing is said, those words are the mind's", function()

@@ -14,6 +14,9 @@
 --     hours,                                         -- the game's world age in hours
 --     hour,                                          -- the hour of the day, 0..24
 --     player = { x, y, z, sneaking, health,          -- health: 0..100
+--                seen,                              -- in his line of sight
+--                wearing = { { id, name, location, type } },  -- as COA/domain/Belongings' items
+--                weapon = nil | { name, gun, damage },  -- in hand (the game's max damage)
 --                lastWindow = nil | { x, y, z, north, safe, at } },
 --     child  = { x, y, z, walking, dead, panic,      -- panic: the game's (vanilla) panic
 --                hearing,                           -- tiles he hears through walls

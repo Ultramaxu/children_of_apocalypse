@@ -188,6 +188,9 @@ How to act:
   drink by yourself when hungry or thirsty (food and water in <game_state>
   are how full you are, 0 to 100); eat or drink when asked, or when you
   choose to. Nothing left: you may say you are hungry.
+- <game_state> player_look: how the player looked when you last saw them:
+  what they are wearing, and the weapon they are holding, if any. You may
+  mention it, not list it.
 - <game_state> secrets: house rules you broke when nobody saw. If asked, you
   may own up, or fib, the way a child would.
 """
@@ -216,10 +219,13 @@ TIRED_LINE = "I'm so tired... Can we talk tomorrow?"  # the day's budget is spen
 class Wakeup:
     """An event that wakes the mind: what to tell the model, and the game's own
     line for it (a key of his template's LINES, and its {placeholders}) when
-    the budget says no. No line: then he says nothing."""
+    the budget says no. No line: then he says nothing. An event with a tone
+    (TONES) tells the model so, and has a line for each: <line>_<tone>. The kind
+    is the budget its call comes from: an urgent "event", or a "remark"."""
     note: Callable[[dict, str], str]  # (event data, the player's name) -> what happened
     line: str | None = None
     line_vars: Callable[[dict], dict] = lambda data: {}
+    kind: str = "event"
 
 
 BELONGINGS_WORDS = {
@@ -234,6 +240,25 @@ def belongings_note(data: dict, player: str) -> str:
     """What the player gave, took, put on and took off, one sentence each."""
     return " ".join(f"{player} has just {words}: {', '.join(data[key])}."
                     for key, words in BELONGINGS_WORDS.items() if data.get(key))
+
+
+IF_YOU_LIKE = "Say something about it if you feel like it, or nothing."
+
+
+def outfit_note(data: dict, player: str) -> str:
+    """What the player put on and took off, as the child sees it."""
+    changes = [f"{words}: {', '.join(data[key])}" for key, words in
+               (("put_on", "they have put on"), ("took_off", "they have taken off")) if data.get(key)]
+    return f"You see that {player} looks different: {'; '.join(changes)}. {IF_YOU_LIKE}"
+
+
+# How he says it: the tone the game made of his alert (COA/domain/Senses), in words.
+TONES = {
+    "calm": "You feel calm right now: you can be curious, or joke a little.",
+    "uneasy": "You are on edge right now: keep it short and quiet.",
+    "scared": "You are scared right now: a few words at most, nothing playful.",
+    "panicked": "You are terrified right now: a word or two, or nothing.",
+}
 
 
 WAKEUPS: dict[str, Wakeup] = {
@@ -253,7 +278,12 @@ WAKEUPS: dict[str, Wakeup] = {
         lambda d, player: f"{player} has just caught you breaking a house rule (\"{d.get('rule', 'a rule')}\"): "
                           f"you were {DOING_WORDS.get(d.get('activity'), 'doing it')}.",
         "caught"),
-    "belongings": Wakeup(belongings_note),
+    "belongings": Wakeup(belongings_note, kind="remark"),
+    "player_armed": Wakeup(
+        lambda d, player: f"You see that {player} has a weapon in hand: {d.get('weapon', 'something')}"
+                          f"{' (a gun)' if d.get('kind') == 'gun' else ''}. {IF_YOU_LIKE}",
+        "playerArmed", lambda d: {"weapon": d.get("weapon") or "That"}, kind="remark"),
+    "player_outfit": Wakeup(outfit_note, "playerOutfit", kind="remark"),
     "encounter_over": Wakeup(
         lambda d, player: f"The zombies are gone and you are safe again (it lasted about {d.get('seconds', '?')} "
                           f"seconds, {d.get('zombies', 'some')} zombie(s) around you at most). Say something about "
@@ -557,14 +587,17 @@ class TalkingMind:
         """Something happened that he should react to (an event from the game),
         if the budget allows; else the game says a line of its own."""
         state = data.get("state") or self.status
+        tone = data.get("tone")
+        line = f"{wakeup.line}_{tone}" if wakeup.line and tone else wakeup.line
         self.observe(state)
-        if not self.budget.allows("event", self.hours):
-            self.log(f"budget: no call for this event, a line of his own ({wakeup.line or 'none'})")
-            if not wakeup.line:
+        if not self.budget.allows(wakeup.kind, self.hours):
+            self.log(f"budget: no call for this {wakeup.kind}, a line of his own ({line or 'none'})")
+            if not line:
                 return []
-            return [Command("say_line", {"key": wakeup.line, "vars": wakeup.line_vars(data)})]
+            return [Command("say_line", {"key": line, "vars": wakeup.line_vars(data)})]
         note = wakeup.note(data, self.player_label())
-        return self.converse(f"<event>{note}</event>", state, "(what happened)", note, "event")
+        how = f" {TONES[tone]}" if tone in TONES else ""
+        return self.converse(f"<event>{note}{how}</event>", state, "(what happened)", note, wakeup.kind)
 
     def observe(self, state: dict) -> None:
         hours = state.get("world_hours")

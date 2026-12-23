@@ -30,6 +30,10 @@ these values, so tuning them does not break the tests.)
 | `manyZombies` / `manyZombiesRange` / `manyZombiesRearm` | 10 / 20 / 5 | "Many zombies": more than this many within this many tiles; again once down to this. |
 | `hurtMinDrop` / `hurtCooldownMs` | 5 / 60000 | Health lost that counts as hurt; told at most this often. |
 | `absenceTiles` / `absenceHours` / `backTiles` | 40 / 2 / 10 | "You came back": farther than this, this long (game hours), then this close. |
+| `toneUneasy` / `toneScared` / `tonePanicked` | 25 / 50 / 80 | From this alert on, his remarks have that tone (calm below). |
+| `noticeTiles` | 10 | He sees what you wear and hold from this close. |
+| `weaponMinDamage` / `weaponFamiliarMs` | 0.6 / 1800000 | A weapon does this much damage; it is news again when not seen this long. |
+| `reactions` | see [what wakes him](what-wakes-him.md) | For each thing he notices: `quietMs` (settled this long), `cooldownMs` (this long after his last remark), `keepMs` (worth saying this long) and `chance` by tone (none: he waits to be calmer). |
 
 ## cautious_smart (CautiousSmart.lua)
 

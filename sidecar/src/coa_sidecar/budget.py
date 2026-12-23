@@ -1,8 +1,12 @@
 """The LLM budget: how many calls the mind may make.
 
-Three kinds of call:
-- "event": he starts it himself (something happened in the game). Capped per
-  in-game hour (a sliding hour of game time) and by the day's cap.
+Four kinds of call:
+- "event": he starts it himself, on something urgent (someone hurt, many
+  zombies, ...). Capped per in-game hour (a sliding hour of game time) and by
+  the day's cap.
+- "remark": he starts it himself, on something he noticed (the player's
+  weapon or clothes, his own things). Capped the same way, by a number of its
+  own: remarks never use up the urgent events' calls.
 - "talk": the player talked to him. Capped only by the day's cap.
 - "upkeep": folding his memories. Always allowed (rare, and memory must not
   be lost), but counted.
@@ -10,7 +14,7 @@ Three kinds of call:
 The day's cap counts every call made on this real-world (local) day, whatever
 the save; it is kept in <data dir>/budget.json, an LlmBudget record
 (docs/records.md), so restarting the sidecar does not reset it. The in-game
-hour's events are kept only while the sidecar runs.
+hour's events and remarks are kept only while the sidecar runs.
 """
 from __future__ import annotations
 
@@ -29,8 +33,9 @@ KIND = "LlmBudget"
 
 @dataclass(frozen=True)
 class Limits:
-    events_per_game_hour: int = 4  # calls he starts himself, per in-game hour
-    calls_per_day: int = 300       # every call, per real-world day
+    events_per_game_hour: int = 4   # calls he starts himself on urgent things, per in-game hour
+    remarks_per_game_hour: int = 2  # ...and on what he notices
+    calls_per_day: int = 300        # every call, per real-world day
 
 
 @dataclass
@@ -96,7 +101,8 @@ class Budget:
         self.limits, self.today, self.log = limits, today, log
         self.store: BudgetStore = store if store is not None else InMemoryBudgetStore()
         self.writable = True
-        self.events: list[float] = []  # the game hours of the events he started
+        self.per_hour = {"event": limits.events_per_game_hour, "remark": limits.remarks_per_game_hour}
+        self.started: dict[str, list[float]] = {kind: [] for kind in self.per_hour}  # the game hours of each
         try:
             self.day = self.store.load() or Day(today())  # pragma: no mutate (rolled over to today before any use)
         except (RecordError, OSError) as e:
@@ -108,23 +114,23 @@ class Budget:
             self.day = Day(self.today())
         return self.day
 
-    def _events_in_hour(self, hours: float) -> int:
-        self.events = [h for h in self.events if h <= hours]  # after it: an older save was loaded
-        return sum(1 for h in self.events if h > hours - 1.0)
+    def _in_hour(self, kind: str, hours: float) -> int:
+        self.started[kind] = [h for h in self.started[kind] if h <= hours]  # after it: an older save was loaded
+        return sum(1 for h in self.started[kind] if h > hours - 1.0)
 
     def allows(self, kind: str, hours: float) -> bool:
         if kind == "upkeep":
             return True
         if self._roll().calls >= self.limits.calls_per_day:
             return False
-        return kind != "event" or self._events_in_hour(hours) < self.limits.events_per_game_hour
+        return kind not in self.per_hour or self._in_hour(kind, hours) < self.per_hour[kind]
 
     def spend(self, kind: str, hours: float, cost_usd: float) -> None:
         day = self._roll()
         day.calls += 1
         day.cost_usd += cost_usd
-        if kind == "event":
-            self.events.append(hours)
+        if kind in self.started:
+            self.started[kind].append(hours)
         if self.writable:
             try:
                 self.store.save(day)
@@ -134,7 +140,9 @@ class Budget:
     def status(self, hours: float) -> dict:
         """For the debug panel."""
         day = self._roll()
-        return {"events_this_hour": self._events_in_hour(hours),
+        return {"events_this_hour": self._in_hour("event", hours),
                 "events_per_game_hour": self.limits.events_per_game_hour,
+                "remarks_this_hour": self._in_hour("remark", hours),
+                "remarks_per_game_hour": self.limits.remarks_per_game_hour,
                 "calls_today": day.calls, "calls_per_day": self.limits.calls_per_day,
                 "cost_today_usd": round(day.cost_usd, 6)}  # pragma: no mutate (rounding for show)

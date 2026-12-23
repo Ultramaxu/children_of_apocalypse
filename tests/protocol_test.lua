@@ -191,8 +191,23 @@ local function everyEvent(game)
   service:belongingsChanged("taken", { id = 2, name = "Nails" })
   service:belongingsChanged("put_on", { id = 3, name = "Cap" })
   service:belongingsChanged("took_off", { id = 4, name = "Gloves" })
-  service:tellBelongings(0)
-  service:tellBelongings(COA.Domain.Belongings.config.quietMs) -- belongings
+  local function settle(type)                      -- he looks, and again once it has settled
+    local rule = cfg.reactions[type]
+    snap.now = snap.now + rule.cooldownMs
+    service:checkSenses(snap)
+    snap.now = snap.now + rule.quietMs
+    service:checkSenses(snap)
+  end
+  settle("belongings")                             -- belongings
+  snap.player.seen, snap.player.wearing = true, {}
+  service:checkSenses(snap)                        -- his first look at the player
+  snap.player.weapon = { name = "Axe", gun = false, damage = cfg.weaponMinDamage }
+  settle("player_armed")                           -- player_armed
+  snap.player.wearing = { { id = 7, name = "Gas Mask", location = "base:maskeyes" } }
+  settle("player_outfit")                          -- player_outfit, put on...
+  snap.player.wearing = {}
+  settle("player_outfit")                          -- ...and taken off
+  B.emit("heartbeat", C.status())                  -- with how the player looks
   local child = service.child
   child.behavior:watchCaught(child, snap, {}, rule, "tv")
   child.behavior:encounterOver(child, 0, 12000, 3)

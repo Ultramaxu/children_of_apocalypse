@@ -18,8 +18,8 @@
 --      │         otherwise → stay                   (Staying)
 --      ├─ hide → hide                               (Staying)
 --      └─ follow, sit, goto, home                   (Base)
--- Hooks here: beforeTree (injuries, a fight starting, running home), onOrder,
--- onAbort and posture, which reset or read the parts' state on the child.
+-- Hooks here: beforeTree (injuries, a fight starting, running home), tone,
+-- onOrder, onAbort and posture, which reset or read the parts' state on the child.
 
 require "COA/domain/bt/BT"
 require "COA/domain/behaviors/Base"
@@ -142,6 +142,13 @@ function CautiousSmart:orderAction(kind)
 end
 
 -- Hooks: his state across the parts --------------------------------------------
+
+-- With zombies on him he keeps quiet, however low his alert still is; and
+-- asleep he says nothing.
+function CautiousSmart:tone(c, w)
+  if c.fight or c.fleeing or c.flight or c.homeActivity == "sleep" then return nil end
+  return Base.tone(self, c, w)
+end
 
 -- Sightings and damage raise his alert, and hardship wears him down.
 CautiousSmart.MOOD_RULES = { sightings = true, damage = true, hardship = true }

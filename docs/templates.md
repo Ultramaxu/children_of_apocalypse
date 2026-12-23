@@ -124,6 +124,35 @@ every tick from what happens, and behaviour reads it. Rules are per template.
   For now it never recovers.
 - **Hope**: shown, fixed for now; its rules come later.
 
+## What he notices, and his tone (every child)
+
+He notices things about the player and himself (`COA/domain/Senses.lua`; each
+sense is a file in `COA/domain/senses/`):
+
+- **the player armed**: a weapon in hand that he does not know, or has not
+  seen for `weaponFamiliarMs`. The game counts pens and spoons as weapons, so
+  it must do `weaponMinDamage`;
+- **the player's clothes**: something put on, or a hat, mask or bag taken off.
+  Never underwear, nor the player undressing;
+- **his own things**: what the player gave, took, put on him or took off him.
+
+For the first two he must see the player: a clear line, the same floor,
+within `noticeTiles`. What changed out of his sight he notices when he sees
+them again.
+
+His alert (or the game's panic, if higher) decides whether he remarks on it,
+and how. It gives a **tone** (`Base:tone`): calm, uneasy (25+), scared (50+),
+panicked (80+). `reactions` has, for each sense, the chance of a remark in each
+tone. No chance in this tone: he waits until he is calmer, and lets it go when
+it is old news (`keepMs`). `cooldownMs` keeps remarks apart (the
+mind's budget for them is its own, apart from urgent things'). cautious_smart has no tone (no remarks)
+in a fight, fleeing, bolting or asleep: his alert rises slowly, so it can
+still be low then.
+
+The mind hears it with the tone in words; without one, he says a line of
+`<line>_<tone>`. A new sense is a file, a line in `Senses.LIST`, a reaction in
+`Base.config`, its lines, and its event (docs/protocol.md).
+
 ## Places
 
 Every child goes **home** when told: he walks to home's spot, then stays

@@ -102,6 +102,8 @@
       "properties": {
         "events_this_hour": {"type": "integer"},
         "events_per_game_hour": {"type": "integer"},
+        "remarks_this_hour": {"type": "integer"},
+        "remarks_per_game_hour": {"type": "integer"},
         "calls_today": {"type": "integer"},
         "calls_per_day": {"type": "integer"},
         "cost_today_usd": {"type": "number"},

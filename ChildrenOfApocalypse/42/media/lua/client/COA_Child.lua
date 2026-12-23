@@ -221,6 +221,7 @@ function C.status()
   end)
   pcall(function() -- home life: what he is doing, the house rules, the ones he broke unseen
     status.carrying = C.carrying()
+    status.player_look = service:playerLook() -- as he last saw them
     status.home_activity = service:homeActivity()
     local o = service:obedience() -- how willing he is to go along, 0..100 (none: the basic child)
     if o then status.willingness = math.floor(math.max(0, math.min(1, o)) * 100 + 0.5) end
@@ -284,8 +285,8 @@ function C.statusLines()
     lines[#lines + 1] = string.format("posture %s   gait %s", tostring(i.posture), tostring(i.gait))
     local m = service:mood()
     lines[#lines + 1] = string.format("health %.2f   state %s", npc:getHealth(), npc:getActionStateName())
-    lines[#lines + 1] = string.format("alert %.1f   hope %d   hardship %.1f min (x%.2f)",
-      m.alert, m.hope, m.hardshipMs / 60000, m.efficiency)
+    lines[#lines + 1] = string.format("alert %.1f (%s)   hope %d   hardship %.1f min (x%.2f)",
+      m.alert, service.senses.tone or "busy", m.hope, m.hardshipMs / 60000, m.efficiency)
   end
   if C.lastError then lines[#lines + 1] = "ERROR " .. C.lastError end
   return lines

@@ -62,6 +62,14 @@
       "then": {"properties": {"data": {"$ref": "#/$defs/belongings"}}}
     },
     {
+      "if": {"properties": {"type": {"const": "player_armed"}}},
+      "then": {"properties": {"data": {"$ref": "#/$defs/player_armed"}}}
+    },
+    {
+      "if": {"properties": {"type": {"const": "player_outfit"}}},
+      "then": {"properties": {"data": {"$ref": "#/$defs/player_outfit"}}}
+    },
+    {
       "if": {"properties": {"type": {"const": "encounter_over"}}},
       "then": {"properties": {"data": {"$ref": "#/$defs/encounter_over"}}}
     },
@@ -127,6 +135,11 @@
         "world_hours": {"$ref": "#/$defs/measure"},
         "places": {"$ref": "#/$defs/places"},
         "carrying": {"$ref": "#/$defs/carrying"},
+        "player_look": {
+          "description": "The player as the child last saw them; left out before that.",
+          "type": "object",
+          "properties": {"wearing": {"$ref": "#/$defs/names"}, "holding": {"type": "string"}}
+        },
         "home_activity": {"type": "string"},
         "willingness": {"$ref": "#/$defs/measure"},
         "house_rules": {
@@ -249,7 +262,25 @@
         "given": {"$ref": "#/$defs/names"},
         "taken": {"$ref": "#/$defs/names"},
         "put_on": {"$ref": "#/$defs/names"},
-        "took_off": {"$ref": "#/$defs/names"}
+        "took_off": {"$ref": "#/$defs/names"},
+        "tone": {"$ref": "#/$defs/tone"}
+      }
+    },
+    "tone": {
+      "description": "How the child would say it, from their alert (COA/domain/Senses).",
+      "enum": ["calm", "uneasy", "scared", "panicked"]
+    },
+    "player_armed": {
+      "type": "object",
+      "required": ["weapon", "kind"],
+      "properties": {"weapon": {"type": "string"}, "kind": {"enum": ["gun", "melee"]}, "tone": {"$ref": "#/$defs/tone"}}
+    },
+    "player_outfit": {
+      "type": "object",
+      "properties": {
+        "put_on": {"$ref": "#/$defs/names"},
+        "took_off": {"$ref": "#/$defs/names"},
+        "tone": {"$ref": "#/$defs/tone"}
       }
     },
     "encounter_over": {

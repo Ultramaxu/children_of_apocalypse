@@ -1,10 +1,10 @@
 """TalkingMind: events that wake him, and the budget that keeps them in check."""
 from coa_sidecar.budget import Budget, InMemoryBudgetStore, Limits
-from coa_sidecar.minds import TIRED_LINE, Command, TalkingMind
+from coa_sidecar.minds import IF_YOU_LIKE, TIRED_LINE, TONES, WAKEUPS, Command, TalkingMind
 from fakes import event
 from test_talking_mind import FakeLLM, said, talks
 
-LIMITS = Limits(events_per_game_hour=2, calls_per_day=5)
+LIMITS = Limits(events_per_game_hour=2, remarks_per_game_hour=1, calls_per_day=5)
 
 
 def mind(llm, limits=LIMITS):
@@ -134,7 +134,69 @@ def test_things_taken():
 def test_belongings_over_the_budget_nothing_is_said():
     llm = FakeLLM(SAYS, SAYS)
     m = mind(llm)
-    m.handle(wake("player_hurt", hours=10.0))
-    m.handle(wake("child_hurt", hours=10.1))
+    m.handle(wake("player_armed", {"weapon": "Axe"}, hours=10.0))
     assert m.handle(wake("belongings", {"given": ["Hat"], "put_on": ["Hat"]}, hours=10.2)) == []
-    assert len(talks(llm)) == 2
+    assert len(talks(llm)) == 1
+
+
+def noticed(kind, data):
+    """What the model is told of something he noticed."""
+    llm = FakeLLM(SAYS)
+    m = mind(llm)
+    m.handle(wake(kind, data))
+    return talks(llm)[0].turns[-1].text.split("<event>")[1].split("</event>")[0], m
+
+
+def test_the_player_armed_is_told_with_the_tone_of_his_alert():
+    text, m = noticed("player_armed", {"weapon": "Axe", "kind": "melee", "tone": "uneasy"})
+    assert text == ("You see that Bob has a weapon in hand: Axe. " + IF_YOU_LIKE + " " + TONES["uneasy"])
+    assert TONES["uneasy"] not in m.memory.transcript[0].text, "how he felt about it is not what happened"
+
+
+def test_a_gun_is_told_as_one():
+    text, _ = noticed("player_armed", {"weapon": "M9", "kind": "gun", "tone": "calm"})
+    assert text == "You see that Bob has a weapon in hand: M9 (a gun). " + IF_YOU_LIKE + " " + TONES["calm"]
+
+
+def test_the_players_new_clothes():
+    text, _ = noticed("player_outfit", {"put_on": ["Hat", "Coat"], "took_off": ["Gas Mask"]})
+    assert text == ("You see that Bob looks different: they have put on: Hat, Coat; they have taken off: Gas Mask. "
+                    + IF_YOU_LIKE)
+    text, _ = noticed("player_outfit", {"put_on": {}, "took_off": ["Hat"]})
+    assert text == "You see that Bob looks different: they have taken off: Hat. " + IF_YOU_LIKE
+
+
+def test_a_tone_this_side_does_not_know_is_left_out():
+    text, _ = noticed("belongings", {"given": ["Hat"], "tone": "smug"})
+    assert text == "Bob has just given you: Hat."
+
+
+REMARKS = {"belongings": {"given": ["Hat"]}, "player_armed": {"weapon": "Axe"}, "player_outfit": {"put_on": ["Hat"]}}
+
+
+def test_what_he_notices_is_a_remark_with_a_budget_of_its_own():
+    for kind, data in REMARKS.items():
+        llm = FakeLLM(*[SAYS] * 3)
+        m = mind(llm)
+        m.handle(wake(kind, data))
+        status = m.budget.status(10.0)
+        assert (status["remarks_this_hour"], status["events_this_hour"]) == (1, 0), kind
+        assert not any(c.action == "say" for c in m.handle(wake(kind, data))), "over the remarks' cap"
+        assert len(talks(llm)) == 1
+        m.handle(wake("child_hurt"))
+        assert len(talks(llm)) == 2, "urgent things still reach the mind"
+
+
+def test_every_other_wakeup_is_an_urgent_event():
+    assert {kind for kind, w in WAKEUPS.items() if w.kind == "remark"} == set(REMARKS)
+    assert {w.kind for w in WAKEUPS.values()} == {"event", "remark"}
+
+
+def test_over_the_budget_his_own_line_has_the_tone():
+    llm = FakeLLM()
+    m = mind(llm, Limits(events_per_game_hour=9, remarks_per_game_hour=0, calls_per_day=5))
+    assert m.handle(wake("player_armed", {"weapon": "Axe", "kind": "melee", "tone": "scared"})) == [
+        Command("say_line", {"key": "playerArmed_scared", "vars": {"weapon": "Axe"}})]
+    assert m.handle(wake("player_outfit", {"put_on": ["Hat"], "tone": "calm"})) == [
+        Command("say_line", {"key": "playerOutfit_calm", "vars": {}})]
+    assert m.handle(wake("belongings", {"given": ["Hat"], "tone": "calm"})) == []

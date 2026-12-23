@@ -89,7 +89,7 @@ def everything_the_mind_sends():
                      {"session": "g1", "events": [{**hello, "id": 3}, {**said, "id": 4}]},
                      {"session": "g1", "events": [event(5 + i, kind, WAKEUP_DATA[kind]) for i, kind in enumerate(WAKEUPS)]},
                      {"session": "g1", "events": [event(50, "hello", {"child": {"present": False}, "context": {"save_id": "unreadable"}})]}])
-    budget = Budget(Limits(events_per_game_hour=0, calls_per_day=10), store=InMemoryBudgetStore(), today=lambda: "2026-12-20")
+    budget = Budget(Limits(events_per_game_hour=0, remarks_per_game_hour=0, calls_per_day=10), store=InMemoryBudgetStore(), today=lambda: "2026-12-20")
     mind = TalkingMind(FakeLLM((CALLS, "", "done")), persona="Your name is {child_name}.", log=lambda line: None, budget=budget,
                        memory=Unreadable())
     runner = Runner(GameLink(http, session="side1", clock_ms=lambda: 0), mind, log=lambda line: None)

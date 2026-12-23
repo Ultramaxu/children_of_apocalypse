@@ -57,6 +57,8 @@ media/lua/shared/COA/domain/   the child's decisions: orders + world snapshot ->
   HouseRules.lua, Places.lua,  what he knows: house rules, places, what wakes
   Wakeups.lua, Mood.lua        the mind, his mood
   Belongings.lua               what he wears and carries: slots, bag, load, news
+  Senses.lua, senses/          what he notices (you armed, your clothes, what you gave
+                               him), and whether his alert lets him remark on it
   Templates.lua                templates by name
 media/lua/shared/COA/app/      ChildService: wires the domain to its ports;
                                Notices: what the player is told when loading or saving fails
@@ -317,8 +319,9 @@ later, and he still remembers both, and acts on them.
       body: lying on a bed, the reading animation (he sits for both)
 - [x] **Budget:** a cap on LLM calls per in-game hour and per real-time day,
       shown in a debug panel with the cost so far (`coa_sidecar/budget.py`:
-      4 calls he starts himself per game hour, 300 calls in all per day,
-      `--events-per-hour`, `--calls-per-day`; over it he says his own lines)
+      per game hour 4 calls he starts himself on urgent things and 2 on what
+      he notices, 300 calls in all per day, `--events-per-hour`,
+      `--remarks-per-hour`, `--calls-per-day`; over it he says his own lines)
 
 ### Phase 6: The look (Blender, can run in parallel)
 

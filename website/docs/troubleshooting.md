@@ -27,7 +27,7 @@ title: Troubleshooting
 | The sidecar says `game not reachable` | The game is not running, not in a save yet, or the Java half did not load (above). It keeps retrying. |
 | He answers "Huh?" to everything | The mind is offline: start the sidecar. The debug panel says `mind: online` once it is connected. |
 | "I'm so tired... Can we talk tomorrow?" | The day's LLM budget is spent (`budget:` lines in the sidecar's log). Raise `--calls-per-day`, or wait for tomorrow. |
-| He reacts with his own short lines, not his words, while the sidecar runs | The events budget for this game hour is spent. Raise `--events-per-hour`. |
+| He reacts with his own short lines, not his words, while the sidecar runs | The budget for this game hour is spent. Raise `--events-per-hour` (urgent things) or `--remarks-per-hour` (what he notices). |
 | He does not know the place you mean | He picks from the building you are in, recent buildings, and your map notes: put a map note on it. |
 | A reply never came | Look for `command_dropped` in the sidecar's log: a command that waited over 10 seconds while the game ran is dropped. (Time in the pause menu does not count.) |
 | A box: "Theo's memories can't be read" (or Maya's), and the child forgot everything | The save's `memory.json` is damaged, or from a newer sidecar (then update it). console.txt and the sidecar's window say what does not fit; repair it, then restart the sidecar. The file is left alone, so the memories come back once it can be read, but what you talk about meanwhile is not kept. |

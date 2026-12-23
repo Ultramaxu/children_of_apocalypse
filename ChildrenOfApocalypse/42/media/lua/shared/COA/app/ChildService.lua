@@ -20,8 +20,11 @@
 --           zombies_many, player_hurt, child_hurt, player_back; sent only
 --           while a mind is online), broke_rule { id, rule, activity, caught }
 --           (seen breaking a house rule; with no mind online he says a line),
---           belongings { given?, taken?, put_on?, took_off? } (what the
---           player gave him, took, put on him or took off him; COA/domain/Belongings),
+--           what he notices, when his alert lets him remark on it, each with
+--           the tone (COA/domain/Senses): player_armed { weapon, kind, tone },
+--           player_outfit { put_on?, took_off?, tone } (with no mind online he
+--           says a line), belongings { given?, taken?, put_on?, took_off?, tone }
+--           (what the player gave him, took, put on him or took off him),
 --           encounter_over { seconds, zombies } (safe again after zombies; with
 --           no mind online he may remark on it himself)
 --   mind:  online() -> bool  (optional) is a mind there to react? If not, he
@@ -34,14 +37,14 @@ require "COA/domain/Places"
 require "COA/domain/Wakeups"
 require "COA/domain/HouseRules"
 require "COA/domain/ChildBody"
-require "COA/domain/Belongings"
+require "COA/domain/Senses"
 local Child = COA.Domain.Child -- by global: PZ's require may not return the module
 local Lines = COA.Domain.Lines
 local ChildBody = COA.Domain.ChildBody
 local Places = COA.Domain.Places
 local Wakeups = COA.Domain.Wakeups
 local HouseRules = COA.Domain.HouseRules
-local Belongings = COA.Domain.Belongings
+local Senses = COA.Domain.Senses
 
 COA.App = COA.App or {}
 
@@ -75,8 +78,7 @@ end
 function ChildService:startAfresh()
   self.insideAreas = nil  -- the areas to avoid he is in (names, lower case); nil: not looked yet
   self.wakeups = Wakeups.new()
-  self.belongingsNews = Belongings.newNews()
-  self.belongingsAt = nil -- when they last changed (the tick after); nil: just now
+  self.senses = Senses.new()
   self.secretList = {}    -- rules he broke unseen (this game session), for the mind
 end
 
@@ -157,22 +159,29 @@ function ChildService:eatNow(kind, id)
 end
 
 -- The player changed what he has on him: what = "given" | "taken" | "put_on" |
--- "took_off", item = { id, name }. Told once they are done (tellBelongings).
+-- "took_off", item = { id, name }. Told once they are done (checkSenses).
 function ChildService:belongingsChanged(what, item)
-  Belongings.note(self.belongingsNews, what, item)
-  self.belongingsAt = nil
+  Senses.belongingsChanged(self.senses, what, item)
 end
 
--- What the player gave him, took and so on, once nothing changed for a
--- while: the mind hears of it, and may say something. With none online,
--- nothing is said.
-function ChildService:tellBelongings(now)
-  if #self.belongingsNews == 0 then return end
-  self.belongingsAt = self.belongingsAt or now
-  if now - self.belongingsAt < Belongings.config.quietMs then return end
-  local event = Belongings.eventOf(self.belongingsNews)
-  self.belongingsNews = Belongings.newNews()
-  if event and self.mind.online() then self.events:emit("belongings", event) end
+-- How the player looked when he last saw them, for the mind, or nil (Senses.playerLook).
+function ChildService:playerLook()
+  return Senses.playerLook(self.senses)
+end
+
+-- Has he noticed something that, as alert as he is, he remarks on? Tell the
+-- mind, or, with none online, say a line, if he has one for it.
+function ChildService:checkSenses(snap)
+  local remark = Senses.check(self.senses, snap, self.child)
+  if not remark then return end
+  if self.mind.online() then
+    self.events:emit(remark.type, remark.data)
+  elseif remark.line then
+    self:sayLine(remark.line, remark.data)
+  else
+    return
+  end
+  self.senses.spokeAt = snap.now
 end
 
 -- His obedience (0..1), or nil (Child:obedience).
@@ -338,7 +347,7 @@ function ChildService:tick()
   snap.home = home and self.world.homeLayout and self.world:homeLayout(home) or nil
   self:checkAreas(snap)
   self:checkWakeups(snap)
-  self:tellBelongings(snap.now)
+  self:checkSenses(snap)
   self.lastIntent = self.child:decide(snap)
   self:passNews(snap)
   self.body:apply(self.lastIntent)

@@ -18,7 +18,7 @@
 --   function Mine:posture(c, w) ... end     -- may call Base.posture(self, c, w)
 -- Hooks: buildTree, follow, stay, sit, hide, goto (the order actions),
 -- onAbort (an order action was interrupted), posture, windowDecision,
--- onOrder, decide, beforeTree, MOOD_RULES / updateMood (COA/domain/Mood). A behaviour keeps no state of its own: the state lives on
+-- onOrder, decide, beforeTree, tone, MOOD_RULES / updateMood (COA/domain/Mood). A behaviour keeps no state of its own: the state lives on
 -- the child (c), so one behaviour serves any number of children.
 --
 -- The snapshot (w) and intent formats are described in COA/domain/Child.lua.
@@ -65,6 +65,22 @@ Base.config = {
   absenceTiles = 40,        -- the player farther than this...
   absenceHours = 2,         -- ...for this many game hours is a long time away...
   backTiles = 10,           -- ...until they are this close again
+  -- His alert as a tone (Base:tone): calm below toneUneasy, then...
+  toneUneasy = 15,
+  toneScared = 50,
+  tonePanicked = 80,
+  -- What he notices, and when he remarks on it (COA/domain/Senses)
+  noticeTiles = 10,         -- he sees how the player looks from this close
+  weaponMinDamage = 0.6,    -- a weapon does this much (a pen: 0.1, a knife: 0.6 and up, an axe: 1.5)
+  weaponFamiliarMs = 1800000, -- a weapon is news again when he has not seen it this long
+  reactions = {
+    belongings = { quietMs = 3000, cooldownMs = 0, keepMs = 300000,
+                   chance = { calm = 1, uneasy = 1 } },
+    player_armed = { quietMs = 2000, cooldownMs = 90000, keepMs = 60000,
+                     chance = { calm = 0.6, uneasy = 0.8, scared = 0.3 } },
+    player_outfit = { quietMs = 4000, cooldownMs = 90000, keepMs = 60000,
+                      chance = { calm = 0.7, uneasy = 0.3 } },
+  },
 }
 
 -- What he says, by moment: a line or a list to pick from (COA/domain/Lines).
@@ -84,6 +100,12 @@ Base.LINES = {
   noDrink = { "I don't have anything to drink.", "I've got nothing to drink." },
   rotten = { "Ew, it's gone bad.", "I'm not eating that, it's rotten." },
   caught = { "I wasn't doing anything!", "Uh... it's not what it looks like.", "Just five more minutes?" },
+  -- What he notices, by tone, when no mind answers (COA/domain/Senses)
+  playerArmed_calm = { "Whoa. Where'd you get that?", "Do you know how to use that?", "{weapon}. Cool." },
+  playerArmed_uneasy = { "Are we going to need that?", "Is something out there?" },
+  playerArmed_scared = { "Stay close to me, okay?", "Please don't miss." },
+  playerOutfit_calm = { "You look different.", "Did you change?", "That looks kind of funny on you." },
+  playerOutfit_uneasy = { "Oh. It's just you.", "I almost didn't recognize you." },
 }
 
 -- A new behaviour based on this one: spec = { name, config, LINES, ... }.
@@ -125,6 +147,15 @@ end
 
 function Base:isPanicked(c, w)
   return self:panic(c, w) >= c.cfg.panicThreshold
+end
+
+-- His alert as a tone of voice, for what he remarks on (COA/domain/Senses):
+-- "calm" | "uneasy" | "scared" | "panicked"; nil: busy, no remarks now.
+function Base:tone(c, w)
+  local alert, cfg = self:panic(c, w), c.cfg
+  if alert >= cfg.tonePanicked then return "panicked" end
+  if alert >= cfg.toneScared then return "scared" end
+  return alert >= cfg.toneUneasy and "uneasy" or "calm"
 end
 
 -- Before the tree each tick, after the mood: react to what just happened

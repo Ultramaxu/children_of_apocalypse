@@ -26,7 +26,6 @@ local Belongings = {}
 
 Belongings.config = {
   maxLoad = 8,     -- what a child can carry, worn clothes and bag included
-  quietMs = 3000,  -- the mind hears of what you gave and took once you stop this long
   listMax = 12,    -- names in one list for the mind, at most
 }
 
@@ -94,6 +93,7 @@ end
 local function plain(location)
   return (string.lower(tostring(location)):gsub("^.*:", ""))
 end
+Belongings.plain = plain
 
 -- The slot of a body location ("base:hat" or "Hat"), or nil for a wound and such.
 function Belongings.slotOf(location)
@@ -275,6 +275,7 @@ local function counted(names)
   if #order > max then out[#out + 1] = "and " .. (#order - max) .. " more" end
   return out
 end
+Belongings.counted = counted
 
 -- For the mind: { wearing, food, drink, other = names, bag = name | nil }.
 function Belongings.forMind(things)
