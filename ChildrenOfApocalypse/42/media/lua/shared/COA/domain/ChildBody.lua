@@ -5,11 +5,11 @@
 -- drawn. A bone's scale carries everything attached to it, so body, clothes,
 -- hair and what he or she holds shrink together, with every animation.
 --
--- Looks: until there is a child's mesh of our own, both wear the game's male
+-- Looks: until there is a child's mesh of our own, both have the game's male
 -- body, the flat-chested one: the female body has a grown woman's figure. A
--- daughter's skin, hair, voice and name make her a girl. Both start out in
--- loose clothes with their own mesh (hoodie, jeans), which hide the adult
--- muscles.
+-- daughter has that body with the female head (tools/make_girl_body.py). Both
+-- start out in loose clothes with their own mesh (hoodie, jeans), which hide
+-- the adult muscles.
 --
 -- Takes effect: size when the body is spawned or loaded, looks when spawned.
 
@@ -31,6 +31,7 @@ local ChildBody = {
 
   -- hair: styles of the male body (media/hairStyles/hairStyles.xml), one picked.
   -- skin: textures in media/textures/Body, %d a skin tone, 1..skinTones.
+  -- mesh: a body mesh in media/models_X, without .x (none: the game's male body).
   -- clothes: for each piece, items to pick one from.
   looks = {
     boy = {
@@ -43,6 +44,7 @@ local ChildBody = {
     girl = {
       hair = { "PonyTail", "PonyTailBraids", "LongBraids", "Braids", "CentrePartingLong" },
       skin = "FemaleBody0%d",
+      mesh = "Skinned/COA/GirlBody", -- made for the FemaleBody skins
       voice = "VoiceFemale",
       clothes = { { "Base.Boxers_White" }, { "Base.Socks_Ankle" }, { "Base.Tshirt_DefaultTEXTURE_TINT" },
                   TROUSERS, TOPS, TRAINERS },

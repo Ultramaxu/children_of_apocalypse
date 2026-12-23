@@ -5,6 +5,8 @@ mind is an LLM. You talk to them in your own words ("This will be our home
 now", "Best stay clear of the mall"), and they understand, remember, and act.
 
 Written from scratch. It shares no code or assets with other NPC mods.
+The daughter's body mesh (`GirlBody.x`) is made from the game's own two bodies
+by `tools/make_girl_body.py`, until there is a child's mesh of our own.
 
 **How to install and play:** the docs site in [`website/`](website/) (`cd website && npm install && npm start`).
 

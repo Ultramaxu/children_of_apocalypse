@@ -39,6 +39,14 @@ describe("a son or a daughter", function()
       truthy(look.skin, "skin")
     end)
 
+    it("a " .. sex .. "'s own body mesh, if there is one, comes with the mod", function()
+      if not look.mesh then return end -- the game's own male body
+      local path = "ChildrenOfApocalypse/42/media/models_X/" .. look.mesh .. ".x"
+      local file = io.open(path)
+      truthy(file, path)
+      file:close()
+    end)
+
     it("a " .. sex .. " always starts out dressed", function()
       truthy(#look.clothes > 0, "clothes")
       for i, options in ipairs(look.clothes) do truthy(#options > 0, "piece " .. i .. " has an option") end

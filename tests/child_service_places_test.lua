@@ -22,6 +22,7 @@ local function setup(o)
   function store:loadMood() return nil end
   function store:saveMood() end
   function store:saveSex() end
+  function store:loadSex() end
   function store:loadPlaces() return self.places end
   function store:savePlaces(p) self.places = p; self.placeSaves = self.placeSaves + 1 end
   local events = { list = {} }

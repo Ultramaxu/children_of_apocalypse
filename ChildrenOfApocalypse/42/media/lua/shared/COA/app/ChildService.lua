@@ -7,11 +7,11 @@
 --   world: snapshot()                          -> WorldPort snapshot (see Child.lua)
 --          homeLayout(home) -> layout | nil    (optional) his home's rooms, windows,
 --                                              seats, beds and TVs (Child.lua)
---   body:  exists(), spawnNearPlayer(sex) -> bool, adoptLoaded() -> bool, despawn(),
+--   body:  exists(), spawnNearPlayer(sex) -> bool, adoptLoaded(sex) -> bool, despawn(),
 --          release() (he died: let go of the body), apply(intent), say(text)
 --   store: loadOrders() -> orders | nil, saveOrders(orders),
 --          loadMood() -> mood | nil, saveMood(mood | nil),
---          saveSex("boy" | "girl")  (COA/domain/ChildBody)
+--          loadSex() -> sex | nil, saveSex("boy" | "girl")  (COA/domain/ChildBody)
 --          loadPlaces() -> places | nil, savePlaces(places)  (COA/domain/Places)
 --          loadHouseRules() -> rules | nil, saveHouseRules(rules)  (COA/domain/HouseRules)
 --   events: emit(type, data)  (optional) what happens to him, for the mind:
@@ -258,7 +258,7 @@ end
 
 -- A body came back from the save: give it its saved orders.
 function ChildService:adoptLoaded()
-  if not self.body:adoptLoaded() then return false end
+  if not self.body:adoptLoaded(ChildBody.sexOr(self.store:loadSex())) then return false end
   self.child = self:newChild(self.store:loadOrders(), self.store:loadMood())
   self.savedOrders = self.child:orders()
   self.log("back from the save, orders " .. tostring(self.savedOrders.kind))

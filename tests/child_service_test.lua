@@ -30,8 +30,9 @@ local function fakeBody(o)
     self.present, self.sex = true, sex
     return true
   end
-  function b:adoptLoaded()
+  function b:adoptLoaded(sex)
     table.insert(self.calls, "adopt")
+    self.sex = sex
     if self.loaded then self.present = true end
     return self.loaded
   end
@@ -49,6 +50,7 @@ local function fakeStore(saved, mood)
   function s:loadMood() return self.mood end
   function s:saveMood(m) self.mood = m end
   function s:saveSex(sex) self.sex = sex end
+  function s:loadSex() return self.sex end
   return s
 end
 
@@ -134,6 +136,20 @@ describe("ChildService", function()
     truthy(s:adoptLoaded(), "adopted")
     s:tick()
     eq(p.body.applied[1].posture, "crouch")
+  end)
+
+  it("gives a loaded body the look of the child that was saved", function()
+    local store = fakeStore()
+    store:saveSex("girl")
+    local s, p = service({ store = store, body = fakeBody({ loaded = true }) })
+    s:adoptLoaded()
+    eq(p.body.sex, "girl")
+  end)
+
+  it("takes a loaded child from before the choice for the default", function()
+    local s, p = service({ body = fakeBody({ loaded = true }) })
+    s:adoptLoaded()
+    eq(p.body.sex, require("COA/domain/ChildBody").DEFAULT_SEX)
   end)
 
   it("reports false when there is no body to adopt", function()

@@ -57,6 +57,7 @@ describe("PZStore: versioned records in ModData", function()
     local saveId = s:identity().saveId
     s:saveSex("girl")
     eq(s:identity().sex, "girl")
+    eq(s:loadSex(), "girl")
     eq(s:identity().saveId, saveId, "the same save")
   end)
 

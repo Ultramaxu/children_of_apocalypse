@@ -34,8 +34,8 @@ is a new child, with her own name and memories; his are kept aside.
 ## How your child looks
 
 Child-sized, with clothes that fit, and never a beard. Until the mod has a
-child's model of its own, sons and daughters share the game's male body;
-skin, hair and voice differ. Size, hair and clothes are
+child's model of its own, sons and daughters share the game's male body.
+A daughter has a female face on it, and her own skin, hair and voice. Size, hair and clothes are
 [settings](tuning.md#the-body-childbodylua).
 
 ## His personality: templates

@@ -23,6 +23,7 @@ local function setup(o)
   function store:loadMood() return nil end
   function store:saveMood() end
   function store:saveSex() end
+  function store:loadSex() end
   local events = { list = {} }
   function events:emit(type, data) table.insert(self.list, { type = type, data = data }) end
   local s = ChildService.new({ world = world, body = body, store = store, events = events, log = function() end,

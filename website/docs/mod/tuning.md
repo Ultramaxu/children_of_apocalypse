@@ -63,7 +63,7 @@ In `shared/COA/domain/ChildBody.lua`.
 | `enabled` | `true` | Child-sized; `false` draws an adult-sized child. |
 | `size` | 0.78 | The whole body next to an adult's, clothes included. |
 | `bones` | `Bip01_Head` 1.15 | Extra scale by bone, with all that is attached to it. |
-| `looks` | `boy`, `girl` | Hair styles, skin, voice and starting clothes for each; one of each list is picked. |
+| `looks` | `boy`, `girl` | Hair styles, skin, voice, starting clothes and body mesh (`mesh`, optional) for each; one of each list is picked. |
 
 Size applies when a child is spawned or loaded; looks when spawned.
 

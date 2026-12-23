@@ -96,6 +96,20 @@ public class Patches {
         }
     }
 
+    /** A body mesh of our own (BodyMeshes) for the NPCs that were given one. */
+    @Patch(className = "zombie.core.skinnedmodel.ModelManager", methodName = "getBodyModel")
+    public static class OwnBodyMesh {
+        @Patch.OnExit
+        public static void exit(@Patch.Argument(0) zombie.characters.IsoGameCharacter character,
+                @Patch.Return(readOnly = false) zombie.core.skinnedmodel.model.Model model) {
+            try {
+                model = BodyMeshes.of(character).orElse(model);
+            } catch (Throwable t) {
+                Patches.adviceError("OwnBodyMesh", t);
+            }
+        }
+    }
+
     /** Beards (and hair) grow over time on local players; our children's do not. */
     @Patch(className = "zombie.characters.IsoGameCharacter", methodName = "updateBeardAndHair")
     public static class NoBeardGrowth {

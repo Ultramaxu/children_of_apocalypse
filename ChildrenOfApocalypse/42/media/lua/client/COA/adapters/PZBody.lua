@@ -85,6 +85,14 @@ local function giveProportions(self, npc)
   end
 end
 
+-- The look's own body mesh; without one (or without Java), the game's male body.
+-- Callers reset the model afterwards.
+local function giveMesh(self, npc, look)
+  if look.mesh and coaNpcSetBodyMesh and not coaNpcSetBodyMesh(npc, look.mesh) then
+    self.log("body mesh not loaded, see console.txt: " .. look.mesh)
+  end
+end
+
 function PZBody:take(npc)
   npc:setNpc(true)
   npc:setSceneCulled(false)
@@ -130,23 +138,24 @@ function PZBody:spawnNearPlayer(sex)
   local sq = self:freeSquareNear(psq) or psq
   local npc = IsoPlayer.new(getCell(), describeChild(look), sq:getX(), sq:getY(), sq:getZ())
   self:take(npc)
+  giveMesh(self, npc, look)
   dress(self, npc, look)
   self.log(string.format("spawned a %s, %s at %d,%d,%d", sex, tostring(npc), sq:getX(), sq:getY(), sq:getZ()))
   return true
 end
 
 -- A body NpcStore rebuilt from the save (the first registered NPC).
-function PZBody:adoptLoaded()
+-- sex: "boy" | "girl", as saved.
+function PZBody:adoptLoaded(sex)
   if self.body or not coaNpcGet then return self.body ~= nil end
   local npc = coaNpcGet(0)
   if not npc then return false end
   self.body = npc
   forgetState(self)
   giveProportions(self, npc)
-  if npc:getHumanVisual():getBeardModel() ~= "" then -- a child from before looks
-    npc:getHumanVisual():setBeardModel("")
-    npc:resetModel()
-  end
+  giveMesh(self, npc, COA.Domain.ChildBody.looks[sex])
+  npc:getHumanVisual():setBeardModel("") -- a child from before looks may have one
+  npc:resetModel()
   return true
 end
 

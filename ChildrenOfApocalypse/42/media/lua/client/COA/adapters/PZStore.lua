@@ -120,6 +120,9 @@ function PZStore:identity()
   return id
 end
 
+-- nil: none was spawned yet, or before there was a choice.
+function PZStore:loadSex() return self:identity().sex end
+
 -- A son ("boy") or a daughter ("girl"). Another child does not keep the name.
 function PZStore:saveSex(sex)
   local id = self:identity()
