@@ -50,7 +50,10 @@ public class NpcStore {
         return ZomboidFileSystem.instance.getFileInCurrentSave(name);
     }
 
-    /** Lua OnSave: write every living registered NPC. Returns how many, -1 when not saved. */
+    /**
+     * Lua OnSave: write every living registered NPC. Returns how many bodies
+     * are in the file, -1 when one of them, or the file, could not be saved.
+     */
     @LuaMethod(name = "coaNpcSaveAll", global = true)
     public static int saveAll() {
         if (refused) {
@@ -59,11 +62,13 @@ public class NpcStore {
         }
         // First in the file is placed last: a child who is here now stays the one adopted.
         List<NpcFile.Body> bodies = new ArrayList<>(kept.unbuilt());
+        boolean allSaved = true;
         IsoCell world = IsoWorld.instance.getCell();
         for (IsoPlayer npc : Npcs.all) {
             if (npc.isDead() || !world.getObjectList().contains(npc)) continue;
             Optional<NpcFile.Body> saved = saveOne(npc).map(blob ->
                     new NpcFile.Body(npc.getX(), npc.getY(), npc.getZ(), IsoWorld.getWorldVersion(), blob));
+            allSaved &= saved.isPresent();
             kept.latest(npc, saved).ifPresent(bodies::add);
         }
         // NPCs still waiting to be placed must not be lost by this save.
@@ -75,7 +80,7 @@ public class NpcStore {
             Files.writeString(tmp.toPath(), json, StandardCharsets.UTF_8);
             Files.move(tmp.toPath(), f.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
             System.out.println("[COA-Java] saved " + bodies.size() + " NPC(s) to " + f);
-            return bodies.size();
+            return allSaved ? bodies.size() : -1;
         } catch (IOException e) {
             System.out.println("[COA-Java] saving NPCs failed: " + e);
             return -1;
@@ -164,6 +169,18 @@ public class NpcStore {
     @LuaMethod(name = "coaNpcPendingCount", global = true)
     public static int pendingCount() {
         return pending.size();
+    }
+
+    /** How many could not be rebuilt since the game was loaded (they stay in the file). */
+    @LuaMethod(name = "coaNpcUnbuiltCount", global = true)
+    public static int unbuiltCount() {
+        return kept.unbuilt().size();
+    }
+
+    /** Could this save's file not be read? Then it is not written either. */
+    @LuaMethod(name = "coaNpcSavingOff", global = true)
+    public static boolean savingOff() {
+        return refused;
     }
 
     /** The i-th registered NPC (0-based). Returns nil to Lua when there is none: Lua's "nothing". */

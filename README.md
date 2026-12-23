@@ -58,11 +58,13 @@ media/lua/shared/COA/domain/   the child's decisions: orders + world snapshot ->
   Wakeups.lua, Mood.lua        the mind, his mood
   Belongings.lua               what he wears and carries: slots, bag, load, news
   Templates.lua                templates by name
-media/lua/shared/COA/app/      ChildService: wires the domain to its ports
+media/lua/shared/COA/app/      ChildService: wires the domain to its ports;
+                               Notices: what the player is told when loading or saving fails
 media/lua/client/COA/adapters/ Project Zomboid side of the ports:
                                PZWorld (reads the game into a snapshot),
                                PZBody (carries out intents), PZStore (ModData),
-                               PZInventory (his items: reads them, dresses him)
+                               PZInventory (his items: reads them, dresses him),
+                               PZNotice (dialogs and passing texts for the player)
 media/lua/client/COA_Child.lua wiring and game events; COA.Child is the API
 media/lua/client/COA_ChildPanel.lua the player's panel (sidebar button): gauges, orders
 media/lua/client/COA_InventoryWindow.lua, COA_Belongings.lua  the inventory window, and

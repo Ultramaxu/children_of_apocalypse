@@ -7,6 +7,7 @@
 --   spawn("boy" | "girl") despawn() follow() stay() sit() hide() goTo(x, y, z) say(text) nextTemplate()
 
 require "COA/app/ChildService"
+require "COA/app/Notices"
 require "COA/domain/Templates"
 require "COA/domain/Places"
 require "COA/domain/HouseRules"
@@ -14,6 +15,7 @@ require "COA/adapters/PZBody"
 require "COA/adapters/PZWorld"
 require "COA/adapters/PZStore"
 require "COA/adapters/PZInventory"
+require "COA/adapters/PZNotice"
 require "COA/domain/Belongings"
 
 COA = COA or {}
@@ -292,17 +294,41 @@ end
 -- Save and load ---------------------------------------------------------------
 -- The body is saved by Java (NpcStore); the orders by PZStore in ModData.
 
+-- When that goes wrong, the player is told (COA/app/Notices).
+
+local notices = COA.App.Notices.new({
+  box = COA.Adapters.PZNotice.box,
+  hint = COA.Adapters.PZNotice.hint,
+  name = function() return store:identity().name end,
+})
+
+local function tellLoaded()
+  try("notices", function()
+    notices:loaded({
+      java = coaNpcLoadAll ~= nil,
+      savingOff = coaNpcSavingOff ~= nil and coaNpcSavingOff(),
+      unbuilt = coaNpcUnbuiltCount and coaNpcUnbuiltCount() or 0,
+    })
+  end)
+end
+
 Events.OnSave.Add(function()
-  if coaNpcSaveAll then log("saved " .. tostring(coaNpcSaveAll()) .. " body(ies)") end
+  if not coaNpcSaveAll then return end
+  local count = coaNpcSaveAll()
+  log("saved " .. tostring(count) .. " body(ies)")
+  try("notices", function() notices:saved(count) end)
 end)
 
 Events.OnGameStart.Add(function()
+  notices:newGame()
   if not coaNpcLoadAll then
     log("Java half missing: the child cannot be loaded")
+    tellLoaded()
     return
   end
   log("loaded " .. tostring(coaNpcLoadAll()) .. " body(ies), pending " .. tostring(coaNpcPendingCount()))
   try("adopt", function() service:adoptLoaded(); arrived() end)
+  tellLoaded()
 end)
 
 -- Bodies whose square was not loaded at game start: try again each second.
@@ -312,4 +338,5 @@ Events.OnTick.Add(function()
   if getTimestampMs() < nextPendingCheck then return end
   nextPendingCheck = getTimestampMs() + 1000
   if coaNpcPlacePending() > 0 then try("adopt", function() service:adoptLoaded(); arrived() end) end
+  tellLoaded()
 end)
