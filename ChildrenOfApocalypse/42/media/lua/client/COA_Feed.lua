@@ -1,12 +1,15 @@
 -- COA_Feed.lua
 -- Giving the child food and drink: right-click next to him ("Give <name>"), or
 -- Give on the child panel, lists the food and drinks you carry (bags too);
--- the one you pick goes into his inventory. He eats or drinks by himself when
--- hungry or thirsty (COA/domain behaviors Base:needs); the mind hears what
--- you gave him (ChildService:given).
+-- you hand over the one you pick (COA.Belongings.give). He eats or drinks by
+-- himself when hungry or thirsty (COA/domain behaviors Base:needs). The
+-- right-click menu also opens his inventory, where anything can be given
+-- (COA_InventoryWindow).
 
 require "ISUI/ISContextMenu"
 require "COA/adapters/PZWorld"
+require "COA_Belongings"
+require "COA_InventoryWindow"
 
 COA = COA or {}
 
@@ -14,9 +17,6 @@ local F = {}
 COA.Feed = F
 
 F.MAX_ITEMS = 20       -- listed at most
-F.REACH = 3            -- tiles: you hand it over from this close
-
-local function log(msg) print("[COA-Feed] " .. msg) end
 
 local function isFood(item) return instanceof(item, "Food") end
 
@@ -37,27 +37,6 @@ function F.items(player)
   return out
 end
 
-function F.near(player, npc)
-  local dx, dy = player:getX() - npc:getX(), player:getY() - npc:getY()
-  return math.floor(player:getZ()) == math.floor(npc:getZ()) and dx * dx + dy * dy <= F.REACH * F.REACH
-end
-
--- Hand it over: out of your hands and bags, into his inventory.
-function F.give(player, item, kind)
-  local npc = COA.Child.body:npc()
-  if not npc then return end
-  if not F.near(player, npc) then
-    player:Say("I need to be closer.")
-    return
-  end
-  if player:isEquipped(item) then player:removeFromHands(item) end
-  local from = item:getContainer()
-  if from then from:Remove(item) end
-  npc:getInventory():AddItem(item)
-  log("gave " .. item:getDisplayName())
-  COA.Child.given({ kind = kind, name = item:getDisplayName() })
-end
-
 -- The options, under a "Give <name>" entry of context.
 function F.addOptions(context, player)
   local list = F.items(player)
@@ -71,7 +50,7 @@ function F.addOptions(context, player)
   end
   for i = 1, math.min(#list, F.MAX_ITEMS) do
     local e = list[i]
-    sub:addOption(e.item:getDisplayName(), player, function(p) F.give(p, e.item, e.kind) end)
+    sub:addOption(e.item:getDisplayName(), { e.item }, COA.Belongings.give)
   end
 end
 
@@ -94,4 +73,5 @@ Events.OnFillWorldObjectContextMenu.Add(function(playerNum, context, worldObject
     return
   end
   F.addOptions(context, getSpecificPlayer(playerNum))
+  context:addOption(COA.Child.name() .. "'s things", nil, COAInventoryWindow.open)
 end)

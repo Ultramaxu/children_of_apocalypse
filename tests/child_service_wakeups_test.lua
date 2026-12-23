@@ -3,6 +3,7 @@
 -- the mind can ask him for one of his lines (when its budget says no).
 local ChildService = require "COA/app/ChildService"
 local Templates = require "COA/domain/Templates"
+local Belongings = require "COA/domain/Belongings"
 local describe, it, eq, truthy, falsy = T.describe, T.it, T.eq, T.truthy, T.falsy
 
 local CFG = Templates.basic:configFor()
@@ -115,17 +116,73 @@ describe("ChildService: safe again after an encounter", function()
 end)
 
 describe("ChildService: food and drink", function()
-  it("given something, the mind hears what (he may thank you)", function()
+  local APPLE, COAT = { id = 1, name = "Apple" }, { id = 2, name = "Coat" }
+  local QUIET = Belongings.config.quietMs
+
+  it("given something, the mind hears what, once you are done (either child may thank you)", function()
     local s, p = setup({ online = true })
-    s:given({ kind = "food", name = "Crackers" })
-    eq(p.events.list, { { type = "given", data = { kind = "food", name = "Crackers" } } })
+    s:belongingsChanged("given", APPLE)
+    s:tick()
+    p.snap.now = QUIET - 1
+    s:tick()
+    eq(emitted(p, "belongings"), {}, "you may not be done yet")
+    p.snap.now = QUIET
+    s:tick()
+    eq(emitted(p, "belongings"), { { given = { "Apple" } } })
+    p.snap.now = QUIET * 3
+    s:tick()
+    eq(#emitted(p, "belongings"), 1, "told once")
     eq(p.body.said, {})
   end)
 
-  it("given something with no mind online, he thanks you himself", function()
-    local s, p = setup({ online = false })
-    s:given({ kind = "drink", name = "Water Bottle" })
-    eq(p.body.said, { Templates.basic.LINES.thanks[1] })
+  it("several things in a row are one event", function()
+    local s, p = setup({ online = true })
+    s:belongingsChanged("given", APPLE)
+    s:tick()
+    p.snap.now = QUIET - 1
+    s:belongingsChanged("given", COAT)
+    s:belongingsChanged("put_on", COAT)
+    s:tick()
+    p.snap.now = QUIET
+    s:tick()
+    eq(emitted(p, "belongings"), {}, "each change starts the wait again")
+    p.snap.now = 2 * QUIET - 1
+    s:tick()
+    eq(emitted(p, "belongings"), { { given = { "Apple", "Coat" }, put_on = { "Coat" } } })
+  end)
+
+  it("no mind online: nothing is said, those words are the mind's", function()
+    for _, what in ipairs({ "given", "put_on", "taken", "took_off" }) do
+      local s, p = setup({ online = false })
+      s:belongingsChanged(what, COAT)
+      s:tick()
+      p.snap.now = QUIET
+      s:tick()
+      eq(p.body.said, {}, what)
+      eq(emitted(p, "belongings"), {})
+    end
+  end)
+
+  it("undone: the mind does not hear of it", function()
+    local s, p = setup({ online = true })
+    s:belongingsChanged("given", APPLE)
+    s:belongingsChanged("taken", APPLE)
+    s:tick()
+    p.snap.now = 3 * QUIET
+    s:tick()
+    eq(p.body.said, {})
+    eq(emitted(p, "belongings"), {})
+  end)
+
+  it("the child gone: what you gave is no news for the next one", function()
+    local s, p = setup({ online = true })
+    function p.body:despawn() end
+    s:belongingsChanged("given", APPLE)
+    s:despawn()
+    s:tick()
+    p.snap.now = QUIET
+    s:tick()
+    eq(emitted(p, "belongings"), {})
   end)
 
   it("told to eat, he eats on the next tick", function()
@@ -135,6 +192,14 @@ describe("ChildService: food and drink", function()
     s:eatNow("eat")
     s:tick()
     eq(s.lastIntent.consume, { kind = "eat", id = 7, portion = CFG.eatPortion })
+  end)
+
+  it("told to eat that one, that is the one eaten", function()
+    local s, p = setup()
+    p.snap.child.pantry = { foods = { { id = 7, name = "Crackers" }, { id = 8, name = "Apple" } }, drinks = {} }
+    s:eatNow("eat", 8)
+    s:tick()
+    eq(s.lastIntent.consume, { kind = "eat", id = 8, portion = CFG.eatPortion })
   end)
 
   it("no child: telling him to eat does nothing", function()

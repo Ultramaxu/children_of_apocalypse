@@ -466,7 +466,7 @@ end
 -- set, is told (the world adapter reads his pantry again).
 function PZBody:consume(c)
   local npc = self.body
-  local item = npc:getInventory():getItemWithID(c.id) -- nil if it is gone
+  local item = npc:getInventory():getItemWithIDRecursiv(c.id) -- in his bag too; nil if it is gone
   if not item then return end
   if c.kind == "eat" then npc:Eat(item, c.portion) else npc:DrinkFluid(item, c.portion) end
   self.log(c.kind .. ": " .. tostring(item:getDisplayName()))

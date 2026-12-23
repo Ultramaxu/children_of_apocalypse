@@ -54,13 +54,17 @@ media/lua/shared/COA/domain/   the child's decisions: orders + world snapshot ->
                                Obedience (methods mixed into the template)
   HouseRules.lua, Places.lua,  what he knows: house rules, places, what wakes
   Wakeups.lua, Mood.lua        the mind, his mood
+  Belongings.lua               what he wears and carries: slots, bag, load, news
   Templates.lua                templates by name
 media/lua/shared/COA/app/      ChildService: wires the domain to its ports
 media/lua/client/COA/adapters/ Project Zomboid side of the ports:
                                PZWorld (reads the game into a snapshot),
-                               PZBody (carries out intents), PZStore (ModData)
+                               PZBody (carries out intents), PZStore (ModData),
+                               PZInventory (his items: reads them, dresses him)
 media/lua/client/COA_Child.lua wiring and game events; COA.Child is the API
 media/lua/client/COA_ChildPanel.lua the player's panel (sidebar button): gauges, orders
+media/lua/client/COA_InventoryWindow.lua, COA_Belongings.lua  the inventory window, and
+                               giving, taking and dressing
 java/                          what Lua cannot reach (draw, save, input patches)
 tests/                         specs for domain and app, with fake ports
 ```
@@ -214,7 +218,9 @@ later, and he still remembers both, and acts on them.
 
 - [ ] Needs: hunger, thirst, sleep, fear, boredom. Hunger and thirst are the
       game's own; give him food and drink (right-click, or the child panel)
-      and he eats and drinks by himself when he needs to. Sleep, fear and
+      and he eats and drinks by himself when he needs to. An inventory
+      window: change the child's clothes, give a backpack, manage what is in
+      it *(to test in the game)*. Sleep, fear and
       boredom still to do
 - [ ] Events that wake the mind on their own (with limits): the game emits
       an event, the mind reacts with an LLM call (he says something, changes

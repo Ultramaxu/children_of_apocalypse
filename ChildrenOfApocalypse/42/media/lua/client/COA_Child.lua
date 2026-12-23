@@ -13,6 +13,8 @@ require "COA/domain/HouseRules"
 require "COA/adapters/PZBody"
 require "COA/adapters/PZWorld"
 require "COA/adapters/PZStore"
+require "COA/adapters/PZInventory"
+require "COA/domain/Belongings"
 
 COA = COA or {}
 
@@ -27,6 +29,7 @@ local store = COA.Adapters.PZStore.new(log)
 
 local world = COA.Adapters.PZWorld.new(body)
 body.onConsumed = function() world:pantryChanged() end
+local inventory = COA.Adapters.PZInventory.new(body)
 
 local service = COA.App.ChildService.new({
   world = world,
@@ -41,8 +44,21 @@ local service = COA.App.ChildService.new({
   random = function() return ZombRandFloat(0, 1) end,
 })
 
-local C = { service = service, body = body, lastError = nil }
+local C = { service = service, body = body, inventory = inventory, lastError = nil }
 COA.Child = C
+
+-- What the player gives, takes, puts on and takes off (COA_Belongings, and
+-- vanilla's own transfers).
+inventory.onChange = function(what, item)
+  world:pantryChanged()
+  service:belongingsChanged(what, item)
+end
+inventory:watchTransfers()
+
+-- A body is there (new, or back from the save).
+local function arrived()
+  if body:npc() then inventory:limitLoad() end
+end
 
 -- Run fn; if it throws, keep the error for the debug panel and the log.
 local function try(label, fn)
@@ -54,7 +70,7 @@ local function try(label, fn)
   return ok
 end
 
-function C.spawn(sex) try("spawn", function() service:spawn(sex) end) end
+function C.spawn(sex) try("spawn", function() service:spawn(sex); arrived() end) end
 function C.despawn() try("despawn", function() service:despawn() end) end
 function C.follow() try("follow", function() service:order({ kind = "follow" }) end) end
 function C.stay() try("stay", function() service:order({ kind = "stay" }) end) end
@@ -64,21 +80,14 @@ function C.goTo(x, y, z) try("goTo", function() service:order({ kind = "goto", x
 function C.say(text) try("say", function() service:say(text) end) end
 function C.sayLine(key, vars) try("sayLine", function() service:sayLine(key, vars) end) end
 
--- Eat or drink now: "eat" | "drink" (the mind's eat / drink).
-function C.eatNow(kind) try("eatNow", function() service:eatNow(kind) end) end
+-- Eat or drink now: "eat" | "drink" (the mind's eat / drink, or the player's
+-- on the inventory window, who says which: the item's id).
+function C.eatNow(kind, id) try("eatNow", function() service:eatNow(kind, id) end) end
 
--- The player gave him something: { kind = "food" | "drink", name }.
-function C.given(item) try("given", function() service:given(item) end) end
-
--- What he carries to eat and drink, by name, for the mind.
+-- What he wears and carries, by name, for the mind.
 function C.carrying()
-  local npc = body:npc()
-  if not npc then return nil end
-  local p = world:pantry(npc, getTimestampMs())
-  local out = { food = {}, drink = {} }
-  for _, f in ipairs(p.foods) do out.food[#out.food + 1] = f.rotten and (f.name .. " (rotten)") or f.name end
-  for _, d in ipairs(p.drinks) do out.drink[#out.drink + 1] = d.name end
-  return out
+  local things = inventory:things()
+  return things and COA.Domain.Belongings.forMind(things)
 end
 
 -- House rules (the mind's set_house_rule / drop_house_rule). A rule the
@@ -293,7 +302,7 @@ Events.OnGameStart.Add(function()
     return
   end
   log("loaded " .. tostring(coaNpcLoadAll()) .. " body(ies), pending " .. tostring(coaNpcPendingCount()))
-  try("adopt", function() service:adoptLoaded() end)
+  try("adopt", function() service:adoptLoaded(); arrived() end)
 end)
 
 -- Bodies whose square was not loaded at game start: try again each second.
@@ -302,5 +311,5 @@ Events.OnTick.Add(function()
   if not coaNpcPendingCount or coaNpcPendingCount() == 0 then return end
   if getTimestampMs() < nextPendingCheck then return end
   nextPendingCheck = getTimestampMs() + 1000
-  if coaNpcPlacePending() > 0 then try("adopt", function() service:adoptLoaded() end) end
+  if coaNpcPlacePending() > 0 then try("adopt", function() service:adoptLoaded(); arrived() end) end
 end)

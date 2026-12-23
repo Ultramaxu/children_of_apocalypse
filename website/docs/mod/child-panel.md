@@ -27,6 +27,7 @@ opens the **child panel**.
 | **Hide** | He takes cover near where he is and stays hidden. |
 | **Go home** | He walks home and stays there (without a home he says so). |
 | **Set home here** | The building you are standing in becomes his home (a house mark on your map). |
+| **Inventory** | Opens what he wears and carries: change his clothes, give him a backpack, take things back. See [inventory](inventory.md). |
 | **Give...** | Lists the food and drinks you carry; the one you pick goes to him. See [feeding](feeding.md). |
 | **Talk (T)** | Opens the talk box. See [talking](talking.md). |
 | **Chat log** | Shows or hides the conversation. |

@@ -1,5 +1,5 @@
 ---
-sidebar_position: 8
+sidebar_position: 9
 title: What wakes him
 ---
 
@@ -8,7 +8,7 @@ title: What wakes him
 Some things happening in the game are worth a thought of his own: the game
 tells the mind, which may have him say something (an LLM call, within the
 [budget](../sidecar/budget.md)). With the sidecar off, or the budget spent, he
-says a line of his own instead.
+says a line of his own instead, where there is one.
 
 | What happens | When exactly | His own line (no mind) |
 |---|---|---|
@@ -18,7 +18,7 @@ says a line of his own instead.
 | **You come back** | You were more than 40 tiles away for 2+ game hours, and come within 10. | "You came back!" |
 | **Safe again** | A fight or a flight from zombies is over. | "Is it over?" (half the time) |
 | **An area to avoid** | He comes into one (once per visit). | "We said we'd stay away from the mall." |
-| **You gave him something** | Food or drink. | "Thanks!" |
+| **You gave, took or changed his things** | Anything, clothes and bag too: once, 3 seconds after the last change. See [inventory](inventory.md). | None: only the mind reacts to it. |
 | **Caught breaking a house rule** | You see him (within 6 tiles). | "I wasn't doing anything!" |
 
 The mind may also decide nothing needs saying.
