@@ -386,6 +386,7 @@ class TalkingMind:
         elif kind == "child_despawned":
             self.start_chunk()
         elif kind == "child_spawned":
+            self.status = {}  # the last child's, until the next heartbeat
             sex = data.get("child_sex")
             if self.memory.died_at is not None or self.is_another_child(sex):
                 self.start_chunk()  # the last talk, folded under the old child's name

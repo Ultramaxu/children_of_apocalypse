@@ -66,13 +66,18 @@ function ChildService.new(ports, opts)
   s.template, s.random = opts.template, opts.random
   s.child = s:newChild()
   s.placesData = nil  -- loaded on first use: at file load, the save's data may not be there yet
-  s.insideAreas = nil -- the areas to avoid he is in (names, lower case); nil: not looked yet
-  s.wakeups = Wakeups.new()
   s.rulesData = nil   -- the house rules, loaded on first use (like places)
-  s.belongingsNews = Belongings.newNews()
-  s.belongingsAt = nil -- when they last changed (the tick after); nil: just now
-  s.secretList = {}   -- rules he broke unseen (this game session), for the mind
+  s:startAfresh()
   return s
+end
+
+-- What is kept about one child, and not saved: the next one has none of it.
+function ChildService:startAfresh()
+  self.insideAreas = nil  -- the areas to avoid he is in (names, lower case); nil: not looked yet
+  self.wakeups = Wakeups.new()
+  self.belongingsNews = Belongings.newNews()
+  self.belongingsAt = nil -- when they last changed (the tick after); nil: just now
+  self.secretList = {}    -- rules he broke unseen (this game session), for the mind
 end
 
 -- His places (COA/domain/Places): home and areas to avoid. They belong to the
@@ -258,7 +263,7 @@ function ChildService:forget()
   self.store:saveOrders({ kind = "none" })
   self.store:saveMood(nil)
   self.savedOrders = nil
-  self.belongingsNews = Belongings.newNews()
+  self:startAfresh()
 end
 
 -- sex: "boy" | "girl", a son or a daughter (else the default).
