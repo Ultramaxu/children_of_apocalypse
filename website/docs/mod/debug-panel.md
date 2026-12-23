@@ -1,0 +1,39 @@
+---
+sidebar_position: 9
+title: The debug panel
+---
+
+# The debug panel
+
+Right-click anywhere in the world and choose **COA debug panel**.
+
+## Buttons
+
+| Button | Does |
+|---|---|
+| **Spawn a son next to me** / **Spawn a daughter next to me** | Your child appears beside you and follows you. |
+| **Follow me** / **Stay here** | His orders. |
+| **Mark this spot** / **Go to mark** | Remembers the tile you stand on; sends him there (he stays when he arrives). |
+| **Sit** / **Hide (crouch)** | His orders. |
+| **Say hello** | He says a line (checks his speech bubble). |
+| **Switch template** | cautious_smart / basic, keeping his orders and mood. |
+| **Ping mind** | Sends a ping to the sidecar (the echo mind answers "pong"). |
+| **Despawn** | Removes him. |
+
+## Status lines
+
+```
+pos 10214.5, 9733.5, 0   dist 2.1
+cautious_smart: orders follow   activity -
+posture stand   gait walk
+health 1.00   state idle
+alert 12.3   hope 50   hardship 0.0 min (x1.00)
+mind: online
+llm: events 1/4 this game hour, calls 37/300 today
+llm cost: $0.0842 today, $0.0310 this session
+```
+
+- **mind**: online while the sidecar is connected.
+- **llm**: the [budget](../sidecar/budget.md), after the mind's first call.
+- An `ERROR ...` line (in red) shows the last error in his code, also written
+  to `console.txt`.

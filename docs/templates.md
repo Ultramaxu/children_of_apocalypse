@@ -133,6 +133,18 @@ by himself when he is scared (80+) while staying or hiding, with home within
 rejects paths through an **area to avoid**. Coming into an area to avoid
 wakes the mind (or, with none online, he says a line naming it).
 
+## Eating and drinking (every child)
+
+Give him food or drink: right-click next to him ("Give Theo"), or Give on
+the child panel; what you pick goes into his inventory (the mind hears of
+it, and he may thank you). Hungry enough (`eatAtHunger`, the game's
+"Hungry") with food on him, he eats some (`eatPortion`: all of it); thirsty
+enough (`drinkAtThirst`) with a drink, he drinks some (`drinkPortion` of the
+container). Thirst first, one at a time, each at most every
+`consumeCooldownMs`; never rotten food (he says so); not while panicked.
+Told to (the mind's `eat` / `drink`), he does it now, or says he has
+nothing. For now he eats and drinks instantly, without the animation.
+
 ## Home life and house rules (cautious_smart)
 
 Staying inside his home (its layout read from the game: rooms, windows,

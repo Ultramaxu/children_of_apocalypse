@@ -5,6 +5,10 @@ mind is an LLM. You talk to them in your own words ("This will be our home
 now", "Best stay clear of the mall"), and they understand, remember, and act.
 
 Written from scratch. It shares no code or assets with other NPC mods.
+The daughter's body mesh (`GirlBody.x`) is made from the game's own two bodies
+by `tools/make_girl_body.py`, until there is a child's mesh of our own.
+
+**How to install and play:** the docs site in [`website/`](website/) (`cd website && npm install && npm start`).
 
 ## Decisions so far
 
@@ -164,7 +168,7 @@ restarted mid-game.
       models (e.g. Ollama) later (`llm.py` port; `adapters/claude.py`:
       Claude Sonnet 5.5, low effort, prompt caching)
 - [x] A persona file: name, age, personality, backstory, way of speaking
-      (`sidecar/persona/child.md`: Theo, ten)
+      (`sidecar/persona/child.md`: Theo or Maya, ten)
 - [ ] A state snapshot sent with every request: time, weather, his needs and
       mood, where you are, nearby danger, home set or not
 - [ ] Tool use: the LLM answers by calling `say`, `follow`, `stay`,
@@ -208,7 +212,10 @@ later, and he still remembers both, and acts on them.
 
 ### Phase 5: A life of his own
 
-- [ ] Needs: hunger, thirst, sleep, fear, boredom (simulated in Lua)
+- [ ] Needs: hunger, thirst, sleep, fear, boredom. Hunger and thirst are the
+      game's own; give him food and drink (right-click, or the child panel)
+      and he eats and drinks by himself when he needs to. Sleep, fear and
+      boredom still to do
 - [ ] Events that wake the mind on their own (with limits): the game emits
       an event, the mind reacts with an LLM call (he says something, changes
       what he does). Built (`COA/domain/Wakeups.lua`): more than 10 zombies

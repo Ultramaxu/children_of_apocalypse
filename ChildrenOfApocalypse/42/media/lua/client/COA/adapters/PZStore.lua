@@ -6,18 +6,20 @@
 -- ModData "COA_Child" = {
 --   orders   = ChildOrders record    his orders
 --   mood     = ChildMood record      alert, hope, hardship
---   identity = ChildIdentity record  this save's id, his name, the save's town
+--   identity = ChildIdentity record  this save's id, the child's sex and name, the save's town
 --   places   = ChildPlaces record    his home and areas to avoid (COA/domain/Places)
 --   rules    = HouseRules record     what the player told him about home (COA/domain/HouseRules)
 -- }
 -- A record from a newer mod is refused: not read, and never overwritten.
 
 require "COA/lib/Records"
+require "COA/domain/ChildBody"
 
 COA = COA or {}
 COA.Adapters = COA.Adapters or {}
 
 local Records = COA.Lib.Records
+local ChildBody = COA.Domain.ChildBody
 local KEY = "COA_Child"
 
 local function same(spec) return spec end
@@ -91,7 +93,7 @@ function PZStore:savePlaces(places) self:save("places", "ChildPlaces", places) e
 function PZStore:loadHouseRules() return self:load("rules", "HouseRules") end
 function PZStore:saveHouseRules(rules) self:save("rules", "HouseRules", rules) end
 
--- His identity in this save: { saveId, name, town }. Before records the name
+-- The child's identity in this save: { saveId, sex, name, town }. Before records the name
 -- and town were loose fields; they are read as coa/v0.
 function PZStore:loadIdentity()
   local data = ModData.getOrCreate(KEY)
@@ -116,6 +118,17 @@ function PZStore:identity()
     self:saveIdentity(id)
   end
   return id
+end
+
+-- nil: none was spawned yet, or before there was a choice.
+function PZStore:loadSex() return self:identity().sex end
+
+-- A son ("boy") or a daughter ("girl"). Another child does not keep the name.
+function PZStore:saveSex(sex)
+  local id = self:identity()
+  if ChildBody.sexOr(id.sex) ~= sex then id.name = nil end
+  id.sex = sex
+  self:saveIdentity(id)
 end
 
 COA.Adapters.PZStore = PZStore

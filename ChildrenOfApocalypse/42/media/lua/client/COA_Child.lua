@@ -4,7 +4,7 @@
 -- domain (COA/domain/Child), PZ details in the adapters (COA/adapters/*).
 --
 -- COA.Child is the API for the debug panel, and later the mind:
---   spawn() despawn() follow() stay() sit() hide() goTo(x, y, z) say(text) nextTemplate()
+--   spawn("boy" | "girl") despawn() follow() stay() sit() hide() goTo(x, y, z) say(text) nextTemplate()
 
 require "COA/app/ChildService"
 require "COA/domain/Templates"
@@ -25,8 +25,11 @@ local TEMPLATE = COA.Domain.Templates[TEMPLATE_ORDER[1]]
 
 local store = COA.Adapters.PZStore.new(log)
 
+local world = COA.Adapters.PZWorld.new(body)
+body.onConsumed = function() world:pantryChanged() end
+
 local service = COA.App.ChildService.new({
-  world = COA.Adapters.PZWorld.new(body),
+  world = world,
   body = body,
   store = store,
   log = log,
@@ -51,7 +54,7 @@ local function try(label, fn)
   return ok
 end
 
-function C.spawn() try("spawn", function() service:spawn() end) end
+function C.spawn(sex) try("spawn", function() service:spawn(sex) end) end
 function C.despawn() try("despawn", function() service:despawn() end) end
 function C.follow() try("follow", function() service:order({ kind = "follow" }) end) end
 function C.stay() try("stay", function() service:order({ kind = "stay" }) end) end
@@ -60,6 +63,23 @@ function C.hide() try("hide", function() service:order({ kind = "hide" }) end) e
 function C.goTo(x, y, z) try("goTo", function() service:order({ kind = "goto", x = x, y = y, z = z }) end) end
 function C.say(text) try("say", function() service:say(text) end) end
 function C.sayLine(key, vars) try("sayLine", function() service:sayLine(key, vars) end) end
+
+-- Eat or drink now: "eat" | "drink" (the mind's eat / drink).
+function C.eatNow(kind) try("eatNow", function() service:eatNow(kind) end) end
+
+-- The player gave him something: { kind = "food" | "drink", name }.
+function C.given(item) try("given", function() service:given(item) end) end
+
+-- What he carries to eat and drink, by name, for the mind.
+function C.carrying()
+  local npc = body:npc()
+  if not npc then return nil end
+  local p = world:pantry(npc, getTimestampMs())
+  local out = { food = {}, drink = {} }
+  for _, f in ipairs(p.foods) do out.food[#out.food + 1] = f.rotten and (f.name .. " (rotten)") or f.name end
+  for _, d in ipairs(p.drinks) do out.drink[#out.drink + 1] = d.name end
+  return out
+end
 
 -- House rules (the mind's set_house_rule / drop_house_rule). A rule the
 -- domain cannot follow is an error, which goes back to the mind.
@@ -142,7 +162,7 @@ end
 -- mind's memories in step with the save), and what the persona needs.
 function C.context()
   local id = store:identity()
-  local context = { save_id = id.saveId }
+  local context = { save_id = id.saveId, child_sex = id.sex } -- sex: nil until a child was spawned
   pcall(function()
     local d = getPlayer():getDescriptor()
     context.player_first_name = d:getForename()
@@ -189,6 +209,7 @@ function C.status()
     if COA.Places then status.places = COA.Places.forMind() end
   end)
   pcall(function() -- home life: what he is doing, the house rules, the ones he broke unseen
+    status.carrying = C.carrying()
     status.home_activity = service:homeActivity()
     local o = service:obedience() -- how willing he is to go along, 0..100 (none: the basic child)
     if o then status.willingness = math.floor(math.max(0, math.min(1, o)) * 100 + 0.5) end

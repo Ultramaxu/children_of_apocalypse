@@ -1,0 +1,70 @@
+---
+sidebar_position: 10
+title: Tuning him
+---
+
+# Tuning him
+
+Every number in his behaviour is a setting of his **template**, in the mod's
+Lua:
+
+- `ChildrenOfApocalypse/42/media/lua/shared/COA/domain/behaviors/Base.lua`:
+  the **basic** child, and the defaults every template starts from.
+- `.../behaviors/CautiousSmart.lua`: **cautious_smart**, which adds and
+  overrides settings.
+
+Edit the `config = { ... }` table, then restart the game. (The specs read
+these values, so tuning them does not break the tests.)
+
+## Every child (Base.lua)
+
+| Setting | Default | What it does |
+|---|---|---|
+| `followStart` / `followStop` | 3 / 2 | Tiles: starts walking after you beyond this; stops this close. |
+| `runStart` / `runStop` | 8 / 4 | Tiles: runs beyond this; walks again under this. |
+| `stuckMs` / `stuckAttempts` | 3000 / 3 | No progress this long means stuck; tries this many other squares. |
+| `windowMemoryMs` | 15000 | Follows through a window you used this recently. |
+| `eatAtHunger` / `drinkAtThirst` | 0.25 / 0.2 | The game's hunger and thirst (0 is full) at which he eats or drinks. |
+| `eatPortion` / `drinkPortion` | 1 / 0.5 | How much of the food / of the container. |
+| `consumeCooldownMs` | 60000 | Eats (and drinks) at most this often. |
+| `manyZombies` / `manyZombiesRange` / `manyZombiesRearm` | 10 / 20 / 5 | "Many zombies": more than this many within this many tiles; again once down to this. |
+| `hurtMinDrop` / `hurtCooldownMs` | 5 / 60000 | Health lost that counts as hurt; told at most this often. |
+| `absenceTiles` / `absenceHours` / `backTiles` | 40 / 2 / 10 | "You came back": farther than this, this long (game hours), then this close. |
+
+## cautious_smart (CautiousSmart.lua)
+
+| Setting | Default | What it does |
+|---|---|---|
+| `evadeGait` | `"run"` | How he gets away from zombies: `"walk"`, `"run"` or `"sprint"`. |
+| `evadeCries` | `false` | Cries out ("Ahh!", "Help!") as he gets away. |
+| `encounterLineChance` | 0.5 | Safe again, no mind: chance he remarks on it himself. |
+| `fleeDistance` / `fleeSafeDistance` / `fleeRadius` | 6 / 10 / 10 | A zombie this close sends him off, until it is this far; within this many tiles of you (or his anchor). |
+| `fightRadius` | 8 | A fight goes on while a zombie is this close to you. |
+| `escapeSprintDistance` | 10 | Targeted by a zombie this close: he gets away elsewhere; farther, he takes cover. |
+| `sightRange` | 15 | Tiles: a zombie he sees within this counts. |
+| `flightChance` / `flightPanic` | 0.05 / 80 | Hurt by a zombie: chance he bolts; for as long as he is this scared. |
+| `homeRunPanic` / `homeRunDistance` | 80 / 40 | This scared while staying, with home this close: he runs home. |
+| `stayRadius` | 3 | "Stay here" keeps within this many tiles. |
+| `activityWeights` | wander 0.4, idle 0.4, sit 0.2 | What he does while staying (away from home). |
+| `wakeHour` / `bedtimeHour` | 7 / 21 | Night at home (a bedtime rule overrides). |
+| `homeActivityMinMs` / `homeActivityMaxMs` | 60000 / 180000 | How long each activity at home lasts. |
+| `homeActivities` | roam .25, window .2, sit .2, read .2, tv .15 | What he does at home, by day. |
+| `preferBoost` | 3 | A favoured activity's odds, times this. |
+| `obedience` / `lowHope` / `lowHopeObedienceDrop` | 0.85 / 30 / 0.2 | Keeps a house rule this often; less by this when hope is under this. |
+| `lateMaxMinutes` | 60 | Breaking bedtime, up to this much later. |
+| `caughtDistance` | 6 | You see him break a rule from this close. |
+
+## The body (ChildBody.lua)
+
+In `shared/COA/domain/ChildBody.lua`.
+
+| Setting | Default | What it does |
+|---|---|---|
+| `enabled` | `true` | Child-sized; `false` draws an adult-sized child. |
+| `size` | 0.78 | The whole body next to an adult's, clothes included. |
+| `bones` | `Bip01_Head` 1.15 | Extra scale by bone, with all that is attached to it. |
+| `looks` | `boy`, `girl` | Hair styles, skin, voice, starting clothes and body mesh (`mesh`, optional) for each; one of each list is picked. |
+
+Size applies when a child is spawned or loaded; looks when spawned.
+
+Times are in milliseconds of real time unless they say hours.

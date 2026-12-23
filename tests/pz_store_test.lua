@@ -52,6 +52,24 @@ describe("PZStore: versioned records in ModData", function()
     eq(s:identity().saveId, first, "the same id again")
   end)
 
+  it("keeps whether the child is a son or a daughter", function()
+    local s = store()
+    local saveId = s:identity().saveId
+    s:saveSex("girl")
+    eq(s:identity().sex, "girl")
+    eq(s:loadSex(), "girl")
+    eq(s:identity().saveId, saveId, "the same save")
+  end)
+
+  it("the same child again keeps the name; a daughter after a son does not", function()
+    local s = store({ name = "Theo", town = "Rosewood" }) -- from before the choice: a son
+    s:saveSex("boy")
+    eq(s:identity().name, "Theo", "still him")
+    s:saveSex("girl")
+    eq(s:identity().name, nil, "not his name")
+    eq(s:identity().town, "Rosewood", "the town is the save's")
+  end)
+
   it("a record from a newer mod is refused and never overwritten", function()
     local logs = {}
     local newer = { apiVersion = "coa/v9", kind = "ChildMood", spec = { future = true } }

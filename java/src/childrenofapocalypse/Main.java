@@ -9,9 +9,24 @@ public class Main {
     public static void main(String[] args) {
         System.out.println("[COA-Java] Children of the Apocalypse Java " + VERSION
                 + " loaded (java " + System.getProperty("java.version") + ")");
+        loadBeforePatching();
         exposeLuaNow();
         DevServer.startIfEnabled();
         BridgeServer.start();
+    }
+
+    /**
+     * ZombieBuddy patches us in right after main(). A class that is first
+     * loaded while it rewrites another one is silently missed: ModelManager,
+     * which IsoGameCharacter pulls in. Loaded now, it is patched as an
+     * already loaded class.
+     */
+    static void loadBeforePatching() {
+        try {
+            Class.forName("zombie.core.skinnedmodel.ModelManager", false, Main.class.getClassLoader());
+        } catch (Throwable t) {
+            System.out.println("[COA-Java] loading ModelManager early failed (no body meshes of our own): " + t);
+        }
     }
 
     /**
@@ -29,6 +44,8 @@ public class Main {
                 LuaManager.exposer.exposeGlobalFunctions(new NpcStore());
                 LuaManager.exposer.exposeGlobalFunctions(new BridgeServer());
                 LuaManager.exposer.exposeGlobalFunctions(new MapMarks());
+                LuaManager.exposer.exposeGlobalFunctions(new ChildBodies());
+                LuaManager.exposer.exposeGlobalFunctions(new BodyMeshes());
                 System.out.println("[COA-Java] Lua globals exposed into the current Lua env");
             } else {
                 System.out.println("[COA-Java] Lua not up yet, ZombieBuddy will expose the globals later");

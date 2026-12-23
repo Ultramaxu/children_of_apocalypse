@@ -91,6 +91,8 @@ TOOLS = (
                  "to": {"type": "number", "description": "The hour it stops holding (may be past midnight: 22 to 7)."},
                  "at": {"type": "number", "description": "Bedtime: the hour of the day (21.5 = 9:30 pm)."}},
               "required": ["text", "kind"], "additionalProperties": False}),
+    ToolSpec("eat", "Eat some of the food you carry (see carrying in <game_state>).", NO_ARGS),
+    ToolSpec("drink", "Drink some of what you carry to drink (see carrying in <game_state>).", NO_ARGS),
     ToolSpec("drop_house_rule", "A house rule no longer holds (the player lifted it), by its id in <game_state>.",
              {"type": "object", "properties": {"id": {"type": "string", "description": "The rule's id, e.g. r1."}},
               "required": ["id"], "additionalProperties": False}),
@@ -132,6 +134,8 @@ TOOL_COMMANDS: dict[str, Callable[[dict], Command]] = {
     "stay_here": lambda args: Command("stay"),
     "hide": lambda args: Command("hide"),
     "go_home": lambda args: Command("go_home"),
+    "eat": lambda args: Command("eat"),
+    "drink": lambda args: Command("drink"),
     "forget_area": lambda args: Command("unavoid", {"name": str(args.get("name", "")).strip()}),
 }
 
@@ -171,6 +175,10 @@ How to act:
   go along with what you're told: high, you agree (with a sigh, sometimes);
   lower, you argue, bargain or refuse more often; low, you dig your heels in.
   Let it decide how readily you accept a house rule or an order.
+- <game_state> carrying: the food and drink you have on you. You eat and
+  drink by yourself when hungry or thirsty (food and water in <game_state>
+  are how full you are, 0 to 100); eat or drink when asked, or when you
+  choose to. Nothing left: you may say you are hungry.
 - <game_state> secrets: house rules you broke when nobody saw. If asked, you
   may own up, or fib, the way a child would.
 """
@@ -222,6 +230,10 @@ WAKEUPS: dict[str, Wakeup] = {
         lambda d, player: f"{player} has just caught you breaking a house rule (\"{d.get('rule', 'a rule')}\"): "
                           f"you were {DOING_WORDS.get(d.get('activity'), 'doing it')}.",
         "caught"),
+    "given": Wakeup(
+        lambda d, player: f"{player} has just given you {d.get('name') or 'something'} "
+                          f"({'to drink' if d.get('kind') == 'drink' else 'to eat'}).",
+        "thanks"),
     "encounter_over": Wakeup(
         lambda d, player: f"The zombies are gone and you are safe again (it lasted about {d.get('seconds', '?')} "
                           f"seconds, {d.get('zombies', 'some')} zombie(s) around you at most). Say something about "
@@ -242,6 +254,14 @@ PERSONA_DEFAULTS = {
 }
 
 
+# A son or a daughter: the player chooses in the game (child_sex), and these
+# placeholders follow. A save from before the choice has a son.
+CHILDREN = {
+    "boy": {"child_name": "Theo", "boy_or_girl": "boy"},
+    "girl": {"child_name": "Maya", "boy_or_girl": "girl"},
+}
+
+
 def is_stage_direction(text: str) -> bool:
     """Plain text like "*nods*" or "(says nothing)": an action, not words to say."""
     return text[0] + text[-1] in ("**", "()", "[]")
@@ -255,9 +275,10 @@ def render_persona(template: str, context: dict) -> str:
     so the system prompt stays the same while playing (and keeps the cache).
     """
     template = re.sub(r"<!--.*?-->", "", template, flags=re.DOTALL)
+    defaults = PERSONA_DEFAULTS | CHILDREN.get(context.get("child_sex"), CHILDREN["boy"])
     def fill(match: re.Match) -> str:
         key = match.group(1)
-        value = context.get(key) or PERSONA_DEFAULTS.get(key)
+        value = context.get(key) or defaults.get(key)
         return str(value) if value else match.group(0)
     return re.sub(r"\{([a-z_]+)\}", fill, template)
 
@@ -315,12 +336,17 @@ class TalkingMind:
         self.save_id: str | None = None  # None: no save id, nothing kept  # pragma: no mutate (hello sets it)
         self.writable = False  # pragma: no mutate (nothing is written without a save id anyway)
         self.memory = Memory()
-        self.name = name or name_from_persona(render_persona(persona, {}))
+        self.given_name = name
         self.system = self.build_system()
         self.turns: list[Turn] = []
         self.pending: list[ToolResult] = []
         self.known_places: list[dict] = []  # from the latest game state  # pragma: no mutate (set before any tool)
         self.house_rules: list[dict] = []  # ...and the rules' ids  # pragma: no mutate (set before any tool)
+
+    @property
+    def name(self) -> str | None:
+        """The child's name: given, else the persona's (a son's or a daughter's)."""
+        return self.given_name or name_from_persona(render_persona(self.persona_template, self.context))
 
     # --- events ---------------------------------------------------------------
 
@@ -340,12 +366,10 @@ class TalkingMind:
         elif kind == "child_despawned":
             self.start_chunk()
         elif kind == "child_spawned":
-            if self.memory.died_at is not None:  # a new child: the old one's memory is kept aside
-                self.start_chunk()
-                if self.writable and self.save_id is not None:
-                    self.store.archive(self.save_id)
-                self.memory = Memory()
-                self.persist()
+            sex = data.get("child_sex")
+            if self.memory.died_at is not None or self.is_another_child(sex):
+                self.start_chunk()  # the last talk, folded under the old child's name
+                self.new_child(sex)
             self.start_chunk()
             return self.introduce()
         elif kind == "player_said":
@@ -353,6 +377,18 @@ class TalkingMind:
         elif kind in WAKEUPS:
             return self.wake(WAKEUPS[kind], data)
         return []
+
+    def is_another_child(self, sex: str | None) -> bool:
+        """A daughter where the memories are a son's, or the other way round."""
+        return sex in CHILDREN and sex != self.memory.child_sex
+
+    def new_child(self, sex: str | None) -> None:
+        """A new child starts afresh: the old one's memory is kept aside."""
+        if self.writable and self.save_id is not None:
+            self.store.archive(self.save_id)
+        self.memory = Memory(child_sex=sex if sex in CHILDREN else self.memory.child_sex)
+        self.context = {**self.context, "child_sex": self.memory.child_sex}
+        self.persist()
 
     def drain(self) -> list[Command]:
         if not self.budget_changed:
@@ -368,6 +404,8 @@ class TalkingMind:
         new_save = save_id != self.save_id
         if new_save:
             self.switch_save(save_id)
+        if self.is_another_child(context.get("child_sex")):  # spawned while the sidecar was away
+            self.new_child(context["child_sex"])
         hours = context.get("world_hours")
         went_back = False  # pragma: no mutate (None is as false)
         if isinstance(hours, (int, float)):

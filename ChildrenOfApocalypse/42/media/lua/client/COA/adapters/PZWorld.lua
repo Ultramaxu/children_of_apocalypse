@@ -115,6 +115,50 @@ local function roomOf(chr)
   return ok and v or nil
 end
 
+-- What he can eat and drink: the food in his inventory, and containers
+-- holding a beverage (water, juice, ...), as the vanilla Drink menu tells
+-- them. Read at most every PANTRY_MS.
+local PANTRY_MS = 1000
+
+local function isDrink(item)
+  local fc = item:getFluidContainer()
+  if not fc or fc:isEmpty() then return false end
+  local fluid = fc:getPrimaryFluid()
+  return fluid ~= nil and fluid:isCategory(FluidCategory.Beverage)
+end
+
+local function pantryOf(npc)
+  local foods, drinks = {}, {}
+  local items = npc:getInventory():getItems()
+  for i = 0, items:size() - 1 do
+    local item = items:get(i)
+    if instanceof(item, "Food") then
+      foods[#foods + 1] = { id = item:getID(), name = item:getDisplayName(), rotten = item:isRotten() }
+    elseif isDrink(item) then
+      drinks[#drinks + 1] = { id = item:getID(), name = item:getDisplayName() }
+    end
+  end
+  return { foods = foods, drinks = drinks }
+end
+
+PZWorld.isDrink = isDrink
+
+function PZWorld:pantry(npc, now)
+  if not self.pantryData or now >= (self.pantryAt or 0) then
+    self.pantryData, self.pantryAt = pantryOf(npc), now + PANTRY_MS
+  end
+  return self.pantryData
+end
+
+-- After he ate or drank: read his pantry again next tick.
+function PZWorld:pantryChanged()
+  self.pantryAt = 0
+end
+
+local function statOf(npc, stat)
+  return npc:getStats():get(stat)
+end
+
 -- His home's layout, for home life -------------------------------------------
 -- { rooms = { { name, x, y, z } }, windows = { { x, y, z, faceX, faceY, room } },
 --   seats, beds = { { x, y, z, room } }, tvs = { { x, y, z, spotX, spotY, room } } }
@@ -274,6 +318,9 @@ function PZWorld:snapshot()
       hurt = hurt,
       health = self.health,
       room = roomOf(npc),
+      hunger = statOf(npc, CharacterStat.HUNGER),
+      thirst = statOf(npc, CharacterStat.THIRST),
+      pantry = self:pantry(npc, now),
       path = self.body:currentPath(),
     },
     zombies = zombiesNear(npc),

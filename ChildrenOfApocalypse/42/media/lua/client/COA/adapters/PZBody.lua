@@ -13,6 +13,12 @@
 -- - Speech goes straight to his own chat element: Say() on an IsoPlayer is
 --   routed through the chat by player and showed over the real player.
 -- - Java (Npcs.java, NpcStore.java) draws the body and saves it.
+-- - A child's size (COA/domain/ChildBody.lua) goes to Java
+--   (coaNpcSetProportions), which scales the skeleton each frame.
+-- - The look goes on the descriptor before the body is made (IsoPlayer.new
+--   copies it); clothes are real items, worn, so they save with the body.
+
+require "COA/domain/ChildBody"
 
 COA = COA or {}
 COA.Adapters = COA.Adapters or {}
@@ -68,30 +74,88 @@ local function forgetState(self)
   self.gait, self.posture = nil, nil
 end
 
+-- Child proportions on or off, as COA/domain/ChildBody.lua says.
+local function giveProportions(self, npc)
+  if not coaNpcSetProportions then return end -- the Java half isn't loaded
+  local ChildBody = COA.Domain.ChildBody
+  if not ChildBody.enabled then
+    coaNpcClearProportions(npc)
+  elseif not coaNpcSetProportions(npc, ChildBody) then
+    self.log("child proportions refused, see console.txt")
+  end
+end
+
+-- The look's own body mesh; without one (or without Java), the game's male body.
+-- Callers reset the model afterwards.
+local function giveMesh(self, npc, look)
+  if look.mesh and coaNpcSetBodyMesh and not coaNpcSetBodyMesh(npc, look.mesh) then
+    self.log("body mesh not loaded, see console.txt: " .. look.mesh)
+  end
+end
+
 function PZBody:take(npc)
   npc:setNpc(true)
   npc:setSceneCulled(false)
   if coaNpcRegister then coaNpcRegister(npc) end
   self.body = npc
   forgetState(self)
+  giveProportions(self, npc)
 end
 
-function PZBody:spawnNearPlayer()
+local function random() return ZombRandFloat(0, 1) end
+
+-- A new child's descriptor: the male body for both (see ChildBody), and the
+-- look of a son or a daughter.
+local function describeChild(look)
+  local desc = SurvivorFactory.CreateSurvivor(SurvivorType.Neutral, false)
+  desc:setVoicePrefix(look.voice)
+  local visual = desc:getHumanVisual()
+  visual:setSkinTextureName(string.format(look.skin, ZombRand(COA.Domain.ChildBody.skinTones) + 1))
+  visual:setHairModel(COA.Domain.ChildBody.pick(look.hair, random))
+  visual:setBeardModel("") -- none; Java keeps it from growing (Patches.NoBeardGrowth)
+  visual:setBodyHairIndex(-1)
+  return desc
+end
+
+-- A piece that cannot be worn is logged and left out.
+local function dress(self, npc, look)
+  for _, options in ipairs(look.clothes) do
+    local name = COA.Domain.ChildBody.pick(options, random)
+    local item = npc:getInventory():AddItem(name)
+    if item then
+      npc:setWornItem(item:getBodyLocation(), item)
+    else
+      self.log("no such clothes: " .. name)
+    end
+  end
+  npc:resetModel()
+end
+
+-- sex: "boy" | "girl".
+function PZBody:spawnNearPlayer(sex)
+  local look = COA.Domain.ChildBody.looks[sex]
   local psq = getPlayer():getCurrentSquare()
   local sq = self:freeSquareNear(psq) or psq
-  local npc = IsoPlayer.new(getCell(), SurvivorFactory.CreateSurvivor(), sq:getX(), sq:getY(), sq:getZ())
+  local npc = IsoPlayer.new(getCell(), describeChild(look), sq:getX(), sq:getY(), sq:getZ())
   self:take(npc)
-  self.log(string.format("spawned %s at %d,%d,%d", tostring(npc), sq:getX(), sq:getY(), sq:getZ()))
+  giveMesh(self, npc, look)
+  dress(self, npc, look)
+  self.log(string.format("spawned a %s, %s at %d,%d,%d", sex, tostring(npc), sq:getX(), sq:getY(), sq:getZ()))
   return true
 end
 
 -- A body NpcStore rebuilt from the save (the first registered NPC).
-function PZBody:adoptLoaded()
+-- sex: "boy" | "girl", as saved.
+function PZBody:adoptLoaded(sex)
   if self.body or not coaNpcGet then return self.body ~= nil end
   local npc = coaNpcGet(0)
   if not npc then return false end
   self.body = npc
   forgetState(self)
+  giveProportions(self, npc)
+  giveMesh(self, npc, COA.Domain.ChildBody.looks[sex])
+  npc:getHumanVisual():setBeardModel("") -- a child from before looks may have one
+  npc:resetModel()
   return true
 end
 
@@ -393,7 +457,20 @@ function PZBody:apply(intent)
   -- intent.anim ("read"): not shown yet; he sits. TODO: the vanilla reading
   -- animation, once tried on the NPC in the game.
   if intent.device then self:useDevice(intent.device) end
+  if intent.consume then self:consume(intent.consume) end
   if intent.say then self:say(intent.say) end
+end
+
+-- Eat or drink that item of his (instantly, for now: the vanilla timed
+-- actions, with their animation, are to try on him later). onConsumed, if
+-- set, is told (the world adapter reads his pantry again).
+function PZBody:consume(c)
+  local npc = self.body
+  local item = npc:getInventory():getItemWithID(c.id) -- nil if it is gone
+  if not item then return end
+  if c.kind == "eat" then npc:Eat(item, c.portion) else npc:DrinkFluid(item, c.portion) end
+  self.log(c.kind .. ": " .. tostring(item:getDisplayName()))
+  if self.onConsumed then self.onConsumed() end
 end
 
 -- Turn a TV on or off (it plays only with power). Untested in the game.
