@@ -27,6 +27,7 @@ title: Troubleshooting
 | He reacts with his own short lines, not his words, while the sidecar runs | The events budget for this game hour is spent. Raise `--events-per-hour`. |
 | He does not know the place you mean | He picks from the building you are in, recent buildings, and your map notes: put a map note on it. |
 | A reply never came | Look for `command_dropped` in the sidecar's log: a command that waited over 10 seconds while the game ran is dropped. (Time in the pause menu does not count.) |
+| The child forgot everything, and the sidecar says `can't read save ...'s memory` | The save's `memory.json` is damaged, or from a newer sidecar (then update it); the line says what does not fit. The file is left alone, so the memories come back once it can be read, but what you talk about meanwhile is not kept. |
 | The sidecar cannot reach Claude | Check your credentials (`ant auth login`, or `ANTHROPIC_API_KEY`). Meanwhile he says "Huh? Sorry, I wasn't listening." |
 
 ## For developers

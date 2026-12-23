@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "LlmBudget coa/v1",
+  "description": "The spec of a LlmBudget record: the LLM calls made on one real-world day.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["day"],
+  "properties": {
+    "day": { "description": "The local day, as 2026-12-20.", "type": "string" },
+    "calls": { "type": "integer", "minimum": 0 },
+    "cost_usd": { "type": "number", "minimum": 0 }
+  }
+}

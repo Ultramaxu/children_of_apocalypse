@@ -156,9 +156,6 @@ A good order for a first read: `docs/protocol.md`, `ChildService.lua`,
 
 Found while writing this section, not fixed yet:
 
-- [ ] **A damaged or newer memory can stop the sidecar.** `memory.json` with an
-      unknown or missing field raises a `TypeError` that `switch_save` does not
-      catch (`budget.json` without `day`: a `KeyError`).
 - [ ] **A new child knows the last one's secrets.** `ChildService:forget` does
       not clear `secretList` (house rules broken unseen).
 - [ ] **The local ports have no authentication.** Any program on the PC, and

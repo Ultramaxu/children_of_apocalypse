@@ -25,6 +25,10 @@ step per version: `coa/v0 -> coa/v1 -> coa/v2 ...`. Reading a record:
 2. Each migration step runs in order until the current version.
 3. A version newer than the code knows (a save from a newer mod) is refused:
    reading fails, and the caller must not overwrite it.
+4. In the sidecar, the spec is then checked against the kind's JSON Schema. One
+   that does not fit (damaged, or edited by hand) is refused the same way, and
+   the error says where. Unknown fields are refused too, not skipped: writing
+   the record back would lose them.
 
 Migrations are pure functions of the spec, tested like the rest.
 
@@ -34,7 +38,9 @@ Migrations are pure functions of the spec, tested like the rest.
   (`COA/adapters/PZStore.lua`).
 - Game (Java): `Records.java` (org.json, shipped with the game); the body
   file in `NpcFile.java`, saved by `NpcStore.java`. Tests: `java/build.sh test`.
-- Sidecar (Python): `coa_sidecar/records.py`.
+- Sidecar (Python): `coa_sidecar/records.py`; the schemas are in
+  `coa_sidecar/schemas/<kind>.v<N>.json`. A new field goes in the schema and in
+  the dataclass (a test compares them for `ChildMemory`). The game's kinds have no schema.
 
 ## Kinds
 

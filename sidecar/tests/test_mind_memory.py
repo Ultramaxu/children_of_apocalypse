@@ -1,5 +1,7 @@
 """TalkingMind with memory: per save, across chunks, sessions and restarts."""
-from coa_sidecar.memory import Episode, Fact, InMemoryStore, Line, Memory
+import json
+
+from coa_sidecar.memory import Episode, Fact, FileMemoryStore, InMemoryStore, Line, Memory
 from coa_sidecar.minds import Command, TalkingMind
 from fakes import event
 from test_talking_mind import FakeLLM, talks
@@ -188,6 +190,19 @@ def test_a_memory_from_a_newer_sidecar_is_left_alone():
     m.handle(hello())
     assert m.handle(said("Hi")) == [Command("say", {"text": "Hi."})], "he still talks"
     assert store.saved == [], "and never overwrites it"
+
+
+def test_a_damaged_memory_file_does_not_stop_him_and_is_kept(tmp_path):
+    path = tmp_path / "saves" / "s1" / "memory.json"
+    path.parent.mkdir(parents=True)
+    damaged = json.dumps({"apiVersion": "coa/v1", "kind": "ChildMemory", "metadata": {},
+                          "spec": {"facts": [{"text": "The mall is dangerous"}]}})
+    path.write_text(damaged)
+    llm = FakeLLM(([("say", {"text": "Hi."})], "", "done"))
+    m, _ = make(llm, FileMemoryStore(tmp_path))
+    m.handle(hello())
+    assert m.handle(said("Hi")) == [Command("say", {"text": "Hi."})], "he still talks"
+    assert path.read_text() == damaged
 
 
 def test_closing_a_chunk_keeps_its_last_lines_word_for_word():

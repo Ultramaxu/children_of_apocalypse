@@ -21,7 +21,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Protocol
 
-from .records import RecordError, Records
+from .records import RecordError, Records, load_schema
 
 KIND = "LlmBudget"
 
@@ -59,7 +59,7 @@ class InMemoryBudgetStore:
 
 
 _records = Records()
-_records.register(KIND, current="coa/v1", migrations={})
+_records.register(KIND, current="coa/v1", migrations={}, schema=load_schema(KIND, "coa/v1"))
 
 
 class FileBudgetStore:
@@ -75,7 +75,7 @@ class FileBudgetStore:
             spec = _records.read(KIND, json.loads(self.path.read_text(encoding="utf-8")))
         except ValueError as e:
             raise RecordError(f"budget: {e}") from e
-        return Day(spec["day"], int(spec.get("calls", 0)), float(spec.get("cost_usd", 0.0))) if spec else None
+        return Day(**spec) if spec is not None else None
 
     def save(self, day: Day) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)

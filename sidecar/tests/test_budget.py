@@ -1,6 +1,8 @@
 """Budget: a cap on the LLM calls he starts himself per in-game hour, and on all calls per real day."""
 import json
 
+import pytest
+
 from coa_sidecar.budget import Budget, FileBudgetStore, InMemoryBudgetStore, Limits
 
 LIMITS = Limits(events_per_game_hour=3, calls_per_day=10)
@@ -86,6 +88,20 @@ def test_yesterdays_record_counts_for_nothing_today(tmp_path):
     budget(store=FileBudgetStore(tmp_path)).spend("talk", 1.0, 0.5)
     b = budget(store=FileBudgetStore(tmp_path), day=Day("2026-12-21"))
     assert b.status(1.0)["calls_today"] == 0
+
+
+@pytest.mark.parametrize("spec", [
+    None, [1], {}, {"calls": 1}, {"day": "2026-12-20", "calls": -1}, {"day": "2026-12-20", "calls": "many"}, {"day": "2026-12-20", "calls": None},
+    {"day": "2026-12-20", "cost_usd": "a lot"}])
+def test_a_damaged_record_does_not_stop_the_mind_and_is_left_alone(tmp_path, spec):
+    damaged = {"apiVersion": "coa/v1", "kind": "LlmBudget", "metadata": {}, "spec": spec}
+    (tmp_path / "budget.json").write_text(json.dumps(damaged))
+    logs = []
+    b = Budget(LIMITS, store=FileBudgetStore(tmp_path), today=Day(), log=logs.append)
+    b.spend("talk", 1.0, 0.1)
+    assert b.status(1.0)["calls_today"] == 1, "counting from zero"
+    assert json.loads((tmp_path / "budget.json").read_text()) == damaged
+    assert any("can't read the day's count" in line for line in logs)
 
 
 def test_an_unreadable_record_is_left_alone(tmp_path):

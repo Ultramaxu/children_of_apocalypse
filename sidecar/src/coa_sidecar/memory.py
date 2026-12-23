@@ -29,7 +29,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Callable, Protocol
 
-from .records import Records
+from .records import Records, load_schema
 
 KIND = "ChildMemory"
 
@@ -164,7 +164,7 @@ def default_data_dir() -> Path:
 
 
 _records = Records()
-_records.register(KIND, current="coa/v1", migrations={})
+_records.register(KIND, current="coa/v1", migrations={}, schema=load_schema(KIND, "coa/v1"))
 
 
 class FileMemoryStore:
