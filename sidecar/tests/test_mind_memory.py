@@ -201,8 +201,32 @@ def test_a_damaged_memory_file_does_not_stop_him_and_is_kept(tmp_path):
     llm = FakeLLM(([("say", {"text": "Hi."})], "", "done"))
     m, _ = make(llm, FileMemoryStore(tmp_path))
     m.handle(hello())
+    [trouble] = m.drain()
+    assert (trouble.action, trouble.args["what"]) == ("memory_trouble", "read"), "the player is to know"
+    assert "$.facts[0]" in trouble.args["error"], "and where to look"
     assert m.handle(said("Hi")) == [Command("say", {"text": "Hi."})], "he still talks"
     assert path.read_text() == damaged
+    assert [c.action for c in m.drain()] == ["mind_status"], "told once"
+
+
+def test_a_memory_that_can_be_read_or_is_not_there_is_no_trouble(tmp_path):
+    m, _ = make(FakeLLM(), FileMemoryStore(tmp_path))
+    m.handle(hello())
+    assert m.drain() == []
+
+
+def test_a_memory_that_cannot_be_saved_is_told_and_he_talks_on():
+    class Full(InMemoryStore):
+        def save(self, save_id, memory):
+            raise OSError("disk full")
+
+    m, _ = make(FakeLLM(([("say", {"text": "Hi."})], "", "done")), Full())
+    m.handle(hello())
+    m.drain()
+    assert m.handle(said("Hi")) == [Command("say", {"text": "Hi."})]
+    trouble, status = m.drain()
+    assert trouble == Command("memory_trouble", {"what": "save", "error": "disk full"})
+    assert status.action == "mind_status"
 
 
 def test_closing_a_chunk_keeps_its_last_lines_word_for_word():

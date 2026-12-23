@@ -37,6 +37,11 @@ local HANDLERS = {
     log("the mind could not take " .. a.event .. ": " .. a.error)
     COA.Child.tellMind(a.reason)
   end,
+  -- The mind can't "read" or "save" the child's memories.
+  memory_trouble = function(a)
+    log("the mind can't " .. a.what .. " the child's memories: " .. a.error)
+    COA.Child.tellMemory(a.what)
+  end,
 }
 
 local transport = {

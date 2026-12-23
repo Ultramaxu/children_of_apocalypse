@@ -22,3 +22,4 @@
 {"session": "side1", "id": 22, "action": "say_line", "args": {"key": "caught", "vars": {}}}
 {"session": "side1", "id": 23, "action": "say_line", "args": {"key": "fightOver", "vars": {}}}
 {"session": "side1", "id": 24, "action": "say_line", "args": {"key": "playerBack", "vars": {}}}
+{"session": "side1", "id": 25, "action": "memory_trouble", "args": {"what": "read", "error": "damaged"}}

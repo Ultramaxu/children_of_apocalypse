@@ -62,7 +62,7 @@ local function inGame(fn)
   for _, name in ipairs(MODULES) do loaded[name] = package.loaded[name] end
   package.path = "ChildrenOfApocalypse/42/media/lua/client/?.lua;" .. path
 
-  local game = { sent = {}, inbox = {}, hints = {}, said = {}, now = 1000, present = false, identity = { saveId = "1797-000001" } }
+  local game = { sent = {}, inbox = {}, hints = {}, boxes = {}, said = {}, now = 1000, present = false, identity = { saveId = "1797-000001" } }
   local hooks = {}
   Events = setmetatable({}, { __index = function(_, name)
     return { Add = function(f) hooks[name] = hooks[name] or {}; table.insert(hooks[name], f) end }
@@ -133,7 +133,7 @@ local function inGame(fn)
     PZInventory = { new = function()
       return { watchTransfers = nothing, limitLoad = nothing, things = function() return things end }
     end },
-    PZNotice = { box = nothing, hint = function(text) table.insert(game.hints, text) end },
+    PZNotice = { box = function(text) table.insert(game.boxes, text) end, hint = function(text) table.insert(game.hints, text) end },
   } }, { __index = globals.COA })
   for _, name in ipairs(MODULES) do package.loaded[name] = name:find("adapters", 1, true) and true or nil end
 
@@ -266,6 +266,17 @@ describe("protocol: commands", function()
       eq(game.said, {}, "said")
       eq(#game.hints, 1, "hints")
       truthy(game.hints[1]:find("Maya's mind", 1, true), game.hints[1])
+    end)
+  end)
+
+  it("memories the mind can't read, or save: the player is told", function()
+    inGame(function(game)
+      game.identity.name = "Maya"
+      game.boxes = {} -- there was one at the start: no Java half here
+      command(game, "memory_trouble", { what = "read", error = "$.facts: no" })
+      command(game, "memory_trouble", { what = "save", error = "disk full" })
+      eq({ #game.boxes, #game.hints }, { 1, 1 })
+      truthy(game.boxes[1]:find("Maya's memories", 1, true), game.boxes[1])
     end)
   end)
 

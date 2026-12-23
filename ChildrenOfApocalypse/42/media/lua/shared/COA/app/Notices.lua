@@ -38,6 +38,14 @@ local MIND = {
   error = "Something went wrong in %s's mind (see console.txt)",
 }
 
+local UNREADABLE = "%s's memories can't be read.\n"
+  .. "The file is left as it is, but until it can be read, your child doesn't know\n"
+  .. "what happened before, and won't remember what you talk about now.\n"
+  .. "If you went back to an older version of the sidecar, update it again."
+  .. DETAILS
+
+local NOT_REMEMBERED = "%s's memories couldn't be saved (see console.txt)"
+
 function Notices.new(ports)
   return setmetatable({ box = ports.box, hint = ports.hint, name = ports.name, told = {} }, Notices)
 end
@@ -73,6 +81,16 @@ end
 -- not what the other side expects) | "error" (the mind failed on it).
 function Notices:mind(reason)
   self:tell("mind " .. reason, self.hint, string.format(MIND[reason], self:who()))
+end
+
+-- The mind keeps the child's memories, in a file of the sidecar's. what: "read"
+-- (they can't be, so none are kept either) | "save" (tried again after each talk).
+function Notices:memory(what)
+  if what == "read" then
+    self:tell("memory read", self.box, string.format(UNREADABLE, self:who()))
+  else
+    self:tell("memory save", self.hint, string.format(NOT_REMEMBERED, self:who()))
+  end
 end
 
 COA.App.Notices = Notices

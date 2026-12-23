@@ -350,6 +350,7 @@ class TalkingMind:
         self.status: dict = {}
         self.cost_usd = 0.0
         self.budget = budget if budget is not None else Budget(log=log)  # pragma: no mutate (its log only)
+        self.trouble: list[Command] = []  # with his memories: the player is to know (drain)
         self.budget_changed = False  # tell the game (drain)  # pragma: no mutate (None is as false)
         self.hours = 0.0
         self.when = time_label(None, 0.0)  # pragma: no mutate (set again before any use)
@@ -412,10 +413,11 @@ class TalkingMind:
         self.persist()
 
     def drain(self) -> list[Command]:
-        if not self.budget_changed:
-            return []
-        self.budget_changed = False  # pragma: no mutate (None is as false)
-        return [Command("mind_status", {**self.budget.status(self.hours), "cost_session_usd": self.cost_usd})]
+        commands, self.trouble = self.trouble, []
+        if self.budget_changed:
+            self.budget_changed = False  # pragma: no mutate (None is as false)
+            commands.append(Command("mind_status", {**self.budget.status(self.hours), "cost_session_usd": self.cost_usd}))
+        return commands
 
     def leave_save(self) -> None:
         """Another game started, of a save that is not known: go on with no memories, and write none."""
@@ -452,6 +454,7 @@ class TalkingMind:
             loaded = self.store.load(save_id)
         except (RecordError, ValueError, OSError) as e:
             self.log(f"memory: can't read save {save_id}'s memory ({e}); he talks without it, and it is left alone")
+            self.trouble.append(Command("memory_trouble", {"what": "read", "error": str(e)}))
             self.writable = False  # pragma: no mutate (None is as false)
             return
         if loaded is not None:
@@ -529,6 +532,7 @@ class TalkingMind:
                 self.store.save(self.save_id, self.memory)
             except OSError as e:
                 self.log(f"memory: saving failed: {e}")
+                self.trouble.append(Command("memory_trouble", {"what": "save", "error": str(e)}))
 
     def child_label(self) -> str:
         return self.name or "The child"

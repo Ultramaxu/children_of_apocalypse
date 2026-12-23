@@ -102,6 +102,7 @@ budget (`coa_sidecar/budget.py`); over it, it sends `say_line` instead.
 | `house_rule` | `{ text, kind, activity?, room?, from?, to?, at? }`: a house rule (`COA/domain/HouseRules.lua`); one he cannot follow fails |
 | `drop_house_rule` | `{ id }`: that house rule no longer holds |
 | `event_refused` | `{ event, reason, error }`: the mind could not take that event. `reason`: `mismatch` (it does not fit its schema) or `error` (the mind failed on it). Sent once per game for the same trouble |
+| `memory_trouble` | `{ what, error }`: the mind cannot `read` the save's memories (the file is left alone, and nothing is remembered until it can), or `save` them (tried again after each talk). The player is told |
 | `hello` | `{}`: send `hello` again. The sidecar asks when it reaches a game whose hello it missed (it started, or restarted, after the game) |
 
 ## The mind online

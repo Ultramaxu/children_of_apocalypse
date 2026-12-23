@@ -316,6 +316,9 @@ end
 -- A message to or from the mind was lost (COA_Bridge): "mismatch" | "error".
 function C.tellMind(reason) try("notices", function() notices:mind(reason) end) end
 
+-- The mind can't "read" or "save" the child's memories.
+function C.tellMemory(what) try("notices", function() notices:memory(what) end) end
+
 Events.OnSave.Add(function()
   if not coaNpcSaveAll then return end
   local count = coaNpcSaveAll()

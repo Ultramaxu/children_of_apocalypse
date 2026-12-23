@@ -76,6 +76,10 @@
     {
       "if": {"properties": {"action": {"const": "event_refused"}}},
       "then": {"properties": {"args": {"$ref": "#/$defs/event_refused"}}}
+    },
+    {
+      "if": {"properties": {"action": {"const": "memory_trouble"}}},
+      "then": {"properties": {"args": {"$ref": "#/$defs/memory_trouble"}}}
     }
   ],
   "$defs": {
@@ -142,6 +146,17 @@
       }
     },
     "drop_house_rule": {"type": "object", "required": ["id"], "properties": {"id": {"type": "string"}}},
+    "memory_trouble": {
+      "type": "object",
+      "required": ["what", "error"],
+      "properties": {
+        "what": {
+          "description": "What failed. read: the file is left alone, and nothing is remembered. save: tried again after each talk.",
+          "enum": ["read", "save"]
+        },
+        "error": {"type": "string"}
+      }
+    },
     "event_refused": {
       "type": "object",
       "required": ["event", "reason", "error"],
