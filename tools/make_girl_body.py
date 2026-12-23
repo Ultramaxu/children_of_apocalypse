@@ -13,8 +13,10 @@ layouts differ a little and that puts points on the wrong side of an edge, so
 those are paired by hand (FACE) and take the female texture spot as well. So
 this mesh is for the FemaleBody skins only.
 
-The female head is a little smaller: it is brought to the male head's size,
-which hair and hats are made for (and children's heads are big anyway).
+The female head is a little smaller: it is brought to the male head's size.
+The skull stays the male one wherever hair covers it: she wears the male
+body's hair, and the tight styles (the ponytail) are made to that skull. Any
+other shape comes out through them.
 """
 import os
 import re
@@ -27,6 +29,8 @@ PZ = Path(os.environ.get("PZ_DIR", "/media/games/steamapps/common/ProjectZomboid
 SKINNED = PZ / "media/models_X/Skinned"
 OUT = ROOT / "ChildrenOfApocalypse/42/media/models_X/Skinned/COA/GirlBody.x"
 HEAD = "Bip01_Head"
+TIGHTEST_HAIR = SKINNED / "Hair/M_Hair_PonyTail.x"
+HAIR_REACH = .03  # hair farther out than this from the skull does not count as covering it
 # Male point -> female points and their shares: x >= 0 half, the other is mirrored.
 FACE = {
     206: {205: 1}, 279: {280: 1},                  # bridge of the nose
@@ -101,6 +105,33 @@ def same_spot(points):
     return list(groups.values())
 
 
+def way_out(origin, direction, mesh):
+    """Distances from origin along direction to the mesh's surfaces."""
+    a, b, c = (mesh.points[mesh.faces[:, k]] for k in range(3))
+    e1, e2 = b - a, c - a
+    p = np.cross(direction, e2)
+    det = (e1 * p).sum(1)
+    hit = np.abs(det) > 1e-14
+    inv = np.where(hit, 1 / np.where(hit, det, 1), 0)
+    t = origin - a
+    u = (t * p).sum(1) * inv
+    q = np.cross(t, e1)
+    v = (q @ direction) * inv
+    d = (e2 * q).sum(1) * inv
+    return d[hit & (u >= 0) & (v >= 0) & (u + v <= 1) & (d > 0)]
+
+
+def under_hair(points, hair):
+    """Which points have this hair over them, seen from inside the skull."""
+    centre = np.array([0, .91, .025])
+    covered = np.zeros(len(points), dtype=bool)
+    for i, p in enumerate(points):
+        far = np.linalg.norm(p - centre)
+        out = way_out(centre, (p - centre) / far, hair)
+        covered[i] = bool(((out > far - .006) & (out < far + HAIR_REACH)).any())  # .006: vanilla skin already shows a bit
+    return covered
+
+
 def main():
     male, female = Mesh(SKINNED / "MaleBody.x"), Mesh(SKINNED / "FemaleBody.x")
     groups = same_spot(male.points)
@@ -138,6 +169,12 @@ def main():
                 target[g], male.uv[g] = spot * mirror, uv * [-1, 1] + [1, 0]
     for g in groups:
         target[g] = target[g].mean(0)
+
+    skull = under_hair(male.points, Mesh(TIGHTEST_HAIR)) & (male.head > 0)
+    for g in groups:
+        skull[g] = skull[g].any()
+    target[skull] = male.points[skull]
+    print(f"{skull.sum()} points under the hair kept")
 
     points = male.points + male.head[:, None] * (target - male.points)
     for g in groups:

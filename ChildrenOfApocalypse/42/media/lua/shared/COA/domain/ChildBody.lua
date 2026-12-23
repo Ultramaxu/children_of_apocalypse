@@ -8,15 +8,16 @@
 -- Looks: until there is a child's mesh of our own, both have the game's male
 -- body, the flat-chested one: the female body has a grown woman's figure. A
 -- daughter has that body with the female head (tools/make_girl_body.py). Both
--- start out in loose clothes with their own mesh (hoodie, jeans), which hide
--- the adult muscles.
+-- start out in loose clothes with their own mesh (hoodie or
+-- jumper, jeans), which hide the adult muscles.
 --
 -- Takes effect: size when the body is spawned or loaded, looks when spawned.
 
 COA = COA or {}
 COA.Domain = COA.Domain or {}
 
-local TOPS = { "Base.HoodieDOWN_WhiteTINT" }
+local HOODIES = { "Base.HoodieDOWN_WhiteTINT" }
+local JUMPERS = { "Base.Jumper_RoundNeck", "Base.Jumper_VNeck" } -- a ponytail sinks into a hood
 local TROUSERS = { "Base.Trousers_Denim", "Base.Trousers_JeanBaggy" }
 local TRAINERS = { "Base.Shoes_BlueTrainers", "Base.Shoes_RedTrainers" }
 
@@ -39,7 +40,7 @@ local ChildBody = {
       skin = "MaleBody0%d",
       voice = "VoiceMale",
       clothes = { { "Base.Boxers_White" }, { "Base.Socks_Ankle" }, { "Base.Tshirt_DefaultTEXTURE_TINT" },
-                  TROUSERS, TOPS, TRAINERS },
+                  TROUSERS, HOODIES, TRAINERS },
     },
     girl = {
       hair = { "PonyTail", "PonyTailBraids", "LongBraids", "Braids", "CentrePartingLong" },
@@ -47,7 +48,7 @@ local ChildBody = {
       mesh = "Skinned/COA/GirlBody", -- made for the FemaleBody skins
       voice = "VoiceFemale",
       clothes = { { "Base.Boxers_White" }, { "Base.Socks_Ankle" }, { "Base.Tshirt_DefaultTEXTURE_TINT" },
-                  TROUSERS, TOPS, TRAINERS },
+                  TROUSERS, JUMPERS, TRAINERS },
     },
   },
   skinTones = 5,
