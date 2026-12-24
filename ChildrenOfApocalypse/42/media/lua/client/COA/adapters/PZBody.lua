@@ -117,11 +117,11 @@ local function random() return ZombRandFloat(0, 1) end
 
 -- A new child's descriptor: the male body for both (see ChildBody), and the
 -- look of a son or a daughter.
-local function describeChild(look)
+local function describeChild(sex, look)
   local desc = SurvivorFactory.CreateSurvivor(SurvivorType.Neutral, false)
   desc:setVoicePrefix(look.voice)
   local visual = desc:getHumanVisual()
-  visual:setSkinTextureName(string.format(look.skin, ZombRand(COA.Domain.ChildBody.skinTones) + 1))
+  visual:setSkinTextureName(COA.Domain.ChildBody.skin(sex, ZombRand(COA.Domain.ChildBody.skinTones) + 1))
   visual:setHairModel(COA.Domain.ChildBody.pick(look.hair, random))
   visual:setBeardModel("") -- none; Java keeps it from growing (Patches.NoBeardGrowth)
   visual:setBodyHairIndex(-1)
@@ -147,12 +147,49 @@ function PZBody:spawnNearPlayer(sex)
   local look = COA.Domain.ChildBody.looks[sex]
   local psq = getSpecificPlayer(0):getCurrentSquare()
   local sq = self:freeSquareNear(psq) or psq
-  local npc = IsoPlayer.new(getCell(), describeChild(look), sq:getX(), sq:getY(), sq:getZ())
+  local npc = IsoPlayer.new(getCell(), describeChild(sex, look), sq:getX(), sq:getY(), sq:getZ())
   self:take(npc)
   giveMesh(self, npc, look)
   dress(self, npc, look)
   self.log(string.format("spawned a %s, %s at %d,%d,%d", sex, tostring(npc), sq:getX(), sq:getY(), sq:getZ()))
   return true
+end
+
+-- The hairstyles to choose from, by name: { { id, name }, ... }. The male body's, which
+-- both have (ChildBody).
+function PZBody:hairStyles()
+  local all, styles = getHairStylesInstance():getAllMaleStyles(), {}
+  for i = 0, all:size() - 1 do
+    local id = all:get(i):getName()
+    if id ~= "" and not all:get(i):isNoChoose() and not COA.Domain.ChildBody.notForChildren[id] then
+      styles[#styles + 1] = { id = id, name = getText("IGUI_Hair_" .. id) }
+    end
+  end
+  table.sort(styles, function(a, b) return a.name < b.name end)
+  return styles
+end
+
+-- The hair colors of the game's own characters (ImmutableColor).
+function PZBody:hairColors()
+  local all, colors = self.body:getDescriptor():getCommonHairColor(), {}
+  for i = 0, all:size() - 1 do colors[i + 1] = all:get(i) end
+  return colors
+end
+
+-- o: hair (a style's id), color (one of hairColors), skin (ChildBody.skin); each if it changes.
+function PZBody:changeLooks(o)
+  if not self.body then return end
+  local visual = self.body:getHumanVisual()
+  if o.hair then
+    visual:setHairModel(o.hair)
+    visual:setNonAttachedHair(nil) -- what a ponytail comes undone to: the last style's
+  end
+  if o.color then
+    visual:setHairColor(o.color)
+    visual:setNaturalHairColor(o.color)
+  end
+  if o.skin then visual:setSkinTextureName(o.skin) end
+  self.body:resetModel()
 end
 
 -- Saved on a chair or in a bed, he is back standing inside it: next to it, then.

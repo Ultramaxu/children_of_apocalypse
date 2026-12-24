@@ -57,11 +57,18 @@ local ChildBody = {
     },
   },
   skinTones = 5,
+  -- Hairstyles the player is not offered: a balding man's.
+  notForChildren = { Baldspot = true, Picard = true, Recede = true },
 }
 
 -- "boy" or "girl"; anything else is the default.
 function ChildBody.sexOr(sex)
   return sex and ChildBody.looks[sex] and sex or ChildBody.DEFAULT_SEX
+end
+
+-- The skin texture of a son or a daughter, by tone (1..skinTones).
+function ChildBody.skin(sex, tone)
+  return string.format(ChildBody.looks[sex].skin, tone)
 end
 
 -- One entry of a list. random: function() -> 0..1.

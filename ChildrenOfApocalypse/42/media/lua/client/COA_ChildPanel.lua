@@ -3,7 +3,8 @@
 -- vanilla ones) toggles a panel with his gauges (health, food, water,
 -- energy, alert, hope), his basic orders (follow, stay here, hide, go home), bringing him
 -- next to you, setting home where you stand, giving him food or drink (COA_Feed), his inventory
--- (COA_InventoryWindow), first aid both ways (COA_FirstAid), showing him
+-- (COA_InventoryWindow), first aid both ways (COA_FirstAid), hair and skin
+-- (COA_Looks), showing him
 -- something (COA_Look), Talk and the chat log. Reads and orders through
 -- COA.Child and COA.Places only.
 
@@ -41,6 +42,7 @@ local ORDERS = {
   { "Health",    function() if COA.FirstAid then COA.FirstAid.check() end end },
   { "Treat me",  function() if COA.FirstAid then COA.FirstAid.treatMe() end end },
   { "Look at this", function() if COA.Look then COA.Look.start() end end },
+  { "Looks...",  function() if COA.Looks then COA.Looks.openMenu() end end },
   { "Talk (T)",  function() if COATalkBox then COATalkBox.open() end end },
   { "Chat log",  function() if COA.ChatLog then COA.ChatLog.toggle() end end },
 }

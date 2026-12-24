@@ -389,6 +389,12 @@ function C.bring()
   end) then notices:brought("failed") end
 end
 
+-- Hair and skin (COA_Looks; o: see PZBody:changeLooks).
+function C.changeLooks(o) try("changeLooks", function() body:changeLooks(o) end) end
+
+-- "boy" | "girl"
+function C.sex() return COA.Domain.ChildBody.sexOr(store:loadSex()) end
+
 -- Is he out of the world, waiting for the player to come near?
 function C.away() return body:waiting() end
 
