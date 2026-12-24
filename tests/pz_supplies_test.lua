@@ -39,9 +39,33 @@ describe("PZWorld: what he can fill with water", function()
     with({ instanceof = always(false), FluidCategory = { Beverage = "drink", Water = "water" }, Fluid = { Water = "water" } }, function()
       local p = PZWorld.new():pantry(npc, 0)
       eq(p.bottles, { { id = 1, name = "Bottle 1", filled = 0 }, { id = 2, name = "Bottle 2", filled = 0.5 } })
-      eq(#p.drinks, 4, "those with something in them are drinks")
+      local bad = {}
+      for i, d in ipairs(p.drinks) do bad[i] = d.id .. " " .. tostring(d.bad) end
+      eq(bad, { "2 nil", "3 nil", "4 tainted", "7 poison" }, "those with something in them are drinks, not all good")
       eq(p.foods, {})
     end)
+  end)
+end)
+
+describe("PZWorld: what is bad for him", function()
+  local function food(o)
+    return { food = true, getHungChange = always(o.hunger or -0.2), isRotten = always(o.rotten or false), isBurnt = always(o.burnt or false),
+             isFrozen = always(o.frozen or false), isTainted = always(o.tainted or false), poison = o.poison, getOpeningRecipe = always(o.opens),
+             isbDangerousUncooked = always(o.meat or false), isCooked = always(o.cooked or false),
+             getScriptItem = always({ isCantEat = always(o.cantEat or false) }) }
+  end
+  local npc = { isKnownPoison = function(_, item) return item.poison == true end }
+  local function bad(o)
+    local out
+    with({ instanceof = function(i, class) return class == "Food" and i.food == true end }, function() out = PZWorld.badness(food(o), npc) end)
+    return out
+  end
+
+  it("food: why he would not eat it as it is, the plainest reason first", function()
+    eq({ bad({}), bad({ meat = true, cooked = true }) }, {})
+    eq({ bad({ rotten = true, meat = true }), bad({ cantEat = true, opens = "OpenCannedFood" }), bad({ cantEat = true }), bad({ meat = true, frozen = true }),
+         bad({ meat = true, burnt = true }), bad({ frozen = true }), bad({ poison = true }), bad({ tainted = true }), bad({ hunger = 0 }) },
+       { "rotten", "closed", "inedible", "raw", "burnt", "frozen", "poison", "tainted", "inedible" })
   end)
 end)
 

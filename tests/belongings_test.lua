@@ -108,7 +108,7 @@ describe("belongings: sections", function()
   it("food and drink apart from the rest, by name, what went bad last", function()
     local s = Belongings.sections(things({
       item({ name = "Rope" }),
-      item({ name = "Apple", kind = "food", rotten = true }),
+      item({ name = "Apple", kind = "food", bad = "rotten" }),
       item({ name = "Water Bottle", kind = "drink" }),
       item({ name = "Crackers", kind = "food" }),
       hat(),
@@ -128,7 +128,7 @@ describe("belongings: sections", function()
   it("but not across his bag and his pockets, nor good and bad", function()
     local s = Belongings.sections(things({
       item(), item({ inBag = true }),
-      item({ name = "Apple", kind = "food" }), item({ name = "Apple", kind = "food", rotten = true }) }))
+      item({ name = "Apple", kind = "food" }), item({ name = "Apple", kind = "food", bad = "rotten" }) }))
     eq(#s.others, 2)
     eq(#s.supplies, 2)
   end)
@@ -150,7 +150,7 @@ describe("belongings: what the player may do", function()
   it("food and drink: take it, or have him eat or drink it, unless it went bad", function()
     eq(Belongings.actions({ item = item({ kind = "food" }), ids = { 1 } }, things()), { "take", "eat" })
     eq(Belongings.actions({ item = item({ kind = "drink" }), ids = { 1 } }, things()), { "take", "drink" })
-    eq(Belongings.actions({ item = item({ kind = "food", rotten = true }), ids = { 1 } }, things()), { "take" })
+    eq(Belongings.actions({ item = item({ kind = "food", bad = "rotten" }), ids = { 1 } }, things()), { "take" })
   end)
 
   it("many of them: take them all too", function()
@@ -322,7 +322,7 @@ describe("belongings: for the mind", function()
       hat({ worn = true }),
       item({ id = BAG.id, name = "School Bag", kind = "bag", location = "back", worn = true }),
       item({ name = "Scratch", location = "wound", worn = true }),
-      item({ name = "Crackers", kind = "food" }), item({ name = "Apple", kind = "food", rotten = true }),
+      item({ name = "Crackers", kind = "food" }), item({ name = "Apple", kind = "food", bad = "rotten" }),
       item({ name = "Water Bottle", kind = "drink", inBag = true }),
       item(), item(), item({ name = "Rope" }),
     }, { bag = BAG })), {

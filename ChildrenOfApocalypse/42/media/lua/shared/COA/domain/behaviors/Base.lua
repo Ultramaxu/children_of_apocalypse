@@ -172,7 +172,15 @@ Base.LINES = {
   tooLoud = { "It's too loud! I was sleeping.", "Can you turn that down? I can't sleep." }, -- a TV or a radio woke him
   noFood = { "I don't have anything to eat.", "There's nothing to eat." },
   noDrink = { "I don't have anything to drink.", "I've got nothing to drink." },
-  rotten = { "Ew, it's gone bad.", "I'm not eating that, it's rotten." },
+  -- What he carries, and will not have (COA/domain/Pantry)
+  bad_rotten = { "Ew, it's gone bad.", "I'm not eating that, it's rotten." },
+  bad_raw = { "This is raw!", "I can't eat that raw. Can you cook it?" },
+  bad_closed = { "I can't open this.", "Can you open this for me?" },
+  bad_frozen = { "It's frozen solid.", "It's like a rock. It has to thaw first." },
+  bad_burnt = { "It's all burnt.", "I'm not eating that, it's black." },
+  bad_poison = { "That's poison!", "I'm not touching that. It's poison." },
+  bad_tainted = { "This water's gross.", "I'm not drinking that. It'd make me sick." },
+  bad_inedible = { "You can't eat that like this.", "I can't just eat that." },
   caught = { "I wasn't doing anything!", "Uh... it's not what it looks like.", "Just five more minutes?" },
   nothingOn = { "There's nothing on.", "Every channel is boring.", "Ugh. Nothing on TV." },
   -- He looked for something for the player, and no mind to tell it ({item}, {container})
@@ -384,32 +392,36 @@ function Base:decide(c, w)
   return intent
 end
 
--- Eating and drinking. w.child.pantry = { foods = { { id, name, rotten } },
--- drinks = { { id, name } } } (what he carries). Thirst first; one at a time;
+-- Eating and drinking. w.child.pantry = { foods = { { id, name, bad } },
+-- drinks = { { id, name, bad } } } (what he carries). Thirst first; one at a time;
 -- each at most every consumeCooldownMs. Told to (Child:eatNow), now (that
--- one, if told which), or he says he has nothing. Never rotten food; not while panicked (unless told).
+-- one, if told which), or he says he has nothing. Never
+-- what is bad for him (COA/domain/Pantry): he says why, unasked once for each.
+-- Not while panicked (unless told).
 function Base:needs(c, w, intent)
   local want, wantItem = c.wantNow, c.wantItem
   c.wantNow, c.wantItem = nil, nil
   local p = w.child.pantry
   if not p then return end
   if not want and self:isPanicked(c, w) then return end
-  c.nextConsume = c.nextConsume or {}
+  c.nextConsume, c.refused = c.nextConsume or {}, c.refused or {}
   local cfg = c.cfg
   local function try(kind, list, level, at, portion, none)
     local told = want == kind
     if not told and ((level or 0) < at or w.now < (c.nextConsume[kind] or 0)) then return false end
-    local pick, rotten
+    local pick, no
     for _, item in ipairs(list or {}) do
       if told and wantItem and item.id ~= wantItem then -- told to have another one
-      elseif item.rotten then rotten = true elseif not pick then pick = item end
+      elseif not item.bad then pick = pick or item
+      elseif told or not c.refused[item.id] then no = no or item end
     end
     c.nextConsume[kind] = w.now + cfg.consumeCooldownMs
     if pick then
       intent.consume = { kind = kind, id = pick.id, portion = portion }
       return true
     end
-    if rotten or told then intent.say = intent.say or Lines.pick(c, rotten and "rotten" or none) end
+    if no then c.refused[no.id] = true end
+    if no or told then intent.say = intent.say or Lines.pick(c, no and "bad_" .. no.bad or none) end
     return false
   end
   if try("drink", p.drinks, w.child.thirst, cfg.drinkAtThirst, cfg.drinkPortion, "noDrink") then return end

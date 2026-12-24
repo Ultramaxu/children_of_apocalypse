@@ -84,7 +84,7 @@ describe("food at home: when he goes", function()
     end
     local function has(...) return { foods = { ... }, drinks = {} } end
     eq({ doing(), doing({ hunger = CFG.eatAtHunger - 0.01 }) }, { "get_food", "read" })
-    eq({ doing({ pantry = has({ id = 1, name = "Apple" }) }), doing({ pantry = has({ id = 1, name = "Apple", rotten = true }) }) }, { "read", "get_food" })
+    eq({ doing({ pantry = has({ id = 1, name = "Apple" }) }), doing({ pantry = has({ id = 1, name = "Steak", bad = "raw" }) }) }, { "read", "get_food" })
   end)
 
   it("not told what he carries: no", function()

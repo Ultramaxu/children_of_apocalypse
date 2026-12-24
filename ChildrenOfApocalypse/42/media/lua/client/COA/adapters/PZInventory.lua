@@ -121,7 +121,7 @@ function PZInventory:describe(item, bag, worn)
     worn = location ~= nil,
     his = isOn(npc, container),
     inBag = isOn(npc, container) and container ~= npc:getInventory(),
-    rotten = kind == "food" and item:isRotten(),
+    bad = (kind == "food" or kind == "drink") and COA.Adapters.PZWorld.badness(item, npc) or nil,
     broken = item:isBroken(),
     noBag = noBag,
   }

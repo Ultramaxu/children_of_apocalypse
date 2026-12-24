@@ -1,6 +1,6 @@
 -- Domain spec: eating and drinking (every child). Hungry or thirsty enough,
 -- with food or drink on him, he eats or drinks some, at most every
--- consumeCooldownMs for each; never rotten food (he says so); not while
+-- consumeCooldownMs for each; nothing that is bad for him (he says so); not while
 -- panicked. Told to (the mind's eat / drink), he does it now, or says he has
 -- nothing. The game's hunger and thirst are 0..1 (0: full).
 local Child = require "COA/domain/Child"
@@ -9,8 +9,8 @@ local describe, it, eq, truthy, falsy = T.describe, T.it, T.eq, T.truthy, T.fals
 
 local CFG = Templates.basic:configFor()
 
-local CRACKERS = { id = 11, name = "Crackers", rotten = false }
-local OLD_BREAD = { id = 12, name = "Bread", rotten = true }
+local CRACKERS = { id = 11, name = "Crackers" }
+local OLD_BREAD = { id = 12, name = "Bread", bad = "rotten" }
 local WATER = { id = 21, name = "Water Bottle" }
 
 local function world(o)
@@ -57,6 +57,23 @@ describe("needs: eating", function()
     eq(c:decide(world({ now = 1, hunger = 0.5, foods = { OLD_BREAD } })).say, nil, "not every tick")
   end)
 
+  it("nothing else that would make him sick, or can't be eaten: he says why, once for each", function()
+    for _, bad in ipairs({ "rotten", "raw", "closed", "frozen", "burnt", "poison", "tainted", "inedible" }) do
+      local c = child()
+      local w = world({ hunger = 0.5, foods = { { id = 1, name = "Steak", bad = bad } } })
+      local i = c:decide(w)
+      eq({ i.consume, i.say }, { nil, Templates.basic.LINES["bad_" .. bad][1] }, bad)
+      w.now = CFG.consumeCooldownMs
+      eq(c:decide(w).say, nil, "he said it")
+      w.now = 2 * CFG.consumeCooldownMs
+      w.child.pantry.foods[2] = { id = 2, name = "Bread", bad = "rotten" }
+      truthy(c:decide(w).say, "another one")
+      w.now = w.now + 1
+      c:eatNow("eat")
+      truthy(c:decide(w).say, "told to: he says it again")
+    end
+  end)
+
   it("not while panicked", function()
     eq(child():decide(world({ hunger = 0.5, panic = 100, foods = { CRACKERS } })).consume, nil)
   end)
@@ -73,6 +90,13 @@ describe("needs: drinking", function()
     eq(child():decide(world({ thirst = CFG.drinkAtThirst, drinks = { WATER } })).consume,
        { kind = "drink", id = 21, portion = CFG.drinkPortion })
     eq(child():decide(world({ thirst = CFG.drinkAtThirst - 0.01, drinks = { WATER } })).consume, nil)
+  end)
+
+  it("no tainted water: another drink, or he says so", function()
+    local PUDDLE = { id = 22, name = "Water Bottle", bad = "tainted" }
+    eq(child():decide(world({ thirst = 0.5, drinks = { PUDDLE, WATER } })).consume.id, WATER.id)
+    local i = child():decide(world({ thirst = 0.5, drinks = { PUDDLE } }))
+    eq({ i.consume, i.say }, { nil, Templates.basic.LINES.bad_tainted[1] })
   end)
 
   it("hungry and thirsty: a drink first, then food once the drink's cooldown is not in the way", function()
@@ -111,7 +135,7 @@ describe("needs: told to eat or drink", function()
   it("only rotten food: he says it is rotten", function()
     local c = child()
     c:eatNow("eat")
-    eq(c:decide(world({ foods = { OLD_BREAD } })).say, Templates.basic.LINES.rotten[1])
+    eq(c:decide(world({ foods = { OLD_BREAD } })).say, Templates.basic.LINES.bad_rotten[1])
   end)
 end)
 
@@ -124,7 +148,7 @@ end)
 
 describe("needs: edges", function()
   it("told to eat a particular one: that one, or nothing if it is gone or went bad", function()
-    local APPLE = { id = 13, name = "Apple", rotten = false }
+    local APPLE = { id = 13, name = "Apple" }
     local c = child()
     c:eatNow("eat", APPLE.id)
     eq(c:decide(world({ foods = { CRACKERS, APPLE } })).consume.id, APPLE.id)
@@ -133,7 +157,7 @@ describe("needs: edges", function()
     eq({ i.consume, i.say }, { nil, Templates.basic.LINES.noFood[1] })
     c:eatNow("eat", OLD_BREAD.id)
     i = c:decide(world({ now = 2, foods = { CRACKERS, OLD_BREAD } }))
-    eq({ i.consume, i.say }, { nil, Templates.basic.LINES.rotten[1] })
+    eq({ i.consume, i.say }, { nil, Templates.basic.LINES.bad_rotten[1] })
     c:eatNow("eat")
     eq(c:decide(world({ now = 3, foods = { CRACKERS, APPLE } })).consume.id, CRACKERS.id, "any, next time")
   end)

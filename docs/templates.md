@@ -201,8 +201,11 @@ you; there is no built-in line for it). He eats and drinks from both. Hungry eno
 "Hungry") with food on him, he eats some (`eatPortion`: all of it); thirsty
 enough (`drinkAtThirst`) with a drink, he drinks some (`drinkPortion` of the
 container). Thirst first, one at a time, each at most every
-`consumeCooldownMs`; never rotten food (he says so); not while panicked.
-Told to (the mind's `eat` / `drink`), he does it now, or says he has
+`consumeCooldownMs`; not while panicked. What is bad for him he never has
+(`COA/domain/Pantry.lua`, `PZWorld.badness`): `rotten`, `raw` (dangerous uncooked),
+`closed` (a can), `frozen`, `burnt`, known `poison`, `tainted` water, or `inedible` as it
+is (flour, a spice). He says why, unasked once for each thing. With nothing else on him he
+is as hungry or thirsty as with nothing. Told to (the mind's `eat` / `drink`), he does it now, or says he has
 nothing. For now he eats and drinks instantly, without the animation.
 
 ## Seeing to his own needs (cautious_smart, at home)
@@ -215,7 +218,7 @@ chose, he looks at what he carries:
   less, or he has nothing of the kind, no drink, and is thirsty. He goes to the nearest
   tap on his floor (any, else), drinks if thirsty, and fills every bottle that is not
   full, with the game's own action (`PZBody:fill`, `ISTakeWaterAction`).
-- **`get_food`**: hungry (`eatAtHunger`), with nothing on him that is not rotten. He asks
+- **`get_food`**: hungry (`eatAtHunger`), with nothing on him he would eat. He asks
   for the containers of the house (`Child:wantsHouse`: `w.house`, as for `look_for`) and
   goes from one to the next: where he found food last (`c.foodAt`), then the kitchen's,
   then the rest, the nearest first. He looks into each for `searchLookMs`; the first with
@@ -240,8 +243,7 @@ What counts (`PZWorld`): **to fill**, a container of 3 litres at most, empty or 
 only clean water in it; **a tap** (`home.water` in the layout), anything in the house
 the game says has clean water, toilets aside. Not tainted water, and nothing outdoors:
 a rain barrel in the garden is not in a room of the house. **To eat** (`PZHouse`), what
-the game itself would eat on a double click: not raw meat, a closed can, or anything
-rotten, burnt or known to be poisoned; nor frozen. Not what lies on the floor. He takes
+is not [bad for him](#eating-and-drinking-every-child). Not what lies on the floor. He takes
 nothing he has no room for.
 
 ## Tiredness (cautious_smart)

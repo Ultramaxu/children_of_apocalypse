@@ -118,7 +118,7 @@ local function inGame(fn)
   }, { __index = function() return nothing end })
   local things = { items = {
     { id = 1, name = "Red T-shirt", kind = "clothes", worn = true, location = "base:tshirt" },
-    { id = 2, name = "Apple", kind = "food" }, { id = 3, name = "Old Apple", kind = "food", rotten = true },
+    { id = 2, name = "Apple", kind = "food" }, { id = 3, name = "Old Apple", kind = "food", bad = "rotten" },
     { id = 4, name = "Nails", kind = "other" }, { id = 5, name = "Nails", kind = "other" },
     { id = 6, name = "School Bag", kind = "bag", worn = true, location = "base:back" } }, bag = { id = 6, name = "School Bag" } }
   COA = setmetatable({ Adapters = {

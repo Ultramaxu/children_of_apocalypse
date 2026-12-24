@@ -7,6 +7,8 @@
 --   w.child = { hunger, thirst, pantry, tired, getting, lookedFor }, w.hours
 --   data: { need = "thirsty" | "hungry" | "tired", looked = true | nil }
 
+require "COA/domain/Pantry"
+
 COA = COA or {}
 COA.Domain = COA.Domain or {}
 COA.Domain.SenseTypes = COA.Domain.SenseTypes or {}
@@ -23,17 +25,14 @@ function OwnNeeds.new()
   return { told = {}, need = nil }
 end
 
-local function hasFood(pantry)
-  for _, food in ipairs(pantry.foods) do if not food.rotten then return true end end
-  return false
-end
+local function none(list) return #COA.Domain.Pantry.good(list) == 0 end
 
 function OwnNeeds.notice(seen, w, cfg)
   local ch, pantry = w.child, w.child.pantry
   if not w.hours then return nil end
   local has = {
-    thirsty = pantry and #pantry.drinks == 0 and (ch.thirst or 0) >= cfg.drinkAtThirst,
-    hungry = pantry and not hasFood(pantry) and (ch.hunger or 0) >= cfg.eatAtHunger,
+    thirsty = pantry and none(pantry.drinks) and (ch.thirst or 0) >= cfg.drinkAtThirst,
+    hungry = pantry and none(pantry.foods) and (ch.hunger or 0) >= cfg.eatAtHunger,
     tired = (ch.tired or 0) >= cfg.tiredAt,
   }
   seen.need = nil

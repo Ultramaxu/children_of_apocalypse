@@ -103,13 +103,8 @@ function PZHouse.lyingOn(squares)
   return { size = function() return #items end, get = function(_, i) return items[i + 1] end }
 end
 
--- Good to eat as it is: as the game's own double click on it would have it
--- (ISInventoryPane), and not frozen.
-local function isMeal(item, npc)
-  return instanceof(item, "Food") and item:getHungChange() < 0 and not item:getScriptItem():isCantEat()
-    and not item:isBurnt() and not item:isRotten() and not item:isFrozen() and not npc:isKnownPoison(item)
-    and not (item:isbDangerousUncooked() and not item:isCooked())
-end
+-- Good to eat as it is.
+local function isMeal(item, npc) return instanceof(item, "Food") and not PZWorld.badness(item, npc) end
 
 -- What is in it, bags and boxes in it too: { name, type, category, food = its id, when
 -- he can eat it as it is }.

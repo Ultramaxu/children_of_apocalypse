@@ -29,7 +29,7 @@
 --                cared,                             -- the player checks or treats him now
 --                room,                              -- the room he is in (lower case), nil outside
 --                hunger, thirst,                    -- the game's, 0..1 (0: full)
---                pantry = nil | { foods = { { id, name, rotten } }, drinks = { { id, name } },
+--                pantry = nil | { foods = { { id, name, bad } }, drinks = { { id, name, bad } }, -- bad: COA/domain/Pantry
 --                                 bottles = { { id, name, filled } } }, -- to carry water in; filled: 0..1
 --                getting = nil | "get_water" | "get_food",      -- what he needs and sees to now (Child:getting)
 --                lookedFor = { thirsty, hungry },           -- true: he went for it in vain

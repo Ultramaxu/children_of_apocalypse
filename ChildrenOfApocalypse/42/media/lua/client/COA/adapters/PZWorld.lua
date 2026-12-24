@@ -148,6 +148,24 @@ local function isDrink(item)
   return fluid ~= nil and fluid:isCategory(FluidCategory.Beverage)
 end
 
+-- Why he would not have that food or drink as it is, or nil (COA/domain/Pantry): what
+-- the game's own double click leaves alone (ISInventoryPane), frozen food and tainted
+-- water. The plainest reason first. npc: who would know a poison when he sees it.
+function PZWorld.badness(item, npc)
+  if not instanceof(item, "Food") then
+    local fc = item:getFluidContainer()
+    return fc:isTainted() and "tainted" or fc:isPoisonous() and "poison" or nil
+  end
+  if item:isRotten() then return "rotten" end
+  if item:getScriptItem():isCantEat() then return item:getOpeningRecipe() and "closed" or "inedible" end
+  if item:isBurnt() then return "burnt" end
+  if item:isbDangerousUncooked() and not item:isCooked() then return "raw" end
+  if item:isFrozen() then return "frozen" end
+  if npc and npc:isKnownPoison(item) then return "poison" end
+  if item:isTainted() then return "tainted" end
+  return item:getHungChange() >= 0 and "inedible" or nil
+end
+
 -- To carry water in: empty, or with nothing but clean water in it, and not too big for
 -- a child (a bucket, a petrol can).
 local BOTTLE_LITRES = 3
@@ -166,9 +184,9 @@ local function pantryOf(npc)
   for i = 0, items:size() - 1 do
     local item = items:get(i)
     if instanceof(item, "Food") then
-      foods[#foods + 1] = { id = item:getID(), name = item:getDisplayName(), rotten = item:isRotten() }
+      foods[#foods + 1] = { id = item:getID(), name = item:getDisplayName(), bad = PZWorld.badness(item, npc) }
     elseif isDrink(item) then
-      drinks[#drinks + 1] = { id = item:getID(), name = item:getDisplayName() }
+      drinks[#drinks + 1] = { id = item:getID(), name = item:getDisplayName(), bad = PZWorld.badness(item, npc) }
     end
     if not instanceof(item, "Food") and isBottle(item) then
       bottles[#bottles + 1] = { id = item:getID(), name = item:getDisplayName(), filled = item:getFluidContainer():getFilledRatio() }

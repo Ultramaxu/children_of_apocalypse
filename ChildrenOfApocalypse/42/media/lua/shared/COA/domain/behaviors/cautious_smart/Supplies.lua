@@ -16,8 +16,10 @@
 
 require "COA/domain/Geo"
 require "COA/domain/HouseRules"
+require "COA/domain/Pantry"
 local Geo = COA.Domain.Geo
 local HouseRules = COA.Domain.HouseRules
+local Pantry = COA.Domain.Pantry
 
 COA.Domain.Behaviors = COA.Domain.Behaviors or {}
 COA.Domain.Behaviors.CautiousSmartParts = COA.Domain.Behaviors.CautiousSmartParts or {}
@@ -30,16 +32,14 @@ local FULL = 1
 local function shortOfWater(c, w)
   local p, cfg = w.child.pantry, c.cfg
   if not p or not p.bottles then return false end
-  if #p.bottles == 0 then return #p.drinks == 0 and w.child.thirst >= cfg.drinkAtThirst end
+  if #p.bottles == 0 then return #Pantry.good(p.drinks) == 0 and w.child.thirst >= cfg.drinkAtThirst end
   for _, b in ipairs(p.bottles) do if b.filled > cfg.refillBelow then return false end end
   return true
 end
 
 -- How much food he has that is good.
 local function foodOf(w)
-  local good = {}
-  for _, f in ipairs(w.child.pantry and w.child.pantry.foods or {}) do if not f.rotten then good[#good + 1] = f end end
-  return #good
+  return #Pantry.good(w.child.pantry and w.child.pantry.foods)
 end
 
 local function shortOfFood(c, w)

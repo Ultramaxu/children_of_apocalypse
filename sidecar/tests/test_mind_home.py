@@ -107,6 +107,11 @@ def test_water_only_where_it_runs():
         assert (commands, result.is_error, result.content) == ([], True, "no clean water runs in your home")
 
 
+def test_he_knows_what_he_will_not_eat():
+    for word in ("(rotten)", "(raw", "(closed", "(frozen)", "(burnt)", "(poisonous)", "(tainted water)"):
+        assert word in RULES, word
+
+
 def test_he_can_always_look_for_food():
     assert call("do_at_home", {"activity": "get_food"})[0] == [Command("do_at_home", {"activity": "get_food"})]
 

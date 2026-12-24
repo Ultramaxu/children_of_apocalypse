@@ -77,6 +77,8 @@ describe("water at home: when he goes", function()
       g.tick(change)
       return g.c.homeActivity
     end
+    local puddle = { foods = {}, drinks = { { id = 5, name = "Water Bottle", bad = "tainted" } }, bottles = {} }
+    eq(doing({ thirst = CFG.drinkAtThirst, pantry = puddle }), "get_water", "what he has is no good")
     local juice = { foods = {}, drinks = { { id = 5, name = "Juice" } }, bottles = {} }
     eq({ doing({ thirst = CFG.drinkAtThirst }), doing({ thirst = CFG.drinkAtThirst - 0.01 }),
          doing({ thirst = CFG.drinkAtThirst, pantry = juice }) }, { "get_water", "read", "read" })

@@ -15,9 +15,12 @@
 --     location = nil | "hat" | ...,  -- where it is worn (the game's body location)
 --     type = nil | "Base.Hat_Beany",  -- the game's item type
 --     weight, wornWeight,            -- carried, and worn
---     worn, inBag, rotten, broken,   -- true or not
+--     worn, inBag, broken,           -- true or not
+--     bad = nil | "rotten" | "raw" | ..., -- food or drink he will not have, and why (COA/domain/Pantry)
 --     noBag,                         -- too big for the bag he wears, or not allowed in it
 --     his }                          -- it is on him already (not the player's)
+
+require "COA/domain/Pantry"
 
 COA = COA or {}
 COA.Domain = COA.Domain or {}
@@ -141,9 +144,9 @@ end
 
 local function isSupply(item) return item.kind == "food" or item.kind == "drink" end
 
--- What was gone bad last, then by name.
+-- What he will not have last, then by name.
 local function byName(a, b)
-  if a.item.rotten ~= b.item.rotten then return not a.item.rotten end
+  if (a.item.bad == nil) ~= (b.item.bad == nil) then return a.item.bad == nil end
   return a.item.name < b.item.name
 end
 
@@ -151,7 +154,7 @@ end
 local function rowsOf(items)
   local rows, byKey = {}, {}
   for _, i in ipairs(items) do
-    local key = table.concat({ i.name, i.kind, tostring(i.inBag), tostring(i.rotten), tostring(i.broken) }, "|")
+    local key = table.concat({ i.name, i.kind, tostring(i.inBag), tostring(i.bad), tostring(i.broken) }, "|")
     local row = byKey[key]
     if row then
       table.insert(row.ids, i.id)
@@ -210,7 +213,7 @@ function Belongings.actions(row, things)
   if i.location and not i.broken then add("wear") end
   add("take")
   if #row.ids > 1 then add("takeAll") end
-  if isSupply(i) and not i.rotten then add(i.kind == "food" and "eat" or "drink") end
+  if isSupply(i) and not i.bad then add(i.kind == "food" and "eat" or "drink") end
   if things.bag then add(i.inBag and "toPockets" or "toBag") end
   return out
 end
@@ -291,7 +294,7 @@ function Belongings.forMind(things)
     end
     local isBag = things.bag and things.bag.id == i.id
     if not isBag and not (i.worn and not Belongings.slotOf(i.location)) then
-      table.insert(list, i.rotten and (i.name .. " (rotten)") or i.name)
+      table.insert(list, i.bad and (i.name .. " (" .. COA.Domain.Pantry.BAD[i.bad] .. ")") or i.name)
     end
   end
   return { wearing = counted(wearing), bag = things.bag and things.bag.name or nil,

@@ -30,7 +30,17 @@ ones the vanilla Drink menu offers).
 | **Eat** | Hungry (food gauge about 75% or less: the game's "Hungry") | All of it. |
 
 Thirst first, one at a time, each at most once a minute; not while he is
-panicking. He **never eats rotten food**, and says so.
+panicking.
+
+He **refuses what would make him sick**, also when you tell him to have it, and says why:
+
+- rotten, burnt, or raw food that is dangerous uncooked (meat, for one): cook it first;
+- closed cans: open them for him;
+- frozen food, until it has thawed;
+- tainted water, and what is plainly poisonous.
+
+It stays in his bag, marked in [his things](inventory.md), and does not count as food or
+drink: with nothing else he is hungry or thirsty, and says so.
 
 ## Helping himself at home
 
@@ -42,8 +52,7 @@ In [his home](home-life.md) he looks after himself:
 - **He is hungry with nothing left on him**: he looks through the cupboards, the kitchen
   first, takes up to two things to eat, and eats. Next time he starts where he found some.
 
-He takes only what can be eaten as it is: no raw meat, closed cans, frozen, burnt or
-rotten food, and nothing off the floor. Lock a crate you built, and he leaves it alone.
+He takes only what [he would eat](#when-he-eats-and-drinks), and nothing off the floor. Lock a crate you built, and he leaves it alone.
 
 For water, it takes a tap that still runs, or a sink or dispenser with clean water left in it, inside
 the house. He does not touch tainted water, toilets or the rain barrel outside, and does

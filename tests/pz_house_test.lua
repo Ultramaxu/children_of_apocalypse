@@ -99,6 +99,7 @@ describe("PZHouse: the containers", function()
       local i = item("Stew", "Food")
       i.class, i.getID = "Food", always(7)
       i.getHungChange, i.isFrozen, i.isRotten, i.isBurnt = always(o.hunger or -0.1), always(o.frozen or false), always(o.rotten or false), always(o.burnt or false)
+      i.isTainted, i.getOpeningRecipe = always(o.tainted or false), always(nil)
       i.getScriptItem = always({ isCantEat = always(o.closed or false) })
       i.isbDangerousUncooked, i.isCooked = always(o.raw or o.cooked or false), always(o.cooked or false)
       i.poison = o.poison
@@ -111,7 +112,7 @@ describe("PZHouse: the containers", function()
       return id
     end
     eq({ eaten({}), eaten({ cooked = true }) }, { 7, 7 })
-    for _, bad in ipairs({ "frozen", "rotten", "burnt", "closed", "raw", "poison" }) do eq(eaten({ [bad] = true }), nil, bad) end
+    for _, bad in ipairs({ "frozen", "rotten", "burnt", "closed", "raw", "poison", "tainted" }) do eq(eaten({ [bad] = true }), nil, bad) end
     eq(eaten({ hunger = 0 }), nil, "a spice")
   end)
 
