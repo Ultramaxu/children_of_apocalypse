@@ -154,15 +154,15 @@ describe("PZWorld: TVs", function()
   it("what a TV or a radio says, since the last look; the player's own radio is where they are", function()
     local say
     local world = PZWorld.new()
-    local function device(tv) return { getDeviceData = always({ getIsTelevision = always(tv), getChannel = always(203) }) } end
+    local function device(tv) return { getDeviceData = always({ getIsTelevision = always(tv), getChannel = always(203), getDeviceVolume = always(0.4) }) } end
     with({ Events = { OnDeviceText = { Add = function(f) say = f end } }, getZomboidRadio = always({ getChannelName = always("PawsTV") }),
            getPlayer = always({ getX = always(7), getY = always(8), getZ = always(0) }) }, function()
       world:watchDevices()
       say("g", "", 1.5, 2.5, 0, "Hello.", device(true))
       say("g", "", -1, -1, -1, "Over.", device(false))
       say("g", "", 1, 1, 0, nil, device(true))
-      eq(world:takeHeard(), { { text = "Hello.", x = 1.5, y = 2.5, z = 0, source = "tv", channel = "PawsTV" },
-                              { text = "Over.", x = 7, y = 8, z = 0, source = "radio", channel = "PawsTV" } })
+      eq(world:takeHeard(), { { text = "Hello.", x = 1.5, y = 2.5, z = 0, source = "tv", channel = "PawsTV", volume = 0.4 },
+                              { text = "Over.", x = 7, y = 8, z = 0, source = "radio", channel = "PawsTV", volume = 0.4 } })
       eq(world:takeHeard(), {})
     end)
   end)

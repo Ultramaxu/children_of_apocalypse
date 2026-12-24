@@ -14,12 +14,22 @@
 --   player_back  { hours }  the player came back within cfg.backTiles of him,
 --                           after cfg.absenceHours (game hours) or more farther
 --                           than cfg.absenceTiles
+--   woken { by, channel? }  asleep, a loud TV or radio near him woke him (by: "tv"
+--                           | "radio"); at most every cfg.noiseAgainMs
+-- Asleep (w.child.asleep) he hears of that, of being hurt, and of the player hurt
+-- within cfg.hurtWakesTiles: each wakes him (ChildService). The rest waits until
+-- he is awake.
 --
 -- The snapshot needs (beyond COA/domain/Child's): hours (the game's world
--- hours), player.health, child.health (0..100), player.seen, player.wounds.
+-- hours), player.health, child.health (0..100), player.seen, player.wounds, heard
+-- (COA/domain/senses/Broadcast).
 
+require "COA/domain/Geo"
 require "COA/domain/Sight"
+require "COA/domain/senses/Broadcast"
+local Geo = COA.Domain.Geo
 local Sight = COA.Domain.Sight
+local Broadcast = COA.Domain.SenseTypes.Broadcast
 
 local Wakeups = {}
 
@@ -30,6 +40,7 @@ Wakeups.LINES = {
   child_hurt = "childHurt",
   player_bitten = "playerBitten",
   player_back = "playerBack",
+  woken = "tooLoud",
 }
 
 function Wakeups.new()
@@ -39,6 +50,7 @@ function Wakeups.new()
     child = { mark = nil, nextAt = 0, by = nil },
     bites = nil,                            -- by body part, those he has seen; nil: not looked yet
     awaySince = nil,                        -- game hours the player went far, or nil
+    noiseAt = nil,                          -- a noise last woke him
   }
 end
 
@@ -81,25 +93,43 @@ local function newBites(s, w, cfg)
   return where
 end
 
+-- The first loud TV or radio near him, or nil.
+local function noise(w, cfg)
+  for _, line in ipairs(w.heard or {}) do
+    if (line.volume or 0) >= cfg.noiseVolume and Broadcast.near(w.child, line, cfg) then return line end
+  end
+  return nil
+end
+
 -- What happened this tick, as events { type, data }, in a fixed order.
 function Wakeups.check(s, w, cfg)
   local out = {}
   local function add(type, data) out[#out + 1] = { type = type, data = data } end
 
+  local asleep, p, ch = w.child.asleep, w.player, w.child
+  local loud = asleep and noise(w, cfg)
+  if loud and not (s.noiseAt and w.now - s.noiseAt < cfg.noiseAgainMs) then
+    s.noiseAt = w.now
+    add("woken", { by = loud.source, channel = loud.channel })
+  end
+
   local n = zombiesWithin(w, cfg.manyZombiesRange)
-  if not s.crowded and n > cfg.manyZombies then
+  if not s.crowded and not asleep and n > cfg.manyZombies then
     s.crowded = true
     add("zombies_many", { count = n })
   elseif s.crowded and n <= cfg.manyZombiesRearm then
     s.crowded = false
   end
 
-  if hurt(s.player, w.player.health, w.now, cfg) then add("player_hurt", {}) end
+  if hurt(s.player, p.health, w.now, cfg) and not (asleep and Geo.dist(p.x, p.y, ch.x, ch.y) > cfg.hurtWakesTiles) then
+    add("player_hurt", {})
+  end
   for _, h in ipairs(w.child.hurt or {}) do s.child.by = h.source end
   if hurt(s.child, w.child.health, w.now, cfg) then
     add("child_hurt", { by = s.child.by })
     s.child.by = nil
   end
+  if asleep then return out end
 
   local bites = newBites(s, w, cfg)
   if #bites > 0 then add("player_bitten", { where = bites }) end

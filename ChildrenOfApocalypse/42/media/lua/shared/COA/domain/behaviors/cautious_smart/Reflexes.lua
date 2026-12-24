@@ -31,10 +31,11 @@ local function anchor(c, w)
   return { x = w.player.x, y = w.player.y }
 end
 
--- Fleeing: a zombie within fleeDistance, until it is fleeSafeDistance away.
+-- Fleeing: a zombie within fleeDistance, until it is fleeSafeDistance away. Asleep,
+-- only one he hears.
 function Reflexes:inDanger(c, w)
   local _, d = Geo.nearestZombie(w)
-  if not d then return false end
+  if not d or (w.child.asleep and not self:perceivesZombie(c, w)) then return false end
   if c.fleeing then return d < c.cfg.fleeSafeDistance end
   return d <= c.cfg.fleeDistance
 end

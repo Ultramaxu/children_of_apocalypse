@@ -192,6 +192,100 @@ describe("cautious_smart home life: night", function()
   end)
 end)
 
+describe("cautious_smart home life: bedtime, with the TV he turned on still on", function()
+  local NIGHT, ON = CFG.bedtimeHour, { { x = 12, y = 8, z = 0, spotX = 12, spotY = 10, room = "livingroom", on = true } }
+  local TV_OFF = { kind = "tv", x = 12, y = 8, z = 0, on = false }
+  local function at(x, y, o)
+    o = o or {}
+    o.cx, o.cy, o.hour = x + 0.5, y + 0.5, o.hour or NIGHT
+    o.layout = {}
+    for k, v in pairs(LAYOUT) do o.layout[k] = v end
+    o.layout.tvs = o.tvs or ON
+    return world(o)
+  end
+  -- Watching it since before his bedtime; he turned it on, unless it was on already.
+  local function watching(tvs)
+    local c = child({ config = only("tv") })
+    c:decide(world())
+    c:decide(at(12, 10, { hour = 12, walking = true }))
+    c:decide(at(12, 10, { hour = 12, tvs = tvs or LAYOUT.tvs }))
+    return c
+  end
+
+  it("he turns it off, then goes to bed", function()
+    local c = watching()
+    eq(c:decide(at(12, 10)).device, nil)
+    eq(c:decide(at(12, 10)).move, { kind = "goto", x = 12, y = 10, z = 0 })
+    c:decide(at(12, 10, { walking = true }))
+    eq(c:decide(at(12, 10)).device, TV_OFF)
+    eq(c:decide(at(12, 10)).move, { kind = "goto", x = 16, y = 16, z = 0 }, "though the TV is read as on a while longer")
+    eq(c.homeActivity, "sleep")
+  end)
+
+  it("sent to bed in a talk: the same, and in the morning he does not go back to it", function()
+    local c = watching()
+    c:talkedTo(0)
+    c:decide(at(12, 10, { px = 1.5, py = 1.5 }))
+    c:wishFor({ name = "sleep" })
+    c:decide(at(12, 10, { px = 1.5, py = 1.5 }))
+    c:decide(at(12, 10, { px = 1.5, py = 1.5 }))
+    eq({ c.homeActivity, c.paused }, { "tv_off", nil })
+    c:decide(at(12, 10, { walking = true }))
+    eq(c:decide(at(12, 10)).device, TV_OFF)
+    eq(c:decide(at(12, 10)).move, { kind = "goto", x = 16, y = 16, z = 0 })
+  end)
+
+  it("what he was at when the talk came, breaking a rule unseen, is still his secret", function()
+    local r = rules({ kind = "forbid", text = "no TV", activity = "tv" })
+    local c = child({ config = only("tv") })
+    c:wishFor({ name = "tv" })
+    c:decide(world({ rules = r }))
+    c:decide(world({ rules = r, cx = 12.5, cy = 10.5, walking = true }))
+    c:decide(world({ rules = r, cx = 12.5, cy = 10.5 }))
+    c:talkedTo(0)
+    c:decide(world({ rules = r, cx = 12.5, cy = 10.5, px = 1.5, py = 1.5 }))
+    c:takeNews()
+    c:wishFor({ name = "sleep" })
+    c:decide(at(12, 10, { rules = r }))
+    eq(news(c, "rule_secret"), { { id = "r1", rule = "no TV", activity = "tv" } })
+  end)
+
+  it("not while the player watches it", function()
+    local d = CFG.tvSeatTiles
+    local c = watching()
+    eq(c:decide(at(12, 10, { px = 12 + d, py = 8 })).move, { kind = "goto", x = 16, y = 16, z = 0 }, "watching")
+    c = watching()
+    c:decide(at(12, 10, { px = 12 + d + 0.1, py = 8 }))
+    c:decide(at(12, 10, { px = 12 + d + 0.1, py = 8 }))
+    eq(c.homeActivity, "tv_off", "too far to watch")
+    c = watching()
+    local up = at(12, 10, { px = 12, py = 8 })
+    up.player.z = 1
+    c:decide(up)
+    c:decide(up)
+    eq(c.homeActivity, "tv_off", "upstairs")
+  end)
+
+  it("not one that was on before he came, nor one that is off or gone", function()
+    local c = watching(ON)
+    eq(c:decide(at(12, 10)).move, { kind = "goto", x = 16, y = 16, z = 0 }, "someone else's")
+    c = watching()
+    eq(c:decide(at(12, 10, { tvs = LAYOUT.tvs })).move, { kind = "goto", x = 16, y = 16, z = 0 }, "off")
+    c = watching()
+    eq(c:decide(at(12, 10, { tvs = {} })).move, { kind = "goto", x = 16, y = 16, z = 0 }, "gone")
+  end)
+
+  it("nor one he turned off, or somebody else did, and that is on again", function()
+    local c = watching()
+    c:decide(at(12, 10, { now = CFG.homeActivityMinMs, hour = 12 }))
+    eq(c:decide(at(12, 10, { now = CFG.homeActivityMinMs + 1 })).move, { kind = "goto", x = 16, y = 16, z = 0 })
+    c = watching()
+    local off = { { x = 12, y = 8, z = 0, spotX = 12, spotY = 10, room = "livingroom", on = false } }
+    c:decide(at(12, 10, { now = CFG.tvZapMs, hour = 12, tvs = off }))
+    eq(c:decide(at(12, 10, { now = CFG.tvZapMs + 1 })).move, { kind = "goto", x = 16, y = 16, z = 0 })
+  end)
+end)
+
 describe("cautious_smart home life: house rules", function()
   local BED_AT_8 = { kind = "bedtime", text = "bed by 8", at = 20 }
 

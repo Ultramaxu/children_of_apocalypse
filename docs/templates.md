@@ -229,6 +229,16 @@ With these settings a day up (7:00 to 21:00) makes 70, and a night in bed undoes
   a talk wakes him; he hides, and goes back to sleep later the same night unless
   he is below `napUntil`. Told to hide, he stays awake.
 
+**What wakes him early**: a talk; new orders; a zombie he hears (or being very
+scared); being hurt; the player hurt within `hurtWakesTiles` (15); a TV or a radio
+at `noiseVolume` (0.7) or louder within `hearBroadcastTiles` (8), at most every
+`noiseAgainMs` (5 minutes), event `woken`. The game's TVs start at full volume. For
+the last three he gets up as for a talk (`Child:wake`): at home he comes to the
+player if they are in the house, and is back in bed `talkHoldMs` after the last
+word. Otherwise his eyes are shut (`COA/domain/Asleep.lua`, on the snapshot): no
+zombies seen, nothing noticed about the player, nothing heard on TV; a crowd, a
+bite or the player coming back is news once he is awake.
+
 Asleep is the posture `sleep`, once he is there (`c.sleeping`: `bed` or `ground`),
 and he makes no remarks. On the ground he sleeps sitting up: the game has the clip
 (`Bob_SitGround_SleepIdle`) but nothing that plays it, so the mod adds that
@@ -301,7 +311,8 @@ on if it is off, and finds a channel with something on, unless he wants a given
 one. Every `tvZapMs` he looks again: the show is over, he zaps; nothing on
 anywhere, he says so and gets up. A TV that was on already is someone else's: by
 the dice, he leaves its channel alone, and never turns it off. His own he turns
-off when done, unless the player is there watching.
+off when done, unless the player is there watching. One he left on he goes and turns
+off before bed, unless the player is within `tvSeatTiles` of it.
 
 ## Looking for something (every template)
 

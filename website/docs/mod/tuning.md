@@ -40,6 +40,8 @@ these values, so tuning them does not break the tests.)
 | `tiredPerHour` / `restPerHourBed` / `restPerHourGround` | 5 / 8 / 5 | [Tiredness](home-life.md#getting-tired) (0 to 100): each game hour awake adds this; each one asleep takes this off, in a bed or on the ground. |
 | `tiredAt` / `needAgainHours` | 70 / 4 | This tired, he says so; says a need again after this many game hours. |
 | `wakeHour` | 7 | He gets up at this hour. |
+| `noiseVolume` / `noiseAgainMs` | 0.7 / 300000 | Asleep, a TV or radio this loud (0 to 1) within `hearBroadcastTiles` wakes him, at most this often. |
+| `hurtWakesTiles` | 15 | Asleep, you getting hurt this close wakes him. |
 | `clearingKills` / `clearingGapMs` / `clearingUsedTo` | 3 / 60000 / 4 | You clear zombies out: this many kills, with no longer than this between two. From this many times on he is used to it. |
 | `musingEveryHours` | 3 | A thought of his own crosses his mind this often (game hours). |
 | `hearBroadcastTiles` / `broadcastLines` | 8 / 5 | He follows a TV or a radio from this close, and may remark on it every this many lines. |

@@ -2,7 +2,7 @@
 -- A sense (COA/domain/Senses): what he hears on a TV or a radio near him, on
 -- his floor. News every cfg.broadcastLines lines; the last ones are kept for
 -- the mind (Senses.heard).
---   w.heard = { { text, x, y, z, source = "tv" | "radio", channel }, ... }  -- since the last tick
+--   w.heard = { { text, x, y, z, source = "tv" | "radio", channel, volume = 0..1 }, ... }  -- since the last tick
 --   data: { source, channel, lines = the last ones, oldest first }
 
 require "COA/domain/Geo"
@@ -17,8 +17,13 @@ function Broadcast.new()
   return { source = nil, channel = nil, lines = {}, fresh = 0, at = nil }
 end
 
-local function hears(ch, line, cfg)
+-- Is he (w.child) near enough to that one to hear it?
+function Broadcast.near(ch, line, cfg)
   return math.floor(line.z) == math.floor(ch.z) and Geo.dist(line.x, line.y, ch.x, ch.y) <= cfg.hearBroadcastTiles
+end
+
+local function hears(ch, line, cfg)
+  return Broadcast.near(ch, line, cfg)
     and not line.text:find("^<.*>$") -- static: "<bzzt>"
 end
 

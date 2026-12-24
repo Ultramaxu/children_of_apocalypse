@@ -204,6 +204,10 @@ local function everyEvent(game)
     snap.now = snap.now + rule.quietMs
     service:checkSenses(snap)
   end
+  snap.child.asleep = true
+  snap.heard = { { text = "Hi.", x = snap.child.x, y = snap.child.y, z = snap.child.z, source = "tv", channel = "PawsTV", volume = cfg.noiseVolume } }
+  service:checkWakeups(snap)                       -- woken
+  snap.heard, snap.child.asleep, service.child.talk = nil, nil, nil
   settle("belongings")                             -- belongings
   snap.player.seen, snap.player.wearing = true, {}
   service:checkSenses(snap)                        -- his first look at the player

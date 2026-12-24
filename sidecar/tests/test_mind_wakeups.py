@@ -200,7 +200,7 @@ REMARKS = {"belongings": {"given": ["Hat"]}, "player_armed": {"weapon": "Axe"}, 
            "player_wounded": {"where": ["Head"]}, "player_bloody": {"amount": "some"}, "player_drunk": {"level": "tipsy"},
            "treated_player": {"outcome": "done", "where": "Neck"}, "was_treated": {"where": ["Neck"]},
            "own_needs": {"need": "hungry"}, "weather": {"what": "rain"}, "musing": {"about": "world"},
-           "heard_broadcast": {"source": "tv", "lines": ["Hi."]}, "free_time": {}}
+           "heard_broadcast": {"source": "tv", "lines": ["Hi."]}, "free_time": {}, "woken": {"by": "tv"}}
 
 
 def test_what_he_notices_is_a_remark_with_a_budget_of_its_own():
@@ -273,6 +273,15 @@ def test_a_thought_of_his_own_is_for_him_to_put_in_words():
         assert text == (f"Nothing much is going on, and a thought crosses your mind, about {words.format(player='Bob')}. "
                         f"{MUSE} {TONES['calm']}")
     assert set(MUSING_WORDS) == set(load_schema("Event", "coa/v1")["$defs"]["musing"]["properties"]["about"]["enum"])
+
+
+def test_a_loud_tv_or_radio_wakes_him_and_he_grumbles():
+    for by, words in {"tv": "TV", "radio": "radio"}.items():
+        text, _ = noticed("woken", {"by": by, "channel": "PawsTV"})
+        assert text == (f"You were asleep, and a loud {words} woke you up. You are going to Bob, if they are in the house. "
+                        "Grumble about it, briefly.")
+    m = mind(FakeLLM(), Limits(events_per_game_hour=9, remarks_per_game_hour=0, calls_per_day=5))
+    assert m.handle(wake("woken", {"by": "tv"})) == [Command("say_line", {"key": "tooLoud", "vars": {}})]
 
 
 def test_a_bite_on_the_player_is_urgent():

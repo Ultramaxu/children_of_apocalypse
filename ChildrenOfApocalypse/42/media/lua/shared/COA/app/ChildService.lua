@@ -17,7 +17,7 @@
 --   events: emit(type, data)  (optional) what happens to him, for the mind:
 --           child_spawned { child_sex }, child_despawned, child_died, orders_changed,
 --           entered_avoid_area { name }, and the wakeups (COA/domain/Wakeups:
---           zombies_many, player_hurt, child_hurt, player_bitten, player_back; sent only
+--           zombies_many, player_hurt, child_hurt, player_bitten, player_back, woken; sent only
 --           while a mind is online), broke_rule { id, rule, activity, caught }
 --           (seen breaking a house rule; with no mind online he says a line),
 --           what he notices, when his alert lets him remark on it, each with
@@ -43,6 +43,7 @@
 --   log:   function(message)
 
 require "COA/domain/Child"
+require "COA/domain/Asleep"
 require "COA/domain/Lines"
 require "COA/domain/Places"
 require "COA/domain/Wakeups"
@@ -51,6 +52,7 @@ require "COA/domain/ChildBody"
 require "COA/domain/Senses"
 require "COA/domain/Sight"
 require "COA/domain/FirstAid"
+local Asleep = COA.Domain.Asleep
 local Child = COA.Domain.Child -- by global: PZ's require may not return the module
 local Lines = COA.Domain.Lines
 local ChildBody = COA.Domain.ChildBody
@@ -332,6 +334,7 @@ function ChildService:checkAreas(snap)
 end
 
 -- Anything worth a thought? Tell the mind, or, with none online, say a line.
+-- Asleep, it wakes him.
 function ChildService:checkWakeups(snap)
   for _, e in ipairs(Wakeups.check(self.wakeups, snap, self.child.cfg)) do
     if self.mind.online() then
@@ -340,7 +343,9 @@ function ChildService:checkWakeups(snap)
       self:sayLine(Wakeups.LINES[e.type])
     end
     Senses.spoke(self.senses, snap.now)
+    if snap.child.asleep then self.child:wake(snap.now) end
   end
+  snap.child.asleep = self.child:asleep(snap.now)
 end
 
 -- Another personality for the child, keeping his orders (a stay point too)
@@ -459,7 +464,9 @@ function ChildService:tick()
   snap.looked, self.looked = self.looked, nil
   self.lastSnap = snap
   self:checkAreas(snap)
+  snap.child.asleep = self.child:asleep(snap.now)
   self:checkWakeups(snap)
+  if snap.child.asleep then Asleep.shut(snap) end
   self:checkSenses(snap)
   self.lastIntent = self.child:decide(snap)
   self:passNews(snap)

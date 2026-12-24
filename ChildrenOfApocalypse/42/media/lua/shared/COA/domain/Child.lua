@@ -46,7 +46,7 @@
 --                                                    -- something: the containers of the building he is in,
 --                                                    -- and where to stand for each; what: "Fridge"
 --     looked = nil | { id, items },                  -- in the container of the last intent.look (COA/domain/Finding)
---     heard = { { text, x, y, z, source, channel } }, -- on a TV or a radio (COA/domain/senses/Broadcast)
+--     heard = { { text, x, y, z, source, channel, volume } }, -- on a TV or a radio (COA/domain/senses/Broadcast)
 --     zombies = { { id, x, y, z, seen, targetsChild }, ... } } -- living zombies near
 --                                                    -- him; seen: in his line of sight;
 --                                                    -- targetsChild: it is after him
@@ -216,6 +216,16 @@ end
 
 function Child:talking(now)
   return self.talk ~= nil and now - self.talk.at < (self.cfg.talkHoldMs or 0)
+end
+
+-- Asleep, and no talk to wake him (one in which he went to bed does not).
+function Child:asleep(now)
+  return self.sleeping ~= nil and (not self:talking(now) or self.talk.toBed == true)
+end
+
+-- Something woke him: he gets up as for a talk, and comes to the player if they are near.
+function Child:wake(now)
+  self.talk = { at = now }
 end
 
 -- What there is to do for him at home, for the mind, or nil: not at home, or

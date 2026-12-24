@@ -508,6 +508,10 @@ WAKEUPS: dict[str, Wakeup] = {
         lambda d, player: f"{player} has just caught you breaking a house rule (\"{d.get('rule', 'a rule')}\"): "
                           f"you were {DOING_WORDS.get(d.get('activity'), 'doing it')}.",
         "caught"),
+    "woken": Wakeup(
+        lambda d, player: f"You were asleep, and a loud {'radio' if d['by'] == 'radio' else 'TV'} woke you up. "
+                          f"You are going to {player}, if they are in the house. Grumble about it, briefly.",
+        "tooLoud", kind="remark"),
     "belongings": Wakeup(belongings_note, kind="remark"),
     "player_armed": Wakeup(
         lambda d, player: f"You see that {player} has a weapon in hand: {d.get('weapon', 'something')}"

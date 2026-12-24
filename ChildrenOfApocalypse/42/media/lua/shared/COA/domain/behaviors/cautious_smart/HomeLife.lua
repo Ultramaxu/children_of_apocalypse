@@ -379,6 +379,7 @@ function HomeLife:tuneTv(c, w, st, tv)
   local wish = st.wish or {}
   local on = not tv.on
   st.turnedOn = st.turnedOn or on
+  if on then c.myTv = st.target.device end -- his to turn off, at bedtime at the latest
   st.asked = wish.channel and Television.named(tv, wish.channel)
   st.mine = (st.turnedOn or st.wish ~= nil) and not st.asked and not tv.tape
   local current, channel = Television.current(tv), st.asked
@@ -402,7 +403,7 @@ function HomeLife:watchTv(c, w, intent, st)
   if w.now < st.zapAt then return false end
   st.zapAt = w.now + c.cfg.tvZapMs
   if tv.on == false then
-    st.turnedOn = false
+    st.turnedOn, c.myTv = false, nil
     return true
   end
   local current = Television.current(tv)
@@ -419,7 +420,10 @@ end
 -- Going from the TV: off, if it was he who turned it on, and the player is not
 -- there watching.
 function HomeLife:leaveTv(c, w, intent, st)
-  if st.turnedOn and not self:playerSees(c, w) then intent.device = work(st, { on = false }) end
+  if st.turnedOn and not self:playerSees(c, w) then
+    intent.device = work(st, { on = false })
+    c.myTv = nil
+  end
 end
 
 -- His posture for that activity, and what he is on.
@@ -546,6 +550,16 @@ function HomeLife:homeActivityTick(c, w, intent, st)
   return BT.SUCCESS
 end
 
+-- The TV he turned on and left on, for him to turn off before bed; nil: none, or the
+-- player is watching it.
+function HomeLife:tvToTurnOff(c, w)
+  local tv, p = c.myTv and Television.at(w.home.tvs, c.myTv), w.player
+  c.myTv = nil
+  if not tv or not tv.on then return nil end
+  local watched = math.floor(p.z) == tv.z and Geo.dist(p.x, p.y, tv.x, tv.y) <= c.cfg.tvSeatTiles
+  return not watched and tv or nil
+end
+
 -- Night, or a nap: to the nearest bed on his floor (any, else), and sleep there; no
 -- bed, where he is.
 function HomeLife:sleep(c, w, intent, st)
@@ -553,6 +567,16 @@ function HomeLife:sleep(c, w, intent, st)
   if c.wish then -- it was to sleep (upForWish)
     if c.talk and c.talk.wish == c.wish then c.talk.toBed = true end
     c.wish = nil
+  end
+  if c.paused then -- what he was at when a talk came: not for tomorrow
+    self:endActivity(c, c.paused.st)
+    c.paused = nil
+  end
+  local tv = self:tvToTurnOff(c, w)
+  if tv then
+    c.wish = { name = "tv_off", room = tv.room } -- that first (upForWish)
+    intent.posture = "stand"
+    return BT.RUNNING
   end
   local late = c.late
   if late and late.rule and not late.caught and not late.told then -- he stayed up, unseen

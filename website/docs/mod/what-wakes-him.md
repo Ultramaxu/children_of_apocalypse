@@ -16,6 +16,7 @@ says a line of his own instead, where there is one.
 | **You are hurt** | You lose 5 or more health; at most once a minute. | "Are you okay?!" |
 | **He is hurt** | He loses 5 or more health (by a zombie, or something else); at most once a minute. | "Ow! It hurts!" |
 | **You come back** | You were more than 40 tiles away for 2+ game hours, and come within 10. | "You came back!" |
+| **A loud TV or radio** | It wakes him up: see [what wakes him](home-life.md#what-wakes-him). At most every 5 minutes. | "It's too loud! I was sleeping." |
 | **You are bitten** | He sees a bite on you he did not know of. Under a bandage or whole clothes, he does not: you can hide it from him. | "Is that... a bite?" |
 | **Safe again** | A fight or a flight from zombies is over. See [below](#he-gets-used-to-you-fighting). | "Is it over?", "You're clearing them out again?" (half the time) |
 | **An area to avoid** | He comes into one (once per visit). | "We said we'd stay away from the mall." |
@@ -38,6 +39,8 @@ Smaller things he only remarks on when he is calm enough. His **alert** decides
 whether he says anything, and in which tone: below 15 he is calm (curious, a
 joke), from 15 uneasy (short, quiet), from 50 scared (only what matters), and
 from 80 he says nothing (but how treating you went). In a fight, running away or asleep, nothing either.
+Asleep, of the list above only you or him being hurt and the loud TV reach him; the
+rest waits until he is up.
 
 | What he notices | When exactly | Calm / uneasy / scared | His own line (no mind) |
 |---|---|---|---|

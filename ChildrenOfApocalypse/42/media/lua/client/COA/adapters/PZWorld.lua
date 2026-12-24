@@ -386,7 +386,7 @@ local function broadcastFrom(x, y, z, line, device)
     x, y, z = p:getX(), p:getY(), p:getZ()
   end
   return { text = line, x = x, y = y, z = z, source = data:getIsTelevision() and "tv" or "radio",
-           channel = getZomboidRadio():getChannelName(data:getChannel()) }
+           channel = getZomboidRadio():getChannelName(data:getChannel()), volume = data:getDeviceVolume() }
 end
 
 function PZWorld:watchDevices()

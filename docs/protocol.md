@@ -76,6 +76,7 @@ and read their diff.
 | `own_needs` | `{ need = "thirsty", "hungry" or "tired", tone }`: thirsty or hungry with nothing on him for it; tired: up too long |
 | `weather` | `{ what = "thunder", "rain" or "cold", tone }` |
 | `musing` | `{ about = "world", "before", "player", "future", "here" or "silly", tone }`: a thought of his own crosses his mind; the words are the mind's |
+| `woken` | `{ by = "tv" or "radio", channel? }`: asleep, a loud one near him woke him, at most every 5 minutes; he comes to the player if they are in the house |
 | `heard_broadcast` | `{ source = "tv" or "radio", channel?, lines = { text, ... }, tone }`: what he hears on a TV or a radio near him, every 5 lines: the last 8, oldest first |
 | `free_time` | `{}`: at home, with nothing given to do, at most every 2 game hours: the mind may choose what he does (`do_at_home`). Only while a mind is online; the dice choose meanwhile |
 | `search_over` | `{ what, outcome, looked, items?, container?, room? }`: how looking for something went (`look_for`): `found` (then what, in which container, in which room), `not_found`, `not_inside` (he is in no building), `scared`; `looked`: how many places. The player asked for it, so the mind's call for it counts as talk, with no hourly cap |
@@ -92,7 +93,7 @@ are "remarks", with an hourly budget apart from the urgent events'. `minor =
 true` marks small talk (`player_armed`, `player_outfit`, `weather`, `musing`, `heard_broadcast`, `free_time`): it leaves
 the hour's last remark for the others.
 
-`zombies_many`, `player_hurt`, `child_hurt`, `player_bitten` and `player_back` wake the mind whatever his alert (`COA/domain/Wakeups.lua`; the numbers are his
+`zombies_many`, `player_hurt`, `child_hurt`, `player_bitten`, `player_back` and `woken` wake the mind whatever his alert (`COA/domain/Wakeups.lua`; the numbers are his
 template's config). They are sent only while a mind is online; with none,
 he says a line of his own. The mind makes an LLM call for each, within its
 budget (`coa_sidecar/budget.py`); over it, it sends `say_line` instead.

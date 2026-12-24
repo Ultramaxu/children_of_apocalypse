@@ -45,6 +45,22 @@ keep him going; otherwise:
   about or your voice wakes him.
 - Following you, he only complains: he never falls asleep on the way.
 
+### What wakes him
+
+He gets up at 7:00, or, after a nap, when his Energy is back to 60%. Earlier, these
+wake him:
+
+- **You talk to him**, or give him an order.
+- **A zombie he hears.** Asleep, he does not see them.
+- **A loud TV or radio** within 8 tiles, on his floor: he comes to you to grumble, at
+  most every 5 minutes. TVs start at full volume, so turn yours down (to about two
+  thirds or less) when he is in bed.
+- **You get hurt** within 15 tiles, or he does.
+
+At home he then goes back to bed 30 seconds after the last word. What is on a quiet
+TV passes him by. Before bed he turns off the TV he had turned on, unless you are
+near it, watching.
+
 ## When you talk to him
 
 He leaves what he is doing, comes to you, and stays beside you, going along if

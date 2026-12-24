@@ -62,6 +62,10 @@
       "then": {"properties": {"data": {"$ref": "#/$defs/player_back"}}}
     },
     {
+      "if": {"properties": {"type": {"const": "woken"}}},
+      "then": {"properties": {"data": {"$ref": "#/$defs/woken"}}}
+    },
+    {
       "if": {"properties": {"type": {"const": "belongings"}}},
       "then": {"properties": {"data": {"$ref": "#/$defs/belongings"}}}
     },
@@ -462,6 +466,12 @@
         "tone": {"$ref": "#/$defs/tone"},
         "minor": {"$ref": "#/$defs/minor"}
       }
+    },
+    "woken": {
+      "description": "Asleep, a loud TV or radio near the child woke them.",
+      "type": "object",
+      "required": ["by"],
+      "properties": {"by": {"$ref": "#/$defs/source"}, "channel": {"type": "string"}}
     },
     "heard_broadcast": {
       "type": "object",
