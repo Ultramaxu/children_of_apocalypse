@@ -15,7 +15,7 @@ local function list(t) return { size = function() return #t end, get = function(
 -- and g.vars: what the body was told. g.act(name): that action is over.
 local function seating(o, fn)
   local before = {}
-  local g = { queue = {}, events = {}, vars = {}, log = {}, now = 0, rests = nil, faced = 0, sneaking = nil, cleared = 0, reset = 0 }
+  local g = { at = { 8.5, 21.5, 0 }, queue = {}, events = {}, vars = {}, log = {}, now = 0, rests = nil, faced = 0, sneaking = nil, cleared = 0, reset = 0 }
   local furniture = {
     name = "chair", getProperties = always({
       get = function(_, k) return k == "CustomName" and (o.name or "Chair") or k == "Facing" and o.facing ~= false and "S" or nil end,
@@ -42,7 +42,8 @@ local function seating(o, fn)
     getVariableString = function(_, k) return g.vars[k] end,
     setSneaking = function(_, v) g.sneaking = v end, setSprinting = function() end,
     faceLocationF = function(_, x, y) g.faced, g.looks = g.faced + 1, { x, y } end,
-    getX = always(8.5), getY = always(21.5), getZ = always(0),
+    getX = function() return g.at[1] end, getY = function() return g.at[2] end, getZ = function() return g.at[3] end,
+    setX = function(_, v) g.at[1] = v end, setY = function(_, v) g.at[2] = v end, setZ = function(_, v) g.at[3] = v end,
   }
   local function action(name, more)
     local a = { name = name }
@@ -58,9 +59,9 @@ local function seating(o, fn)
       if o.unloaded then return nil end
       if x == BED.x and y == BED.y - 1 then return { getObjects = always(list(o.half and { other } or { other, head })) } end
       if o.name ~= "Bed" or x < BED.x - 1 or x == BED.x and y == BED.y then return square end
-      if x == BED.x + 1 and y == BED.y then return nil end -- the edge of what is loaded
-      return { isFree = always(not o.crammed and not (x == BED.x + 1)),
-               isBlockedTo = function(_, to) return x == BED.x - 1 and to ~= square end } -- a wall by his head
+      if o.crammed and y == BED.y then return nil end -- the edge of what is loaded
+      return { isFree = always(y == BED.y or x == BED.x - 1), -- a nightstand by his head on one side
+               isBlockedTo = function(_, to) return x == BED.x - 1 and to ~= square end } -- a wall on the other
     end }),
     IsoFlagType = { bed = "bed flag" },
     instanceof = always(false),
@@ -392,7 +393,7 @@ describe("PZBody: in bed", function()
     seating({ name = "Bed" }, function(g)
       g.apply(sleep())
       local s = Bed.spots("S", BED.x, BED.y - 1)
-      eq(g.queue[1].spots, { s[3].x, s[3].y, BED.z, s[5].x, s[5].y, BED.z }, "not through a wall, nor where something stands")
+      eq(g.queue[1].spots, { s[3].x, s[3].y, BED.z }, "not through a wall, nor where something stands")
       local a = g.queue[2]
       eq(a.bed.name, "head")
       a:setBeforeSitDirection() -- he stands at 8.5, 21.5
@@ -403,9 +404,37 @@ describe("PZBody: in bed", function()
     end)
   end)
 
-  it("half of it gone, facing nowhere, or no room by it: on the ground, and the log says so", function()
+  it("the game pushes him through the wall as he gets in, or out: he is held on the bed, and the log says so once", function()
+    seating({ name = "Bed" }, function(g)
+      g.apply(sleep())
+      g.queue, g.rests, g.at = {}, "bed", { BED.x + 0.4, BED.y + 0.5, 0 }
+      g.apply(sleep())
+      eq(g.at, { BED.x + 0.4, BED.y + 0.5, 0 })
+      for _ = 1, 2 do
+        g.at = { BED.x - 0.1, BED.y + 0.5, -0.02 }
+        g.apply(sleep())
+        eq(g.at, { BED.x + 0.4, BED.y + 0.5, 0 })
+      end
+      eq(#g.log, 1)
+      g.state, g.at = "getup", { BED.x - 0.1, BED.y + 0.5, 0 }
+      g.apply(stand(AWAY))
+      eq(g.at[1], BED.x + 0.4, "getting out")
+      g.state, g.rests, g.at = nil, nil, { 1, 1, 0 }
+      g.apply(stand(AWAY))
+      eq(g.at, { 1, 1, 0 }, "out of it, he goes where he likes")
+    end)
+  end)
+
+  it("no way to lie in it: asleep sitting on it", function()
     for what, o in pairs({ half = { half = true }, nowhere = { facing = false }, no_room = { crammed = true } }) do
       o.name = "Bed"
+      seating(o, function(g) eq({ g.apply(sleep()), g.events, #g.log }, { { "path" }, {}, 0 }, what) end)
+    end
+  end)
+
+  it("nor to sit on it: on the ground, and the log says so", function()
+    for what, o in pairs({ half = { half = true }, nowhere = { facing = false }, no_room = { crammed = true } }) do
+      o.name, o.positions = "Bed", 0
       seating(o, function(g)
         g.apply(sleep())
         eq({ g.names(), g.events, #g.log }, { {}, { "EventSitOnGround" }, 1 }, what)

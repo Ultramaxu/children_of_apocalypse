@@ -21,12 +21,12 @@ describe("bed: where its head is", function()
 end)
 
 describe("bed: where to stand to get in", function()
-  it("by the head and the foot on either side, and at its foot", function()
+  it("by the head on either side, and by the foot on his left: the game has no way in for the rest", function()
     local want = {
-      S = { { 9.7, 20.5 }, { 11.3, 20.5 }, { 9.7, 21.5 }, { 11.3, 21.5 }, { 10.5, 22.3 }, foot = { 10, 21 } },
-      N = { { 11.3, 20.5 }, { 9.7, 20.5 }, { 11.3, 19.5 }, { 9.7, 19.5 }, { 10.5, 18.7 }, foot = { 10, 19 } },
-      W = { { 10.5, 19.7 }, { 10.5, 21.3 }, { 9.5, 19.7 }, { 9.5, 21.3 }, { 8.7, 20.5 }, foot = { 9, 20 } },
-      E = { { 10.5, 21.3 }, { 10.5, 19.7 }, { 11.5, 21.3 }, { 11.5, 19.7 }, { 12.3, 20.5 }, foot = { 11, 20 } },
+      S = { { 9.7, 20.5 }, { 11.3, 20.5 }, { 11.3, 21.5 }, foot = { 10, 21 } },
+      N = { { 11.3, 20.5 }, { 9.7, 20.5 }, { 9.7, 19.5 }, foot = { 10, 19 } },
+      W = { { 10.5, 19.7 }, { 10.5, 21.3 }, { 9.5, 21.3 }, foot = { 9, 20 } },
+      E = { { 10.5, 21.3 }, { 10.5, 19.7 }, { 11.5, 19.7 }, foot = { 11, 20 } },
     }
     for facing, spots in pairs(want) do
       local got = { foot = spots.foot }
@@ -48,28 +48,53 @@ describe("bed: getting in", function()
   end
 
   it("from his right or left as he will lie, looking across the bed", function()
-    eq({ from("S", 1), from("S", 2) }, { { "HeadRight", 12.5, 20.5 }, { "HeadLeft", 8.5, 20.5 } })
-    eq({ from("S", 3), from("S", 4) }, { { "FootRight", 12.5, 21.5 }, { "FootLeft", 8.5, 21.5 } })
+    eq({ from("S", 1), from("S", 2), from("S", 3) }, { { "HeadRight", 12.5, 20.5 }, { "HeadLeft", 8.5, 20.5 }, { "FootLeft", 8.5, 21.5 } })
     for _, facing in ipairs({ "N", "W", "E" }) do
-      eq({ from(facing, 1)[1], from(facing, 2)[1], from(facing, 3)[1], from(facing, 4)[1] },
-         { "HeadRight", "HeadLeft", "FootRight", "FootLeft" }, facing)
+      eq({ from(facing, 1)[1], from(facing, 2)[1], from(facing, 3)[1] }, { "HeadRight", "HeadLeft", "FootLeft" }, facing)
     end
     eq({ from("N", 1), from("W", 1), from("E", 1) }, { { "HeadRight", 8.5, 20.5 }, { "HeadRight", 10.5, 22.5 }, { "HeadRight", 10.5, 18.5 } })
   end)
 
-  it("from its foot, his back to it", function()
-    eq({ from("S", 5), from("N", 5), from("W", 5), from("E", 5) },
-       { { "Foot", 10.5, 23 }, { "Foot", 10.5, 18 }, { "Foot", 8, 20.5 }, { "Foot", 13, 20.5 } })
-  end)
-
   it("not exactly there: the nearer way", function()
     local function way(x, y) return (Bed.wayIn("S", 10, 20, x, y)) end
-    eq({ way(9.7, 21), way(9.7, 21.1), way(9.7, 22), way(9.7, 22.1) }, { "HeadRight", "FootRight", "FootRight", "Foot" })
+    eq({ way(11.3, 21), way(11.3, 21.1), way(9.7, 21.1) }, { "HeadLeft", "FootLeft", "HeadRight" })
     eq({ way(10.4, 20.5), way(10.5, 20.5) }, { "HeadRight", "HeadLeft" })
   end)
 
   it("then his feet go where it faces", function()
     eq({ { Bed.ahead("S", 5, 5) }, { Bed.ahead("N", 5, 5) }, { Bed.ahead("W", 5, 5) }, { Bed.ahead("E", 5, 5) } },
        { { 5, 7 }, { 5, 3 }, { 3, 5 }, { 7, 5 } })
+  end)
+end)
+
+describe("bed: he stays on it", function()
+  -- A double bed, upstairs, he was sent to the piece at 11,21 of; and he gets in from 12.3,20.5.
+  local function bed() return Bed.place(11, 21, 1, { col = 1, row = 1, cols = 2, rows = 2 }, { { x = 12.3, y = 20.5 } }) end
+
+  it("anywhere on it, and where he got in from: left alone", function()
+    local b = bed()
+    for _, at in ipairs({ { 12.3, 20.5 }, { 11.9, 21.9 }, { 10, 20 }, { 10.5, 21.5 }, { 11, 20.2 } }) do
+      eq({ Bed.keepOn(b, at[1], at[2], 1) }, {}, at[1] .. "," .. at[2])
+    end
+  end)
+
+  it("off it, through a wall or down a hole: back to where he last was on it", function()
+    for _, at in ipairs({ { 9.99, 20.5, 1 }, { 12.5, 21.1, 1 }, { 10.5, 19.9, 1 }, { 10.5, 22, 1 }, { 13, 20.5, 1 }, { 10.4, 20.5, 0.98 } }) do
+      local b = bed()
+      Bed.keepOn(b, 11.5, 20.5, 1)
+      Bed.keepOn(b, 10.4, 20.6, 1)
+      eq({ Bed.keepOn(b, at[1], at[2], at[3]) }, { 10.4, 20.6, 1 }, at[1] .. "," .. at[2] .. "," .. at[3])
+      eq({ Bed.keepOn(b, 10.3, 20.6, 1) }, {}, "and on from there")
+    end
+  end)
+
+  it("pushed off as he gets in: back to where he got in from", function()
+    local b = bed()
+    Bed.keepOn(b, 12.3, 20.5, 1)
+    eq({ Bed.keepOn(b, 13.1, 20.5, 1) }, { 12.3, 20.5, 1 })
+  end)
+
+  it("never seen on it: nowhere to put him back", function()
+    eq({ Bed.keepOn(bed(), 5, 5, 1) }, {})
   end)
 end)

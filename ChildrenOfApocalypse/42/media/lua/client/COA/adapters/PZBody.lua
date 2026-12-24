@@ -396,34 +396,44 @@ local function bedPieceAt(x, y, z)
 end
 
 -- Of the places to get in from, those he can stand at with no wall between it and the
--- bed: { x, y, z, x, y, z, ... }, as the game's pathfinder wants it.
+-- bed.
 local function openSpots(spots, z)
   local out, cell = {}, getCell()
   for _, s in ipairs(spots) do
     local sq, bed = cell:getGridSquare(math.floor(s.x), math.floor(s.y), z), cell:getGridSquare(s.bx, s.by, z)
     if sq and sq:isFree(false) and not sq:isBlockedTo(bed) then
-      out[#out + 1] = s.x
-      out[#out + 1] = s.y
-      out[#out + 1] = z
+      out[#out + 1] = s
     end
   end
   return out
 end
 
+-- { x, y, z, x, y, z, ... }, as the game's pathfinder wants it.
+local function flat(spots, z)
+  local out = {}
+  for _, s in ipairs(spots) do
+    out[#out + 1] = s.x
+    out[#out + 1] = s.y
+    out[#out + 1] = z
+  end
+  return out
+end
+
 -- Up to that bed and into it, with the game's own action but our directions
--- (COA/domain/Bed). False: half of it is gone, it faces nowhere, or there is no room
--- to stand by it.
+-- (COA/domain/Bed). Returns the bed to keep him on (Bed.place), or nil: half of it is
+-- gone, it faces nowhere, or there is no room to stand by it.
 local function getInBed(npc, piece)
   local Bed = COA.Domain.Bed
   local facing, sprite = COA.Adapters.PZWorld.prop(piece, "Facing"), piece:getSprite()
   local grid = sprite:getSpriteGrid()
-  local dx, dy = Bed.toHead(facing, { col = grid:getSpriteGridPosX(sprite), row = grid:getSpriteGridPosY(sprite),
-                                      cols = grid:getWidth(), rows = grid:getHeight() })
-  if not dx then return false end
+  local half = { col = grid:getSpriteGridPosX(sprite), row = grid:getSpriteGridPosY(sprite),
+                 cols = grid:getWidth(), rows = grid:getHeight() }
+  local dx, dy = Bed.toHead(facing, half)
+  if not dx then return nil end
   local hx, hy, z = piece:getX() + dx, piece:getY() + dy, piece:getZ()
   local head = bedPieceAt(hx, hy, z)
   local spots = openSpots(Bed.spots(facing, hx, hy), z)
-  if not head or #spots == 0 then return false end
+  if not head or #spots == 0 then return nil end
   local action = ISGetOnBedAction:new(npc, head)
   function action.setBeforeSitDirection()
     local way, x, y = Bed.wayIn(facing, hx, hy, npc:getX(), npc:getY())
@@ -431,20 +441,22 @@ local function getInBed(npc, piece)
     npc:faceLocationF(x, y)
   end
   function action.setWhileSittingDirection() npc:faceLocationF(Bed.ahead(facing, npc:getX(), npc:getY())) end
-  ISTimedActionQueue.add(ISPathFindAction:pathToNearest(npc, spots))
+  ISTimedActionQueue.add(ISPathFindAction:pathToNearest(npc, flat(spots, z)))
   ISTimedActionQueue.add(action)
-  return true
+  return Bed.place(piece:getX(), piece:getY(), z, half, spots)
 end
 
--- Up to that seat or bed, and on it. False: it is gone, taken, or the game has
--- no way onto it.
-local function getOn(npc, on, lying)
+-- Up to that seat or bed, and on it: in a bed he can't lie in, sitting. False: it is
+-- gone, taken, or the game has no way onto it.
+function PZBody:getOn(on, lying)
+  local npc = self.body
   local thing = furnitureAt(on)
   if not thing or thing:isFurnitureOccupied(npc) then return false end
   ISTimedActionQueue.clear(npc)
   if onFurniture(npc) or onGround(npc) then getUp(npc) end
   if lying and on.kind == "bed" and thing:getSprite():getSpriteGrid() then -- a couch has a grid too
-    return getInBed(npc, thing)
+    self.bed = getInBed(npc, thing)
+    if self.bed then return true end
   end
   if SeatingManager.getInstance():getTilePositionCount(thing) == 0 then return false end
   local path = ISPathFindAction:pathToSitOnFurniture(npc, thing, true)
@@ -461,16 +473,34 @@ end
 local BETWEEN_MS = 1500     -- between two actions the queue is empty for a moment: that is not failing
 local GET_ON_MS = 30000     -- not on it by then: he gives up
 
+-- In a bed, getting in or out: the game would let him through a wall, and here he falls.
+function PZBody:stayOnBed()
+  local npc, bed = self.body, self.bed
+  if not bed or not npc:isOnBed() then return end
+  local px, py, pz = npc:getX(), npc:getY(), npc:getZ()
+  local x, y, z = COA.Domain.Bed.keepOn(bed, px, py, pz)
+  if not x then return end
+  if not bed.slipped then
+    bed.slipped = true
+    self.log(string.format("off the bed at %.2f,%.2f,%.2f (%s): back to %.2f,%.2f,%d", px, py, pz,
+      tostring(npc:getVariableString("OnBedDirection")), x, y, z))
+  end
+  npc:setX(x)
+  npc:setY(y)
+  npc:setZ(z)
+end
+
 -- One tick of getting down, and staying down: on the seat or bed he was told, or
 -- on the ground if that fails; up from furniture he is not to be on.
 function PZBody:settle(now)
+  self:stayOnBed()
   local npc, s = self.body, self.seating
   local kind = onFurniture(npc)
   if s then
     local failed = false
     if not s.since then
       s.since, s.busyAt = now, now
-      failed = not getOn(npc, s.on, s.lying)
+      failed = not self:getOn(s.on, s.lying)
     elseif kind then
       s.there, s.busyAt = true, now
       if kind == "bed" and s.lying and npc:getVariableBoolean("OnBedStarted")
