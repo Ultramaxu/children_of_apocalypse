@@ -431,3 +431,21 @@ describe("protocol: commands", function()
     end)
   end)
 end)
+
+describe("the debug panel's Sleep", function()
+  it("sends him to sleep as the mind does; when he can't, the panel shows why", function()
+    inGame(function()
+      local C, asked, no = COA.Child, {}, nil
+      function C.service.doAtHome(_, o)
+        asked[#asked + 1] = o
+        if no then return nil, no end
+        return true
+      end
+      C.sleep()
+      eq({ asked, C.lastError }, { { { activity = "sleep" } }, nil })
+      no = "he is not in his home"
+      C.sleep()
+      truthy(C.lastError:find("^sleep: .*he is not in his home$"), C.lastError)
+    end)
+  end)
+end)
