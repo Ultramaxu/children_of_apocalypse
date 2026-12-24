@@ -429,6 +429,7 @@ local function prop(o, key)
   if not props then return nil end
   return props:get(key)
 end
+PZWorld.prop, PZWorld.SEAT_NAMES = prop, SEAT_NAMES
 
 local function roomName(sq)
   local room = sq and sq:getRoom()
@@ -520,7 +521,8 @@ local function scanLayout(b)
               if name == "Bed" then
                 if farFromAll(out.beds, x, y, z, 2) then out.beds[#out.beds + 1] = { x = x, y = y, z = z, room = room } end
               elseif SEAT_NAMES[name] then
-                out.seats[#out.seats + 1] = { x = x, y = y, z = z, room = room }
+                local looks = FRONT[prop(o, "Facing") or ""] or {}
+                out.seats[#out.seats + 1] = { x = x, y = y, z = z, room = room, faceX = looks[1], faceY = looks[2] }
               end
             end
           end
@@ -636,7 +638,7 @@ function PZWorld:snapshot()
     },
     child = {
       x = npc:getX(), y = npc:getY(), z = npc:getZ(),
-      walking = npc:getCharacterActions():size() > 0,
+      walking = self.body:walking(),
       dead = npc:isDead(),
       panic = panicOf(npc),
       hearing = hearingOf(npc),

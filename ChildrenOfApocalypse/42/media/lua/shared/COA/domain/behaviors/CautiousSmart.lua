@@ -93,6 +93,7 @@ local CautiousSmart = Base:extend({
     seePlayerTiles = 15,      -- to see the player, or talk with them, he goes out to this far from the house
     freeTimeEveryHours = 2,   -- he asks his mind what to do at most this often (game hours)
     tvZapMs = 20000,          -- watching TV with nothing on: he looks for another channel this often
+    tvSeatTiles = 6,          -- ...from a seat at most this far from it, else from the ground
     homeActivities = {        -- odds of each activity at home (by day)
       { name = "roam", weight = 0.25 },
       { name = "window", weight = 0.2 },
@@ -184,6 +185,7 @@ end
 function CautiousSmart:beforeTree(c, w)
   c.homeActivity = nil -- home life sets it, each tick it runs
   c.homePosture, c.posturedAs = nil, c.homePosture -- now, and in the last tick
+  c.homeOn, c.posturedOn = nil, c.homeOn
   if c.ord.kind == "follow" and not c.fight and self:closeZombie(c, w) then
     c.fight = { startedAt = w.now, most = 0 }
   end

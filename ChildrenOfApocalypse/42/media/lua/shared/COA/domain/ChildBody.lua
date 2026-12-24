@@ -27,6 +27,11 @@ local ChildBody = {
   bones = {             -- on top of that, by bone
     Bip01_Head = 1.15,  -- children's heads are big for their bodies
   },
+  -- How high a chair's seat and a bed are, where a grown-up's hips are at 0.505.
+  -- A smaller body would sink into them: it is lifted by what it lost. Higher
+  -- if the child still sinks in, lower if there is a gap.
+  seatHeight = 0.24,
+  bedHeight = 0.29,
 
   DEFAULT_SEX = "boy",  -- saves from before the choice
 

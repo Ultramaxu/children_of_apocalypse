@@ -39,7 +39,8 @@
 --     houseRules = { rules, nextId },                 -- COA/domain/HouseRules
 --     home = nil | { rooms = { { name, x, y, z } },   -- his home's layout (home life)
 --                    windows = { { x, y, z, faceX, faceY, room } }, -- inside square, and outside
---                    seats = { { x, y, z, room } }, beds = { ... },
+--                    seats = { { x, y, z, room, faceX?, faceY? } }, -- where it looks, as (1, 0)
+--                    beds = { { x, y, z, room } },
 --                    tvs = { ... } },                -- COA/domain/Television
 --     house = nil | { spots = { { id, x, y, z, spotX, spotY, what, room } } }, -- while he looks for
 --                                                    -- something: the containers of the building he is in,
@@ -70,6 +71,8 @@
 --             | { kind = "stop" },
 --     gait    = "walk" | "run" | "sprint",
 --     posture = "stand" | "sit" | "crouch" | "sleep",
+--     on      = nil | { kind = "seat" | "bed", x, y, z }, -- sitting or sleeping: on the
+--                 furniture standing there; nil: on the ground
 --     face    = nil | { x, y },                      -- look towards that point
 --     anim    = nil | "read",                        -- something to do with his hands
 --     device  = nil | { kind = "tv", x, y, z, on?, channel?, volume? }, -- work it: on or off (true or

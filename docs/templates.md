@@ -216,7 +216,7 @@ stay
 ├─ at home?  → home life
 │              ├─ a zombie about (heard, seen, or panicked)? → hide in the house, crouched
 │              ├─ talking with the player?                   → to them, and beside them
-│              ├─ night (bedtime to 7:00)?                   → to the nearest bed, sleep there
+│              ├─ night (bedtime to 7:00)?                   → to the nearest bed, asleep in it
 │              └─ otherwise                                  → one activity after another
 └─ otherwise → stay as above
 ```
@@ -228,6 +228,17 @@ sitting (20%), watch **TV** (15%: sits facing it, turns it on, and off
 when done), see what the player is up to (**see_player**, 20%). The odds are
 weights: they need not add up to 100. One the house has no place for is skipped; sit and read happen
 where he is if there is no seat.
+
+**On chairs and in beds**: once there, the intent says what he is on (`intent.on`,
+a seat or a bed, and its tile), as well as his posture. The body (`PZBody:settle`)
+gets him on it with the game's own actions, the ones "Rest" uses for a seat, and
+for a bed `ISGetOnBedAction`, which the game ships with its animations but never
+uses. If it is gone, taken, out of reach, or the game has no way onto it, he sits on
+the ground there. He is up before he walks off. Reading, he holds a book, for show:
+it is no item. To watch TV he takes the nearest seat in front of it that does not
+look away, up to `tvSeatTiles` from it, else the ground. A smaller body would sink
+into the furniture, so Java lifts it onto it (`Proportions`; `seatHeight` and
+`bedHeight` in `ChildBody.lua`); his feet dangle.
 
 **What his mind chooses** (`Child:wishFor`, the tool `do_at_home`) replaces the
 dice: one of those activities, `tv_off` or `sleep` (a nap), in a room, on a

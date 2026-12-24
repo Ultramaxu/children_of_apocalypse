@@ -69,6 +69,7 @@ these values, so tuning them does not break the tests.)
 | `chosenMinMs` / `chosenMaxMs` | 180000 / 360000 | How long one his mind chose, or you asked for, lasts. |
 | `freeTimeEveryHours` | 2 | With nothing to do at home, his mind may choose at most this often (game hours; an LLM call). |
 | `tvZapMs` | 20000 | Watching TV with nothing on, he looks for another channel this often. |
+| `tvSeatTiles` | 6 | Watching TV, he takes a seat at most this far from it, else he sits on the floor. |
 | `preferBoost` | 3 | A favoured activity's odds, times this. |
 | `obedience` / `lowHope` / `lowHopeObedienceDrop` | 0.85 / 30 / 0.2 | Keeps a house rule this often; less by this when hope is under this. |
 | `lateMaxMinutes` | 60 | Breaking bedtime, up to this much later. |
@@ -83,8 +84,9 @@ In `shared/COA/domain/ChildBody.lua`.
 | `enabled` | `true` | Child-sized; `false` draws an adult-sized child. |
 | `size` | 0.78 | The whole body next to an adult's, clothes included. |
 | `bones` | `Bip01_Head` 1.15 | Extra scale by bone, with all that is attached to it. |
+| `seatHeight` / `bedHeight` | 0.24 / 0.29 | How high a chair's seat and a bed are (a standing adult's hips: 0.505). Higher if the child sinks into them, lower if there is a gap. |
 | `looks` | `boy`, `girl` | Hair styles, skin, voice, starting clothes and body mesh (`mesh`, optional) for each; one of each list is picked. |
 
-Size applies when a child is spawned or loaded; looks when spawned.
+Size and heights apply when a child is spawned or loaded; looks when spawned.
 
 Times are in milliseconds of real time unless they say hours.

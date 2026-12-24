@@ -83,6 +83,21 @@ public class Npcs {
         ChildBodies.clear(npc);
     }
 
+    /**
+     * He is in no bed any more. The game forgets to say so when he is hit
+     * while in one (PlayerOnBedState.exit, PlayerGetUpState.exit): he could
+     * not turn or walk from then on.
+     */
+    @LuaMethod(name = "coaNpcOffBed", global = true)
+    public static void offBed(IsoPlayer npc) {
+        if (npc == null) return; // npc can be nil from Lua
+        npc.setOnBed(false);
+        npc.setSitOnFurnitureObject(null); // null: none, for the game
+        npc.blockTurning = false;
+        npc.setIgnoreMovement(false);
+        npc.setCollidable(true);
+    }
+
     @LuaMethod(name = "coaNpcCount", global = true)
     public static int count() {
         return all.size();

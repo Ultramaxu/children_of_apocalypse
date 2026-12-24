@@ -8,7 +8,14 @@
 --   the pathfinder inside the NPC's own update, where root motion is applied.
 -- - Running is vanilla's AI flag (Java: coaNpcSetRunning); sprinting adds
 --   setSprinting.
--- - Sitting is the EventSitOnGround event; getting up is forceGetUp.
+-- - Sitting on the ground is the EventSitOnGround event; getting up, from
+--   anything, is forceGetUp.
+-- - Sitting on furniture is what "Rest" does: ISPathFindAction to where the seat
+--   is sat on from, then ISRestAction. Lying in a bed is ISGetOnBedAction, which
+--   the game has with its animations but never uses. He walks off only once he
+--   is up (getUp).
+-- - Reading is an action of ours: the game's reading animation, and its book's
+--   model in his hands. There is no real book.
 -- - Climbing through a window: vanilla's walkAdjWindowOrDoor + ISClimbThroughWindow.
 -- - Bandaging the player is vanilla's ISApplyBandage, with him as the doctor. It
 --   ends by itself when the player moves, and when he is made to walk.
@@ -74,7 +81,8 @@ function PZBody:freeSquareNear(sq)
 end
 
 local function forgetState(self)
-  self.gait, self.posture = nil, nil
+  self.gait, self.posture, self.on = nil, nil, nil
+  self.seating, self.toGround, self.reading = nil, nil, nil
 end
 
 -- Child proportions on or off, as COA/domain/ChildBody.lua says.
@@ -147,6 +155,20 @@ function PZBody:spawnNearPlayer(sex)
   return true
 end
 
+-- Saved on a chair or in a bed, he is back standing inside it: next to it, then.
+local function stepOff(npc)
+  local sq = npc:getCurrentSquare()
+  if not sq or sq:isFree(false) then return end
+  for _, d in ipairs({ { 0, 1 }, { 1, 0 }, { 0, -1 }, { -1, 0 } }) do
+    local n = getCell():getGridSquare(sq:getX() + d[1], sq:getY() + d[2], sq:getZ())
+    if n and n:isFree(false) and not sq:isBlockedTo(n) then
+      npc:setX(n:getX() + 0.5)
+      npc:setY(n:getY() + 0.5)
+      return
+    end
+  end
+end
+
 -- A body NpcStore rebuilt from the save (the first registered NPC).
 -- sex: "boy" | "girl", as saved.
 function PZBody:adoptLoaded(sex)
@@ -155,6 +177,7 @@ function PZBody:adoptLoaded(sex)
   if not npc then return false end
   self.body = npc
   forgetState(self)
+  stepOff(npc)
   giveProportions(self, npc)
   giveMesh(self, npc, COA.Domain.ChildBody.looks[sex])
   npc:getHumanVisual():setBeardModel("") -- a child from before looks may have one
@@ -184,11 +207,47 @@ function PZBody:release()
   self.body = nil
 end
 
+-- On a chair or in a bed? "seat", "bed" or nil. Hit while in a bed, the game
+-- leaves him marked as in it, and unable to turn or walk: Java undoes that.
+local function onFurniture(npc)
+  if npc:isOnBed() then
+    local state = npc:getCurrentActionContextStateName()
+    if state == "onbed" or state == "getup" then return "bed" end
+    if coaNpcOffBed then coaNpcOffBed(npc) end
+  end
+  return npc:isSittingOnFurniture() and "seat" or nil
+end
+
+local function onGround(npc)
+  return npc:isSitOnGround() or npc:isCurrentState(PlayerSitOnGroundState.instance())
+end
+
+local GET_UP_MS = 5000 -- not up by then: he tries to go anyway
+
+-- Queue getting up. The game's own action does not count lying in a bed.
+local function getUp(npc)
+  local action, since = ISWaitWhileGettingUp:new(npc), nil
+  function action.start()
+    since = getTimestampMs()
+    npc:setVariable("forceGetUp", true)
+  end
+  function action.update(a)
+    if not onFurniture(npc) and not onGround(npc) or getTimestampMs() - since >= GET_UP_MS then a:forceComplete() end
+  end
+  ISTimedActionQueue.add(action)
+end
+
 function PZBody:walkTo(sq)
   local npc = self.body
   ISTimedActionQueue.clear(npc)
+  if onFurniture(npc) then getUp(npc) end
   ISTimedActionQueue.add(ISWalkToTimedAction:new(npc, sq))
   self.walkTarget = { x = sq:getX(), y = sq:getY() }
+end
+
+-- Is he on his way somewhere, or at work? Getting on a seat, and reading, are not that.
+function PZBody:walking()
+  return not self.seating and not self.reading and self.body:getCharacterActions():size() > 0
 end
 
 -- His planned path (Java: coaNpcPath), as { { x, y, z }, ... }. Until the
@@ -207,22 +266,109 @@ function PZBody:currentPath()
   return copy
 end
 
-local function isSitting(npc)
-  return npc:isSitOnGround() or npc:isCurrentState(PlayerSitOnGroundState.instance())
+-- A new posture, or something else to be on. Getting down is settle's, tick by tick.
+function PZBody:setPosture(posture, on)
+  local npc = self.body
+  if self.seating or self.reading then ISTimedActionQueue.clear(npc) end
+  self.seating, self.toGround, self.reading = nil, nil, nil
+  npc:setSneaking(posture == "crouch")
+  if posture == "sit" or posture == "sleep" then
+    if on then self.seating = { on = on, lying = posture == "sleep" } else self.toGround = true end
+  elseif onGround(npc) then
+    npc:setVariable("forceGetUp", true)
+  end
 end
 
--- "sleep": for now he sits on the ground where he is (next to the bed). TODO:
--- lying on the bed (vanilla ISGetOnBedAction / pathToSitOnFurniture), once
--- tried on the NPC in the game.
-function PZBody:setPosture(posture)
-  local npc = self.body
-  if posture == "sit" or posture == "sleep" then
-    npc:setSneaking(false)
-    if not isSitting(npc) then npc:reportEvent("EventSitOnGround") end
-  else
-    if isSitting(npc) then npc:setVariable("forceGetUp", true) end
-    npc:setSneaking(posture == "crouch")
+-- The seat or bed standing there, or nil.
+local function furnitureAt(on)
+  local PZWorld = COA.Adapters.PZWorld
+  local sq = getCell():getGridSquare(on.x, on.y, on.z)
+  local objects = sq and sq:getObjects()
+  for i = 0, (objects and objects:size() or 0) - 1 do
+    local name = PZWorld.prop(objects:get(i), "CustomName") or ""
+    local kind = name == "Bed" and "bed" or PZWorld.SEAT_NAMES[name] and "seat"
+    if kind == on.kind then return objects:get(i) end
   end
+  return nil
+end
+
+-- Up to that seat or bed, and on it. False: it is gone, taken, or the game has
+-- no way onto it.
+local function getOn(npc, on, lying)
+  local thing = furnitureAt(on)
+  if not thing or thing:isFurnitureOccupied(npc) then return false end
+  ISTimedActionQueue.clear(npc)
+  if onFurniture(npc) or onGround(npc) then getUp(npc) end
+  if lying and thing:getSprite():getSpriteGrid() then
+    return (pcall(ISWorldObjectContextMenu.onGetOnBed, npc, thing))
+  end
+  if SeatingManager.getInstance():getTilePositionCount(thing) == 0 then return false end
+  local path = ISPathFindAction:pathToSitOnFurniture(npc, thing, true)
+  path:setOnComplete(function()
+    if not path.goalFurnitureObject then return end -- settle gives up on it
+    local rest = ISRestAction:new(npc, path.goalFurnitureObject, true)
+    rest.forceProgressBar = false
+    ISTimedActionQueue.add(rest)
+  end)
+  ISTimedActionQueue.add(path)
+  return true
+end
+
+local BETWEEN_MS = 1500     -- between two actions the queue is empty for a moment: that is not failing
+local GET_ON_MS = 30000     -- not on it by then: he gives up
+
+-- One tick of getting down, and staying down: on the seat or bed he was told, or
+-- on the ground if that fails; up from furniture he is not to be on.
+function PZBody:settle(now)
+  local npc, s = self.body, self.seating
+  local kind = onFurniture(npc)
+  if s then
+    local failed = false
+    if not s.since then
+      s.since, s.busyAt = now, now
+      failed = not getOn(npc, s.on, s.lying)
+    elseif kind then
+      s.there, s.busyAt = true, now
+      if kind == "bed" and s.lying and npc:getVariableBoolean("OnBedStarted")
+        and npc:getVariableString("OnBedAnim") ~= "Asleep" then
+        npc:setVariable("OnBedAnim", "Asleep")
+      end
+    else
+      if npc:getCharacterActions():size() > 0 then s.busyAt = now end
+      failed = now - s.busyAt >= BETWEEN_MS or (not s.there and now - s.since >= GET_ON_MS)
+    end
+    if not failed then return end
+    self.log("cannot stay on the " .. s.on.kind .. " at " .. s.on.x .. "," .. s.on.y .. ": on the ground")
+    ISTimedActionQueue.clear(npc)
+    self.seating, self.toGround = nil, true
+  end
+  if kind then
+    npc:setVariable("forceGetUp", true)
+  elseif self.toGround then
+    self.toGround = nil
+    if not onGround(npc) then npc:reportEvent("EventSitOnGround") end
+  end
+end
+
+-- A book in his hands, once he is down and has nothing else to do; until he stops.
+function PZBody:read(wanted)
+  local npc = self.body
+  if not wanted then
+    if self.reading then ISTimedActionQueue.clear(npc) end
+    self.reading = nil
+    return
+  end
+  if npc:getCharacterActions():size() > 0 or not (onFurniture(npc) or onGround(npc)) then return end
+  local action = ISBaseTimedAction:new(npc)
+  action.stopOnWalk, action.stopOnRun, action.stopOnAim, action.useProgressBar = false, false, false, false
+  function action.isValid() return true end
+  function action.start(a)
+    a:setAnimVariable("ReadType", "book")
+    a:setActionAnim(CharacterActionAnims.Read)
+    a:setOverrideHandModelsString(nil, "Book")
+  end
+  self.reading = true
+  ISTimedActionQueue.add(action)
 end
 
 -- The window (or frame, or built window) on the north or west edge of sq.
@@ -437,10 +583,13 @@ end
 -- up before walking off.
 function PZBody:apply(intent)
   local npc = self.body
-  if intent.posture ~= self.posture then
-    self:setPosture(intent.posture)
-    self.posture = intent.posture
+  local on = intent.on and string.format("%s %d,%d,%d", intent.on.kind, intent.on.x, intent.on.y, intent.on.z)
+  if intent.posture ~= self.posture or on ~= self.on then
+    self:setPosture(intent.posture, intent.on)
+    self.posture, self.on = intent.posture, on
   end
+  self:settle(getTimestampMs())
+  self:read(intent.anim == "read")
   if intent.gait ~= self.gait then
     if coaNpcSetRunning then coaNpcSetRunning(npc, intent.gait ~= "walk") end
     npc:setSprinting(intent.gait == "sprint")
@@ -453,12 +602,11 @@ function PZBody:apply(intent)
     self:faceOutWhenHidden()
   end
   -- Look towards a point (watching a fight, checking behind him). Only when
-  -- he is not walking: the walk turns him its own way.
-  if intent.face and npc:getCharacterActions():size() == 0 then
+  -- he is not walking (the walk turns him its own way), nor on furniture (he
+  -- looks where it does).
+  if intent.face and not self.seating and npc:getCharacterActions():size() == 0 then
     npc:faceLocationF(intent.face.x, intent.face.y)
   end
-  -- intent.anim ("read"): not shown yet; he sits. TODO: the vanilla reading
-  -- animation, once tried on the NPC in the game.
   if intent.device then self:useDevice(intent.device) end
   if intent.consume then self:consume(intent.consume) end
   if intent.treat then self:treat(intent.treat) end

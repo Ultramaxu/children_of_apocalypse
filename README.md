@@ -348,8 +348,9 @@ later, and he still remembers both, and acts on them.
       turn it off, read, go to a room, nap *(to test in the game)*. Talked to, he
       comes and stays beside the player until 30 s after the last word, then goes
       back to it; and he goes to see what the player is up to, near the house too
-      *(to test in the game)*. Still to do in the
-      body: lying on a bed, the reading animation (he sits for both)
+      *(to test in the game)*. He sits on
+      chairs and couches, sleeps lying in the bed, and holds a book when he
+      reads *(to test in the game)*
 - [ ] Errands: "I'm looking for a hammer" sends him through the cupboards
       until he finds one, and he tells you where it is *(to test in the
       game)*. Still to do: bringing it to you

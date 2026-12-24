@@ -13,7 +13,7 @@ windows, seats, beds and TVs are read from the game.)
 |---|---|
 | A zombie about (heard, seen, or he is very scared) | Hides in the house, crouched. |
 | You talk to him | Comes to you, and [stays beside you](#when-you-talk-to-him). |
-| Night (from his bedtime, 21:00, to 7:00) | Goes to the nearest bed on his floor and sleeps there (for now he sits by it). |
+| Night (from his bedtime, 21:00, to 7:00) | Goes to the nearest bed on his floor and sleeps in it (with none, on the floor). |
 | Otherwise | Does one thing after another, 1 to 3 minutes each. |
 
 The things he does by day, and how often (weights: a higher one comes up more):
@@ -23,8 +23,8 @@ The things he does by day, and how often (weights: a higher one comes up more):
 | **roam** | 25 | Walks to another room and stands there a while. |
 | **window** | 20 | Goes to a window and looks out. |
 | **sit** | 20 | Sits on a chair or couch (or the floor, if there is none). |
-| **read** | 20 | Sits and reads (no reading animation yet). |
-| **tv** | 15 | Sits in front of a TV, turns it on and finds a channel with something on (it needs power). |
+| **read** | 20 | Sits down with a book. |
+| **tv** | 15 | Sits in front of a TV, on a chair or couch if one is there, turns it on and finds a channel with something on (it needs power). |
 | **see_player** | 20 | Comes to see what you are up to, and stays with you a while. [Near the house](#just-outside-the-house) too. |
 
 Something the house has no place for is skipped. Fleeing still comes first:
