@@ -122,6 +122,9 @@ end
 -- To sleep, now, at home (the debug panel). What he can't do shows there.
 function C.sleep() try("sleep", function() C.doAtHome({ activity = "sleep" }) end) end
 
+-- All his wounds gone (the debug panel).
+function C.heal() try("heal", function() body:heal() end) end
+
 -- The player talks to him (COA_Talk).
 function C.playerTalked() try("playerTalked", function() service:playerTalked() end) end
 

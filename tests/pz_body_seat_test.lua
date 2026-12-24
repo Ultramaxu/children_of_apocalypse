@@ -528,3 +528,17 @@ describe("PZBody: loaded where he sat", function()
     eq(loaded({ free = {}, nowhere = true }), { 5.4, 5.4 })
   end)
 end)
+
+describe("PZBody: healed (the debug panel)", function()
+  it("all his wounds gone, by the game's own way; with no body, nothing", function()
+    seating({}, function(g, body)
+      local healed = 0
+      g.npc.getBodyDamage = always({ RestoreToFullHealth = function() healed = healed + 1 end })
+      body:heal()
+      eq(healed, 1)
+      body.body = nil
+      body:heal()
+      eq(healed, 1)
+    end)
+  end)
+end)

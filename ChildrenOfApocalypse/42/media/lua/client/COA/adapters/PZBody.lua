@@ -753,6 +753,11 @@ function PZBody:move(m)
   end
 end
 
+-- As good as new (the debug panel): wounds, sickness, hunger and thirst, all gone.
+function PZBody:heal()
+  if self.body then self.body:getBodyDamage():RestoreToFullHealth() end
+end
+
 -- Carry out one intent (see COA/domain/Child.lua). Posture first, so he gets
 -- up before walking off.
 function PZBody:apply(intent)

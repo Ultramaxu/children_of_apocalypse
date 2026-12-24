@@ -16,6 +16,7 @@ Right-click anywhere in the world and choose **COA debug panel**.
 | **Mark this spot** / **Go to mark** | Remembers the tile you stand on; sends him there (he stays when he arrives). |
 | **Sit** / **Hide (crouch)** | His orders. |
 | **Sleep (at home)** | Sends him to one of the beds in his home (none: a chair or a couch, else the floor), at any hour, tired or not. By day he sleeps 3 to 6 minutes. Away from home nothing happens, and the last error says why. Press it again for another try, maybe in another bed. |
+| **Heal** | All his wounds are gone, and sickness, hunger and thirst with them. |
 | **Say hello** | He says a line (checks his speech bubble). |
 | **Switch template** | cautious_smart / basic, keeping his orders and mood. |
 | **Ping mind** | Sends a ping to the sidecar (the echo mind answers "pong"). |
