@@ -48,8 +48,8 @@ What he does depends on his orders and his template. Everything here is
   home.
 
 His **alert** rises with each zombie he sees (and stays up for a while after
-he loses sight of it) and jumps when he is hurt; thunder and dead bodies raise
-it some too. It decays slowly when high and quickly when low. Time spent very scared wears him down: sightings rattle
+he loses sight of it) and jumps when he is hurt; thunder raises
+it some too, dead bodies do not. It decays slowly when high and quickly when low. Time spent very scared wears him down: sightings rattle
 him a little less.
 
 ## The basic template

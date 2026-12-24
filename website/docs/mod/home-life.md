@@ -12,27 +12,46 @@ windows, seats, beds and TVs are read from the game.)
 | When | He |
 |---|---|
 | A zombie about (heard, seen, or he is very scared) | Hides in the house, crouched. |
+| You talk to him | Comes to you, and [stays beside you](#when-you-talk-to-him). |
 | Night (from his bedtime, 21:00, to 7:00) | Goes to the nearest bed on his floor and sleeps there (for now he sits by it). |
 | Otherwise | Does one thing after another, 1 to 3 minutes each. |
 
-The things he does by day, and how often:
+The things he does by day, and how often (weights: a higher one comes up more):
 
-| Activity | Odds | What it looks like |
+| Activity | Weight | What it looks like |
 |---|---|---|
-| **roam** | 25% | Walks to another room and stands there a while. |
-| **window** | 20% | Goes to a window and looks out. |
-| **sit** | 20% | Sits on a chair or couch (or the floor, if there is none). |
-| **read** | 20% | Sits and reads (no reading animation yet). |
-| **tv** | 15% | Sits in front of a TV, turns it on and finds a channel with something on (it needs power). |
+| **roam** | 25 | Walks to another room and stands there a while. |
+| **window** | 20 | Goes to a window and looks out. |
+| **sit** | 20 | Sits on a chair or couch (or the floor, if there is none). |
+| **read** | 20 | Sits and reads (no reading animation yet). |
+| **tv** | 15 | Sits in front of a TV, turns it on and finds a channel with something on (it needs power). |
+| **see_player** | 20 | Comes to see what you are up to, and stays with you a while. [Near the house](#just-outside-the-house) too. |
 
 Something the house has no place for is skipped. Fleeing still comes first:
 a zombie close interrupts whatever he is doing.
+
+## When you talk to him
+
+He leaves what he is doing, comes to you, and stays beside you, going along if
+you walk through the house. When neither of you has said anything for **30
+seconds**, he goes back to what he was doing, for the time it had left. If he was
+already sitting next to you, in front of the TV say, he stays seated. Ask him to
+do something, and he goes at once. At night he gets up for you, then goes back to
+bed.
+
+## Just outside the house
+
+To see what you are up to, or because you talk to him, he also comes out: **by
+day**, while you are within **15 tiles** of the house, and not in an area he
+is to avoid. When you go further, night falls, or he has seen enough, he goes back
+in. With a zombie about he runs home and hides. "Stay inside" is a
+[house rule](#house-rules) he can agree to; then he comes out for neither.
 
 ## Doing what you ask, or what he wants
 
 Talk to him, and what he does at home can come from that: "why don't you read
 something?", "go play in the bedroom", "put on PawsTV, but quiet", "turn that
-off", "take a nap". He goes at once, and keeps at it for 3 to 6 minutes.
+off", "take a nap", "come and see what I'm doing". He goes at once, and keeps at it for 3 to 6 minutes.
 
 Every couple of game hours, with nothing to do, he also **chooses for himself**,
 from what he remembers. Promise him some TV, and that may well be what he does
@@ -67,11 +86,12 @@ refuse; only if he agrees does it become a rule, saved with the game:
 | "No reading in bed." | Forbids **read** in the **bedroom**. |
 | "Stay away from the windows at night." | Forbids **window** at night. |
 | "No harmonica, it draws them." | Forbids **harmonica**, always (he does not play one yet). |
+| "Stay inside." | Forbids **see_player**, always: he no longer goes to see what you are up to, nor comes out to talk. |
 | "Read something in the afternoon." | Favours **read** from 14:00 to 17:00 (three times the odds). |
 | "Bed by nine." | Bedtime **21:00**. |
 | "You can watch TV tonight." | Drops that rule. |
 
-A rule can name an activity (roam, window, sit, read, tv, harmonica), a room,
+A rule can name an activity (roam, window, sit, read, tv, see_player, harmonica), a room,
 both, and hours (or none, for always). Only what fits that shape is enforced;
 anything else he will remember and talk about, but not keep by himself.
 

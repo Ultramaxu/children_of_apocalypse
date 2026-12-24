@@ -199,7 +199,7 @@ def test_a_tone_this_side_does_not_know_is_left_out():
 REMARKS = {"belongings": {"given": ["Hat"]}, "player_armed": {"weapon": "Axe"}, "player_outfit": {"put_on": ["Hat"]},
            "player_wounded": {"where": ["Head"]}, "player_bloody": {"amount": "some"}, "player_drunk": {"level": "tipsy"},
            "treated_player": {"outcome": "done", "where": "Neck"}, "was_treated": {"where": ["Neck"]},
-           "own_needs": {"need": "hungry"}, "bodies_near": {"count": 1}, "weather": {"what": "rain"}, "musing": {"about": "world"},
+           "own_needs": {"need": "hungry"}, "weather": {"what": "rain"}, "musing": {"about": "world"},
            "heard_broadcast": {"source": "tv", "lines": ["Hi."]}, "free_time": {}}
 
 
@@ -241,7 +241,6 @@ def test_what_he_notices_of_the_player_and_around_him():
         ("own_needs", {"need": "thirsty"}, "You are thirsty, and you have nothing to drink on you."),
         ("own_needs", {"need": "hungry"}, "You are hungry, and you have nothing to eat on you."),
         ("own_needs", {"need": "tired"}, "It is late at night, and you are tired."),
-        ("bodies_near", {"count": 3}, "You see dead bodies lying near you: 3."),
         ("weather", {"what": "thunder"}, "It is thundering."),
         ("weather", {"what": "rain"}, "It has started to rain."),
         ("weather", {"what": "cold"}, "It is cold where you are."),
@@ -294,8 +293,7 @@ def test_over_the_budget_the_line_is_the_one_for_what_it_is():
                             ("player_bloody", {"amount": "lots"}, "playerBloody_calm"),
                             ("treated_player", {"outcome": "no_bandage"}, "treatedPlayer_no_bandage_calm"),
                             ("was_treated", {"where": ["Head"]}, "wasTreated_calm"),
-                            ("musing", {"about": "silly"}, "musing_silly_calm"),
-                            ("bodies_near", {"count": 2}, "bodiesNear_calm")]:
+                            ("musing", {"about": "silly"}, "musing_silly_calm")]:
         assert m.handle(wake(kind, {**data, "tone": "calm"})) == [Command("say_line", {"key": key, "vars": {}})]
 
 

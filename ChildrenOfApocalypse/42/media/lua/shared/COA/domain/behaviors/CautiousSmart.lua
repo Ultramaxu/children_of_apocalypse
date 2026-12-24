@@ -89,6 +89,8 @@ local CautiousSmart = Base:extend({
     homeActivityMaxMs = 180000, -- ...to this
     chosenMinMs = 180000,     -- one his mind chose, or the player asked for: from this...
     chosenMaxMs = 360000,     -- ...to this
+    talkHoldMs = 30000,       -- talked to, he stays beside the player until nobody has spoken for this long
+    seePlayerTiles = 15,      -- to see the player, or talk with them, he goes out to this far from the house
     freeTimeEveryHours = 2,   -- he asks his mind what to do at most this often (game hours)
     tvZapMs = 20000,          -- watching TV with nothing on: he looks for another channel this often
     homeActivities = {        -- odds of each activity at home (by day)
@@ -97,6 +99,7 @@ local CautiousSmart = Base:extend({
       { name = "sit", weight = 0.2 },
       { name = "read", weight = 0.2 },
       { name = "tv", weight = 0.15 },
+      { name = "see_player", weight = 0.2 }, -- what is the player up to?
     },
     preferBoost = 3,          -- an activity a house rule favours: odds times this
     obedience = 0.85,         -- chance he keeps a house rule, each time it matters...
@@ -159,13 +162,15 @@ function CautiousSmart:tone(c, w)
 end
 
 -- Sightings, damage and thunder raise his alert, and hardship wears him down.
--- Dead bodies do not: the mind hears of them (bodies_near, and the status).
+-- Dead bodies do not: they are nothing to him (the mind has their number, in the status).
 CautiousSmart.MOOD_RULES = { sightings = true, damage = true, hardship = true, thunder = true }
 
 function CautiousSmart:onOrder(c, o)
   Base.onOrder(self, c, o)
   c.fleeing = nil         -- { repathAt } while he runs from a zombie
   c.wish = nil            -- at home: what his mind chose to do (Child:wishFor)
+  c.out = nil             -- at home: he went out to the player, and is to come back in
+  c.paused = nil          -- at home: what he was doing before a talk (HomeLife:converse)
   c.activity = nil        -- staying: "wander" | "idle" | "sit"
   c.nextActivityAt = nil
   c.pathCheck = nil       -- staying: the move whose path must stay inside the radius
@@ -178,6 +183,7 @@ end
 -- zombie within reach starts a fight episode.
 function CautiousSmart:beforeTree(c, w)
   c.homeActivity = nil -- home life sets it, each tick it runs
+  c.homePosture, c.posturedAs = nil, c.homePosture -- now, and in the last tick
   if c.ord.kind == "follow" and not c.fight and self:closeZombie(c, w) then
     c.fight = { startedAt = w.now, most = 0 }
   end

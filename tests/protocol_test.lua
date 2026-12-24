@@ -235,7 +235,6 @@ local function everyEvent(game)
   snap.child.pantry, snap.child.hunger = { foods = {}, drinks = {} }, 1
   settle("own_needs")                              -- own_needs
   snap.bodies = { { id = "b1", seen = true } }
-  settle("bodies_near")                            -- bodies_near
   snap.weather = { raining = true }
   settle("weather")                                -- weather
   snap.hours = snap.hours + cfg.musingEveryHours

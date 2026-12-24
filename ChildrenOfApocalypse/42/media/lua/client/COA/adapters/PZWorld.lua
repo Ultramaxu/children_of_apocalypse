@@ -59,15 +59,21 @@ end
 local ZOMBIE_RANGE = 20 -- tiles: zombies farther from the child are left out
 local SIGHT_TEST_RANGE = 16 -- tiles: line of sight is only tested this close (it costs)
 
+-- Dead, to the eye: dead, playing dead, or a corpse being dragged (the game makes
+-- it a zombie again for that, with health).
+local function looksDead(z)
+  return z:isDead() or z:isFakeDead() or z:isReanimatedForGrappleOnly()
+end
+
 -- Living zombies near the child, as plain positions. seen: a clear line of
 -- sight from him (CanSee is LosUtil.lineClear: geometry only, no player view).
-local function zombiesNear(npc)
+function PZWorld:zombies(npc)
   local list, zombies = {}, getCell():getZombieList()
   local cx, cy = npc:getX(), npc:getY()
   for i = 0, zombies:size() - 1 do
     local z = zombies:get(i)
     local dx, dy = math.abs(z:getX() - cx), math.abs(z:getY() - cy)
-    if not z:isDead() and dx <= ZOMBIE_RANGE and dy <= ZOMBIE_RANGE then
+    if not looksDead(z) and dx <= ZOMBIE_RANGE and dy <= ZOMBIE_RANGE then
       local seen = dx <= SIGHT_TEST_RANGE and dy <= SIGHT_TEST_RANGE and npc:CanSee(z)
       -- id: tells zombies apart for as long as they exist
       list[#list + 1] = { id = tostring(z), x = z:getX(), y = z:getY(), z = z:getZ(), seen = seen,
@@ -645,7 +651,7 @@ function PZWorld:snapshot()
       cared = self:cared(npc),
     },
     firstAid = self:firstAid(npc, p, now),
-    zombies = zombiesNear(npc),
+    zombies = self:zombies(npc),
     weather = self:weather(npc, now),
     bodies = self:bodies(npc, now),
     heard = self:takeHeard(),

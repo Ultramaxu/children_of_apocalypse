@@ -193,6 +193,27 @@ describe("PZWorld: the weather", function()
   end)
 end)
 
+describe("PZWorld: the zombies near him", function()
+  local PZWorld = (require "COA/adapters/PZWorld")
+
+  it("not the dead, nor a corpse the player drags (the game makes it a zombie again), nor one playing dead", function()
+    local npc = { getX = function() return 10 end, getY = function() return 10 end, CanSee = function() return true end }
+    local function zombie(x, o)
+      o = o or {}
+      return { getX = function() return x end, getY = function() return 10 end, getZ = function() return 0 end, getTarget = function() return o.target end,
+               isDead = function() return o.dead or false end, isFakeDead = function() return o.fake or false end,
+               isReanimatedForGrappleOnly = function() return o.dragged or false end }
+    end
+    local all = { zombie(11, { target = npc }), zombie(12, { dead = true }), zombie(13, { dragged = true }), zombie(14, { fake = true }),
+                  zombie(29), zombie(31) }
+    with({ getCell = function() return { getZombieList = function() return list(all) end } end }, function()
+      local near = PZWorld.new():zombies(npc)
+      eq({ #near, near[1].x, near[1].seen, near[1].targetsChild }, { 2, 11, true, true })
+      eq({ near[2].x, near[2].seen, near[2].targetsChild }, { 29, false, false }, "far: not looked at")
+    end)
+  end)
+end)
+
 describe("PZWorld: dead bodies", function()
   local PZWorld = (require "COA/adapters/PZWorld")
 

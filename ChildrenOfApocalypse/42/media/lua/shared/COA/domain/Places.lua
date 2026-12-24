@@ -88,6 +88,14 @@ function Places.homeDistance(p, x, y)
   return dist(x, y, h.x + 0.5, h.y + 0.5)
 end
 
+-- Tiles past his home's edge: 0 at home, nil without one.
+function Places.pastHome(p, x, y)
+  local d = Places.homeDistance(p, x, y)
+  local b = p and p.home and p.home.bounds
+  if not b then return d end
+  return dist(x, y, math.min(math.max(x, b.x1), b.x2 + 1), math.min(math.max(y, b.y1), b.y2 + 1))
+end
+
 local function sameName(a, b)
   return string.lower(tostring(a)) == string.lower(tostring(b))
 end

@@ -281,46 +281,26 @@ describe("senses: his own needs", function()
 end)
 
 describe("senses: bodies", function()
-  local function body(id, seen) return { id = id, x = 3, y = 3, z = 0, seen = seen ~= false } end
-
-  it("those he had not seen before; he says how many lie there", function()
-    local g = setup(function(w) w.bodies = { body("a") } end)
-    eq(g.told("bodies_near"), nil, "there when he came")
-    g.w.bodies = { body("a"), body("b", false) }
-    eq(g.told("bodies_near"), nil, "behind a wall")
-    g.w.bodies = { body("a"), body("b"), body("c") }
-    local data, line = g.told("bodies_near")
-    eq({ data, line }, { { count = 3 }, "bodiesNear_calm" })
-    g.w.bodies = {}
-    g.look()
-    g.w.bodies = { body("a"), body("b") }
-    eq(g.told("bodies_near"), nil, "seen before")
-  end)
-
-  it("more come in sight: it has to settle again", function()
+  it("dead ones are nothing to him", function()
     local g = setup()
-    g.w.bodies = { body("a") }
+    g.w.bodies = { { id = "a", x = 3, y = 3, z = 0, seen = true } }
     g.look()
-    g.look(R.bodies_near.quietMs - 1)
-    g.w.bodies = { body("a"), body("b") }
-    eq(g.look(1), nil)
-    eq(g.look(R.bodies_near.quietMs).data.count, 2)
+    eq(g.look(R.player_wounded.quietMs), nil)
   end)
 end)
 
 describe("senses: what matters goes before small things", function()
   local AXE = { name = "Axe", gun = false, damage = CFG.weaponMinDamage }
-  local QUIET = math.max(R.player_armed.quietMs, R.bodies_near.quietMs, R.player_wounded.quietMs)
-  local BODY = { id = "a", x = 3, y = 3, z = 0, seen = true }
+  local QUIET = math.max(R.player_armed.quietMs, R.player_drunk.quietMs, R.player_wounded.quietMs)
 
   it("both at once: the one that matters", function()
     truthy(R.player_armed.minor)
-    falsy(R.bodies_near.minor)
+    falsy(R.player_drunk.minor)
     local g = setup()
-    g.w.player.weapon, g.w.bodies = AXE, { BODY }
+    g.w.player.weapon, g.w.player.drunk = AXE, CFG.drunkVery
     g.look()
     local r = g.look(QUIET)
-    eq({ r.type, r.minor }, { "bodies_near", nil })
+    eq({ r.type, r.minor }, { "player_drunk", nil })
   end)
 
   it("whichever comes first in the list", function()
@@ -328,11 +308,11 @@ describe("senses: what matters goes before small things", function()
     local reactions = {}
     for k, v in pairs(R) do reactions[k] = v end
     reactions.player_armed = { quietMs = 0, cooldownMs = 0, keepMs = 0, chance = { calm = 1 } }
-    reactions.bodies_near = { minor = true, quietMs = 0, cooldownMs = 0, keepMs = 0, chance = { calm = 1 } }
+    reactions.player_drunk = { minor = true, quietMs = 0, cooldownMs = 0, keepMs = 0, chance = { calm = 1 } }
     g.c.cfg.reactions = reactions
-    g.w.player.weapon, g.w.bodies = AXE, { BODY }
+    g.w.player.weapon, g.w.player.drunk = AXE, CFG.drunkVery
     eq(g.look().type, "player_armed")
-    eq(g.look().type, "bodies_near")
+    eq(g.look().type, "player_drunk")
   end)
 
   it("a small remark does not hold it back; one that mattered does", function()
@@ -341,9 +321,9 @@ describe("senses: what matters goes before small things", function()
     g.look()
     local r = g.look(QUIET)
     eq({ r.type, r.minor }, { "player_armed", true })
-    g.w.bodies = { BODY }
+    g.w.player.drunk = CFG.drunkVery
     g.look()
-    eq(g.look(QUIET).type, "bodies_near", "right after")
+    eq(g.look(QUIET).type, "player_drunk", "right after")
     g.w.player.wounds = { wound("Head") }
     g.look()
     eq(g.look(QUIET), nil, "now he waits")

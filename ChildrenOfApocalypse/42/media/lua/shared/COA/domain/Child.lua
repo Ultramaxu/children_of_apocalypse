@@ -183,6 +183,23 @@ end
 -- o: { name = an activity (HouseRules.CHOICES), room?, channel?, volume? }.
 function Child:wishFor(o)
   self.wish = Geo.copy(o)
+  if self.talk then self.talk.wish = self.wish end
+end
+
+-- The player says something to him. At home, he comes and stays beside them until
+-- neither has said anything for cfg.talkHoldMs (cautious_smart's home life):
+--   talk = { at = the last word, wish? = what he was told to do meanwhile (wishFor) }
+function Child:talkedTo(now)
+  if self:talking(now) then self.talk.at = now else self.talk = { at = now } end
+end
+
+-- He says something: the talk goes on, if there is one.
+function Child:talkGoesOn(now)
+  if self:talking(now) then self.talk.at = now end
+end
+
+function Child:talking(now)
+  return self.talk ~= nil and now - self.talk.at < (self.cfg.talkHoldMs or 0)
 end
 
 -- What there is to do for him at home, for the mind, or nil: not at home, or

@@ -84,11 +84,24 @@ def test_not_at_home_or_nothing_such_there_is_an_error_for_the_model():
     assert (commands, result.is_error, result.content) == ([], True, "you are not in your home, so you can't")
     commands, result = call("do_at_home", {"activity": "juggling"})
     assert commands == [] and result.is_error
-    assert result.content == "unknown activity 'juggling'; there are: read, roam, sit, sleep, tv, tv_off, window"
+    assert result.content == "unknown activity 'juggling'; there are: read, roam, see_player, sit, sleep, tv, tv_off, window"
     no_tv = {"home": {**HOME, "tvs": []}}
     for activity in ("tv", "tv_off"):
         commands, result = call("do_at_home", {"activity": activity}, state=no_tv)
         assert (commands, result.is_error, result.content) == ([], True, "there is no TV that works in your home")
+
+
+def test_to_the_player_only_when_they_are_near_enough():
+    near = {"home": {**HOME, "activities": [*HOME["activities"], "see_player"]}}
+    assert call("do_at_home", {"activity": "see_player"}, state=near)[0] == [Command("do_at_home", {"activity": "see_player"})]
+    for home in ({**HOME, "activities": ["read"]}, {"tvs": []}):
+        commands, result = call("do_at_home", {"activity": "see_player"}, state={"home": home})
+        assert (commands, result.is_error, result.content) == ([], True, "the player is too far from the house to go to them")
+
+
+def test_the_words_for_what_he_was_caught_at():
+    note = told("broke_rule", {"id": "r1", "rule": "stay inside", "activity": "see_player", "caught": True})[1]
+    assert "out with the player" in note
 
 
 def test_a_list_the_game_sent_empty_is_an_object():
@@ -173,6 +186,6 @@ def test_over_the_budget_a_line_of_his_own_about_it():
 
 
 def test_the_rules_tell_him_to_act_on_what_the_player_says():
-    for word in ("look_for", "do_at_home", "nothing_on", "searching", "heard"):
+    for word in ("look_for", "do_at_home", "nothing_on", "searching", "heard", "see_player", "Dead bodies"):
         assert word in RULES, word
     assert WAKEUPS["search_over"].kind == "talk"

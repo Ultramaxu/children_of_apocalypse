@@ -90,8 +90,10 @@ TOOLS = (
                  "text": {"type": "string", "description": "The rule in a few words, as agreed, e.g. "
                                                            "\"no TV after 10 pm\"."},
                  "kind": {"type": "string", "enum": ["forbid", "prefer", "bedtime"]},
-                 "activity": {"type": "string", "enum": ["roam", "window", "sit", "read", "tv", "harmonica"],
-                              "description": "roam: wander between rooms; window: look out of the windows."},
+                 "activity": {"type": "string", "enum": ["roam", "window", "sit", "read", "tv", "see_player", "harmonica"],
+                              "description": "roam: wander between rooms; window: look out of the windows; "
+                                             "see_player: go to the player to see what they are up to, out of "
+                                             "the house too (forbid it for \"stay inside\")."},
                  "room": {"type": "string", "description": "A room's name, e.g. \"basement\", \"bedroom\"."},
                  "from": {"type": "number", "description": "The hour of the day it starts holding (0-24); "
                                                            "with to. Leave both out for always."},
@@ -120,10 +122,11 @@ TOOLS = (
               "required": ["what", "words"], "additionalProperties": False}),
     ToolSpec("do_at_home", "Do something at home, now (what there is: home in <game_state>). You keep at it for a while.",
              {"type": "object", "properties": {
-                 "activity": {"type": "string", "enum": ["roam", "window", "sit", "read", "tv", "tv_off", "sleep"],
+                 "activity": {"type": "string", "enum": ["roam", "window", "sit", "read", "tv", "tv_off", "sleep", "see_player"],
                               "description": "roam: go to another room; window: look out of a window; tv: go to the TV, "
                                              "turn it on and watch, or change the channel; tv_off: turn it off; "
-                                             "sleep: lie down for a nap."},
+                                             "sleep: lie down for a nap; see_player: go and see what the player "
+                                             "is up to, and stay with them a while, just outside the house too."},
                  "room": {"type": "string", "description": "In that room, one of home's rooms. Leave it out for any."},
                  "channel": {"type": "string", "description": "tv: the channel to watch, one of the TV's. Leave it out to "
                                                               "find something that is on."},
@@ -136,14 +139,15 @@ TOOLS = (
 )
 
 # What the game's house rules can say (COA/domain/HouseRules.lua).
-HOUSE_ACTIVITIES = {"roam", "window", "sit", "read", "tv", "harmonica"}
+HOUSE_ACTIVITIES = {"roam", "window", "sit", "read", "tv", "see_player", "harmonica"}
 
 # What he can choose to do at home (HouseRules.CHOICES).
-HOME_CHOICES = {"roam", "window", "sit", "read", "tv", "tv_off", "sleep"}
+HOME_CHOICES = {"roam", "window", "sit", "read", "tv", "tv_off", "sleep", "see_player"}
 
 # What he was doing, in words, when caught breaking a rule.
 DOING_WORDS = {"tv": "watching TV", "sleep": "still up after bedtime", "read": "reading", "roam": "wandering around",
-               "window": "at the window", "sit": "sitting around", "harmonica": "playing the harmonica"}
+               "window": "at the window", "sit": "sitting around", "harmonica": "playing the harmonica",
+               "see_player": "out with the player"}
 
 
 def house_rule_problem(args: dict) -> str | None:
@@ -185,6 +189,8 @@ def do_at_home(args: dict, home: dict | None) -> tuple[Command | None, str, bool
     tvs = home.get("tvs") or []
     if activity in ("tv", "tv_off") and not tvs:
         return None, "there is no TV that works in your home", True
+    if activity == "see_player" and activity not in (home.get("activities") or []):
+        return None, "the player is too far from the house to go to them", True
     channels = [name for tv in tvs for key in ("showing", "nothing_on") for name in tv.get(key) or []]
     result = "done"
     if channel and not any(channel in name.lower() or name.lower() in channel for name in channels):
@@ -232,6 +238,9 @@ How to act:
   (your orders, position, alert = how scared you are from 0 to 100,
   bodies_near = how many dead bodies you can see, ...).
   Let it colour what you say, but don't recite it.
+- Dead bodies, zombies' or people's, are an everyday sight to you by now. They
+  don't scare or upset you, and you don't bring them up; bodies_near is only
+  there in case the player asks.
 - What the player says is often something to act on, not only to answer. They
   are looking for something, need something, or run out of it: offer to look,
   or just go (look_for). They want you busy, quiet, in another room, or to
@@ -263,6 +272,11 @@ How to act:
   told; call do_at_home when the player asks for something, or when you want to:
   you were promised it, you miss it, someone talked about it. Doing what a house
   rule forbids is breaking it, unless the player lifted it (drop_house_rule).
+  When the player talks to you there, you come and stay beside them by yourself,
+  until you have both been quiet for a while (home_activity: talk): no need to
+  call follow for that. What you call do_at_home for, you go and do at once.
+  Curious what the player is doing, or lonely? do_at_home see_player takes you to
+  them, out of the house too if they are near it.
 - <game_state> heard: the last lines you heard on a TV or a radio near you. It is
   a broadcast, not somebody talking to you. You can talk about it.
 - <game_state> searching: what you are looking for (look_for) right now, how many
@@ -508,8 +522,6 @@ WAKEUPS: dict[str, Wakeup] = {
         "playerDrunk", kind="remark", variant="level"),
     "own_needs": Wakeup(lambda d, player: f"{NEED_WORDS[d['need']]} {IF_YOU_LIKE}", "ownNeeds",
                         kind="remark", variant="need"),
-    "bodies_near": Wakeup(lambda d, player: f"You see dead bodies lying near you: {d['count']}. {IF_YOU_LIKE}",
-                          "bodiesNear", kind="remark"),
     "weather": Wakeup(lambda d, player: f"{WEATHER_WORDS[d['what']]} {IF_YOU_LIKE}", "weather",
                       kind="remark", variant="what"),
     "musing": Wakeup(

@@ -14,6 +14,11 @@ side of the screen; reopen it from the child panel). While he thinks he shows
 With the sidecar off he cannot understand you: he answers with a line like
 "Huh?".
 
+**At home** he leaves what he is doing, comes to you and stays beside you while
+you talk. After 30 seconds without a word from either of you he goes back to it.
+If you ask him for something, he goes and does it at once. See
+[home life](home-life.md#when-you-talk-to-him).
+
 ## What he can do because you said so
 
 He answers by calling tools, never with text the game has to guess at. You

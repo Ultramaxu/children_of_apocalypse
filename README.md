@@ -337,7 +337,7 @@ later, and he still remembers both, and acts on them.
       within 20 tiles; the player getting injured; the child getting
       injured; you came back after a long time; a bite on you. And what he
       notices (`COA/domain/Senses.lua`), as calm as he is: your wounds,
-      blood, drink, weapon and clothes, his own needs, bodies, the weather;
+      blood, drink, weapon and clothes, his own needs, the weather;
       a TV or radio playing, and thoughts of his own
 - [ ] Simple autonomy at home: wander between rooms, sleep at night, hide
       when there's danger. Built in the domain (cautious_smart home life:
@@ -345,7 +345,10 @@ later, and he still remembers both, and acts on them.
       **house rules** set in words ("no TV after 10 pm"), which he mostly
       keeps ([docs/templates.md](docs/templates.md)). His mind can choose what
       he does there, from what he remembers or was asked: put on a TV channel,
-      turn it off, read, go to a room, nap *(to test in the game)*. Still to do in the
+      turn it off, read, go to a room, nap *(to test in the game)*. Talked to, he
+      comes and stays beside the player until 30 s after the last word, then goes
+      back to it; and he goes to see what the player is up to, near the house too
+      *(to test in the game)*. Still to do in the
       body: lying on a bed, the reading animation (he sits for both)
 - [ ] Errands: "I'm looking for a hammer" sends him through the cupboards
       until he finds one, and he tells you where it is *(to test in the

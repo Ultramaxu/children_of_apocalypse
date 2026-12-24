@@ -61,7 +61,7 @@ describe("ChildService: something to do at home", function()
     eq({ g.s:doAtHome({ activity = "read" }) }, { nil, "he is not in his home" }, "before his first look")
     g.s:tick()
     eq({ g.s:doAtHome({ activity = "juggling" }) }, { nil, "unknown activity: juggling" })
-    for _, activity in ipairs({ "roam", "window", "sit", "read", "tv", "tv_off", "sleep" }) do
+    for _, activity in ipairs({ "roam", "window", "sit", "read", "tv", "tv_off", "sleep", "see_player" }) do
       eq(setup({ orders = "stay" }).s:doAtHome({ activity = activity }), nil, "known, but not before his first look")
       eq(g.s:doAtHome({ activity = activity }), true, activity)
     end

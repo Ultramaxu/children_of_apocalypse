@@ -94,10 +94,6 @@
       "then": {"properties": {"data": {"$ref": "#/$defs/own_needs"}}}
     },
     {
-      "if": {"properties": {"type": {"const": "bodies_near"}}},
-      "then": {"properties": {"data": {"$ref": "#/$defs/bodies_near"}}}
-    },
-    {
       "if": {"properties": {"type": {"const": "weather"}}},
       "then": {"properties": {"data": {"$ref": "#/$defs/weather"}}}
     },
@@ -440,11 +436,6 @@
       "type": "object",
       "required": ["need"],
       "properties": {"need": {"enum": ["thirsty", "hungry", "tired"]}, "tone": {"$ref": "#/$defs/tone"}, "minor": {"$ref": "#/$defs/minor"}}
-    },
-    "bodies_near": {
-      "type": "object",
-      "required": ["count"],
-      "properties": {"count": {"type": "integer"}, "tone": {"$ref": "#/$defs/tone"}, "minor": {"$ref": "#/$defs/minor"}}
     },
     "weather": {
       "type": "object",

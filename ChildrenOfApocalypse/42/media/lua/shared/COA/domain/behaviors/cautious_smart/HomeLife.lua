@@ -2,13 +2,18 @@
 -- cautious_smart, home life: staying inside his home (its layout known, w.home),
 -- he lives there (the "at home?" branch of stay, CautiousSmart.lua):
 --   a zombie about   hides in the house, crouched           (hideAtHome)
+--   talked to        comes to the player, and stays beside them   (converse)
 --   night            sleeps by the nearest bed               (sleepTime, sleep)
 --   otherwise        one activity after another: roam to another room, look
---                    out of a window, sit, read, watch TV   (homeActivityTick)
+--                    out of a window, sit, read, watch TV, see what the
+--                    player is up to                        (homeActivityTick)
+-- To the player he also goes out, near the house (playerNear); c.out: he did, so
+-- out there it is still home life, and it takes him back in.
 -- Which activity: what his mind chose (c.wish, Child:wishFor: the player asked,
 -- or he felt like it), else the dice. A wish lasts longer, keeps him up at
 -- night, and is taken up again after danger. Now and then, before the dice, he
 -- has time to himself: news free_time, for his mind to choose.
+-- A talk (Child:talkedTo) only pauses what he does: after it he goes back to it.
 -- House rules (COA/domain/HouseRules) forbid or favour activities and set
 -- his bedtime; whether he keeps them is Obedience's.
 
@@ -30,8 +35,10 @@ COA.Domain.Behaviors.CautiousSmartParts = COA.Domain.Behaviors.CautiousSmartPart
 
 local HomeLife = {}
 
+local function inside(w) return Places.atHome(w.places, w.child.x, w.child.y) end
+
 function HomeLife:livesHere(c, w)
-  return w.home ~= nil and Places.atHome(w.places, w.child.x, w.child.y)
+  return w.home ~= nil and w.places.home ~= nil and (c.out or inside(w))
 end
 
 function HomeLife:homeLifeTree()
@@ -44,9 +51,10 @@ function HomeLife:homeLifeTree()
   return BT.priority("home life", {
     BT.guard("a zombie about?", function(c, w) return me:perceivesZombie(c, w) or me:isPanicked(c, w) end,
       act("hide in the house", "hideAtHome")),
+    BT.guard("talking?", function(c, w) return me:inTalk(c, w) end, act("talk", "converse")),
     BT.guard("night?", function(c, w) return me:sleepTime(c, w) and not me:upForWish(c) end,
       act("sleep", "sleep", "endActivity")),
-    act("an activity", "homeActivityTick", "endActivity"),
+    act("an activity", "homeActivityTick", "leaveActivity"),
   })
 end
 
@@ -56,6 +64,15 @@ end
 
 function HomeLife:hideAtHome(c, w, intent, st)
   c.homeActivity = "hide"
+  if not inside(w) then -- out with the player: home first
+    intent.gait, intent.posture = "run", "stand"
+    if not st.homeAt or (not w.child.walking and w.now - st.homeAt >= c.cfg.gotoGiveUpMs) then
+      local h = w.places.home
+      st.homeAt = w.now
+      intent.move = { kind = "goto", x = h.x, y = h.y, z = h.z }
+    end
+    return BT.RUNNING
+  end
   intent.posture = "crouch"
   if not st.hiding then
     st.hiding = true
@@ -63,6 +80,71 @@ function HomeLife:hideAtHome(c, w, intent, st)
     intent.move = { kind = "hide", x = x, y = y, z = z, radius = c.cfg.stayRadius }
   end
   return BT.RUNNING
+end
+
+-- Is the player where he may go to them: in the house, or by day near it?
+function HomeLife:playerNear(c, w)
+  local p = w.player
+  if Places.atHome(w.places, p.x, p.y) then return true end
+  return Places.pastHome(w.places, p.x, p.y) <= c.cfg.seePlayerTiles
+    and not Places.avoidAt(w.places, p.x, p.y) and not self:sleepTime(c, w)
+end
+
+-- One tick beside the player: to them if they are away (as when following), and
+-- there, facing them. Returns the move, or nil.
+function HomeLife:besidePlayer(c, w, intent, st)
+  local p, ch = w.player, w.child
+  local first = not st.beside
+  if first then
+    st.beside = true
+    c.lastTarget, c.repathAt, c.pauseUntil, c.progress = nil, 0, 0, nil
+  end
+  if not Places.atHome(w.places, p.x, p.y) then
+    c.out = true
+    local o, h = c.ord, w.places.home
+    if not o.x then o.x, o.y, o.z = h.x, h.y, h.z end -- saved: he comes back, whatever happens
+  end
+  local dist = p.seen and Geo.dist(p.x, p.y, ch.x, ch.y) or math.huge -- behind a wall is not beside
+  local target = c.lastTarget or Geo.tileOf(p)
+  local move, gaveUp = self:unstuck(c, w, { kind = "approach", x = target.x, y = target.y, z = target.z })
+  if gaveUp then c.pauseUntil, c.lastTarget = w.now + c.cfg.stuckPauseMs, nil end
+  move = move or self:followMove(c, w, dist, math.floor(p.z) ~= math.floor(ch.z))
+  if first and not move and ch.walking then move = { kind = "stop" } end
+  intent.move, intent.face = move, { x = p.x, y = p.y }
+  intent.posture = p.sneaking and "crouch" or "stand"
+  return move
+end
+
+-- The player talks to him, near enough. Not when he was told, in this talk, to do
+-- something: he is at that. Told to keep in (no see_player), he does not go out.
+function HomeLife:inTalk(c, w)
+  if not c:talking(w.now) or (c.wish and c.talk.wish == c.wish) or not self:playerNear(c, w) then return false end
+  return Places.atHome(w.places, w.player.x, w.player.y)
+    or not HouseRules.forbidding(w.houseRules, "see_player", nil, w.hour)
+end
+
+-- One tick of a talk: beside the player. If he sat there already, in front of the
+-- TV or with a book, he stays seated, until they walk off.
+function HomeLife:converse(c, w, intent, st)
+  c.pausing = nil
+  if not st.beside then
+    c.pausing = { at = w.now, x = w.child.x, y = w.child.y, z = w.child.z } -- for leaveActivity, this tick
+    st.sitting = c.posturedAs == "sit"
+  end
+  local move = self:besidePlayer(c, w, intent, st)
+  if move and move.kind == "approach" then st.sitting = false end
+  if st.sitting then intent.posture = "sit" end
+  c.homeActivity = st.sitting and c.paused and c.paused.st.name or "talk"
+  return BT.RUNNING
+end
+
+-- Interrupted: by a talk, he keeps it for after (resume); by anything else, it is over.
+function HomeLife:leaveActivity(c, st)
+  if c.pausing then
+    c.paused = { st = st, from = c.pausing }
+  else
+    self:endActivity(c, st)
+  end
 end
 
 -- Hours since `from`, around the clock. Not with %: in the game's Lua, -9 % 24
@@ -107,8 +189,8 @@ end
 local HERE = { sit = true, read = true } -- these he can do where he is
 
 -- Where he can do each activity: name -> { target, ... }.
--- A target: { x, y, z, room?, face?, device? }.
-function HomeLife:homeTargets(w)
+-- A target: { x, y, z, room?, face?, device? }; or the player, { player = true }.
+function HomeLife:homeTargets(c, w)
   local h = w.home
   local function spots(list, f)
     local out = {}
@@ -119,6 +201,7 @@ function HomeLife:homeTargets(w)
   local seats = spots(h.seats, place)
   local targets = {
     roam = {}, tv = {}, tv_off = {}, sit = seats, read = seats, sleep = spots(h.beds, place),
+    see_player = self:playerNear(c, w) and { { player = true, room = "" } } or {}, -- in no room of the house
     window = spots(h.windows, function(e)
       return { x = e.x, y = e.y, z = e.z, room = e.room, face = { x = e.faceX, y = e.faceY } } end),
   }
@@ -135,11 +218,11 @@ function HomeLife:homeTargets(w)
 end
 
 -- What there is to do, for the mind (Child:homeChoices); nil: not at home.
-function HomeLife:homeChoices(_, w)
-  if not self:livesHere(nil, w) then return nil end
-  local targets, tvs = self:homeTargets(w), {}
+function HomeLife:homeChoices(c, w)
+  if not self:livesHere(c, w) then return nil end
+  local targets, tvs = self:homeTargets(c, w), {}
   local out = { activities = {}, rooms = {} }
-  for _, name in ipairs({ "read", "roam", "sit", "sleep", "tv", "window" }) do
+  for _, name in ipairs({ "read", "roam", "see_player", "sit", "sleep", "tv", "window" }) do
     if HERE[name] or name == "roam" or #targets[name] > 0 then out.activities[#out.activities + 1] = name end
   end
   local seen = {}
@@ -163,7 +246,7 @@ end
 -- In the room he is to do it in, if it has one; the TV that is on, if one is.
 function HomeLife:wishOption(c, w)
   local wish = c.wish
-  local list = self:homeTargets(w)[wish.name]
+  local list = self:homeTargets(c, w)[wish.name]
   local function only(keep)
     local some = {}
     for _, t in ipairs(list) do if keep(t) then some[#some + 1] = t end end
@@ -183,7 +266,7 @@ end
 -- No target: where he is.
 function HomeLife:homeOptions(c, w)
   local hour, rules = w.hour, w.houseRules
-  local targets = self:homeTargets(w)
+  local targets = self:homeTargets(c, w)
   local options = {}
   for _, a in ipairs(c.cfg.homeActivities) do
     local target = anyOf(c, targets[a.name] or {})
@@ -221,14 +304,19 @@ local DOING = {
   read = { posture = "sit", anim = "read" },
   tv = { posture = "sit" },
   tv_off = { posture = "stand" },
+  see_player = { posture = "stand" },
   sleep = { posture = "sleep" },
 }
 
--- Start an activity: walk to its target, if any.
+-- Start an activity: walk to its target, if any; out of the house with none, home.
 local function begin(st, w, option)
   st.name, st.target, st.breaking = option.name, option.target, option.breaking
   st.issuedAt, st.started = w.now, false
-  if st.target then
+  if not st.target and not inside(w) then
+    local h = w.places.home
+    st.target = { x = h.x, y = h.y, z = h.z }
+  end
+  if st.target and not st.target.player then
     st.phase = "going"
     return { kind = "goto", x = st.target.x, y = st.target.y, z = st.target.z }
   end
@@ -307,10 +395,14 @@ end
 -- is done with it before its time.
 function HomeLife:doing(c, w, intent, st)
   local how = DOING[st.name] or DOING.idle
-  intent.posture, intent.anim = how.posture, how.anim
+  intent.posture, intent.anim, c.homePosture = how.posture, how.anim, how.posture
   local t = st.target
   if t and t.face then intent.face = { x = t.face.x, y = t.face.y } end
   self:watchCaught(c, w, st, st.breaking, st.name)
+  if st.name == "see_player" then
+    self:besidePlayer(c, w, intent, st)
+    return not self:playerNear(c, w)
+  end
   if st.name == "tv" then return self:watchTv(c, w, intent, st) end
   if st.name == "tv_off" then
     intent.device = work(st, { on = false })
@@ -362,7 +454,23 @@ function HomeLife:nextActivity(c, w, st)
   return begin(st, w, option)
 end
 
+-- After a talk: back to what he was doing, for the time it had left. Returns the
+-- move there, if he left the place.
+local function resume(c, w, st)
+  local from = c.paused.from
+  for k, v in pairs(c.paused.st) do st[k] = v end
+  c.paused = nil
+  st.left = st.untilT and st.untilT - from.at
+  if st.phase == "doing" and Geo.sameTile(Geo.tileOf(w.child), Geo.tileOf(from)) then
+    st.untilT = w.now + st.left
+    return nil
+  end
+  return begin(st, w, st)
+end
+
 function HomeLife:homeActivityTick(c, w, intent, st)
+  c.pausing = nil
+  if c.paused then intent.move = resume(c, w, st) end
   local late = self:stayingUpLate(c, w)
   if late then self:watchCaught(c, w, late, late.rule, "sleep") end
   if st.name and c.wish and st.wish ~= c.wish then self:takeUpWish(c, w, intent, st) end
@@ -381,7 +489,7 @@ function HomeLife:homeActivityTick(c, w, intent, st)
   end
   if st.phase == "arrived" then
     st.phase = "doing"
-    st.untilT = lasting(c, w, st)
+    st.untilT = st.left and w.now + st.left or lasting(c, w, st)
   end
   local done = w.now >= st.untilT
   if done then

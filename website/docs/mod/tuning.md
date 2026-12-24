@@ -63,7 +63,9 @@ these values, so tuning them does not break the tests.)
 | `activityWeights` | wander 0.4, idle 0.4, sit 0.2 | What he does while staying (away from home). |
 | `wakeHour` / `bedtimeHour` | 7 / 21 | Night at home (a bedtime rule overrides). |
 | `homeActivityMinMs` / `homeActivityMaxMs` | 60000 / 180000 | How long each activity at home lasts. |
-| `homeActivities` | roam .25, window .2, sit .2, read .2, tv .15 | What he does at home, by day. |
+| `homeActivities` | roam .25, window .2, sit .2, read .2, tv .15, see_player .2 | What he does at home, by day (weights: they need not add up to 1). |
+| `talkHoldMs` | 30000 | Talked to at home, he stays beside you until nobody has said anything for this long. |
+| `seePlayerTiles` | 15 | To see you, or talk with you, he goes out to this many tiles from the house. |
 | `chosenMinMs` / `chosenMaxMs` | 180000 / 360000 | How long one his mind chose, or you asked for, lasts. |
 | `freeTimeEveryHours` | 2 | With nothing to do at home, his mind may choose at most this often (game hours; an LLM call). |
 | `tvZapMs` | 20000 | Watching TV with nothing on, he looks for another channel this often. |
