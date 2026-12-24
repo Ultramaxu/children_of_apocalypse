@@ -271,6 +271,7 @@ function C.status()
     status.first_aid = service:firstAid()
     status.player_clearing = service:playerClearing()
     status.home_activity = service:homeActivity()
+    status.asleep = service:asleep() or nil
     status.home = service:homeChoices()   -- what there is to do there; nil when he is not at home
     status.heard = service:heard()        -- on a TV or a radio, lately
     status.searching = service:searchState()
@@ -287,7 +288,7 @@ function C.status()
   end)
   pcall(function()
     local g = C.gauges()
-    if g then status.health, status.food, status.water = g.health, g.food, g.water end
+    if g then status.health, status.food, status.water, status.energy = g.health, g.food, g.water, g.energy end
     local sq = npc:getCurrentSquare()
     status.outside = sq ~= nil and sq:isOutside()
     status.zombies_near = zombiesNear(npc, 15)
@@ -300,7 +301,8 @@ end
 
 -- The gauges for the child panel, 0..100 each; nil when there is no child.
 -- Health, food and water are the game's; alert and hope his mood (alert as
--- he acts on it: his own or the game's panic, whichever is higher).
+-- he acts on it: his own or the game's panic, whichever is higher); energy, how
+-- rested he is (COA/domain/Tiredness; a child who does not tire: always 100).
 function C.gauges()
   local npc = body:npc()
   if not npc then return nil end
@@ -312,6 +314,7 @@ function C.gauges()
       water = (1 - stats:get(CharacterStat.THIRST)) * 100,
       alert = math.max(m.alert, stats:get(CharacterStat.PANIC)),
       hope = m.hope,
+      energy = 100 - (service:tiredness() or 0),
     }
   end)
   if not ok then
@@ -337,7 +340,8 @@ function C.statusLines()
       or service.child.searching and "searching" or tostring(service:homeActivity() or service.child.activity or "-"))
     lines[#lines + 1] = string.format("posture %s   gait %s", tostring(i.posture), tostring(i.gait))
     local m = service:mood()
-    lines[#lines + 1] = string.format("health %.2f   state %s", npc:getHealth(), npc:getActionStateName())
+    lines[#lines + 1] = string.format("health %.2f   state %s   tired %.0f%s", npc:getHealth(), npc:getActionStateName(),
+      service:tiredness() or 0, service:asleep() and " (asleep)" or "")
     lines[#lines + 1] = string.format("alert %.1f (%s)   hope %d   hardship %.1f min (x%.2f)",
       m.alert, service.senses.tone or "busy", m.hope, m.hardshipMs / 60000, m.efficiency)
     local look = world.look

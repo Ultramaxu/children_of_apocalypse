@@ -89,10 +89,12 @@
 
 require "COA/domain/Geo"
 require "COA/domain/Mood"
+require "COA/domain/Tiredness"
 require "COA/domain/Clearing"
 require "COA/domain/behaviors/Base"
 local Geo = COA.Domain.Geo
 local Mood = COA.Domain.Mood
+local Tiredness = COA.Domain.Tiredness
 local Clearing = COA.Domain.Clearing
 local Base = COA.Domain.Behaviors.Base
 
@@ -118,6 +120,8 @@ function Child.new(opts)
   c.stance = "stand"
   c.moodData = Mood.new(opts.mood)
   c.clearing = Clearing.new(opts.mood and opts.mood.clearings)
+  c.tired = Tiredness.new(opts.mood and opts.mood.tired)
+  c.sleeping = nil -- what he sleeps on, "bed" | "ground"; nil: awake
   c:order(Child.restoreOrders(opts.orders))
   return c
 end
@@ -129,10 +133,15 @@ function Child:mood()
            efficiency = Mood.efficiency(m.hardshipMs) }
 end
 
--- His mood, to save, with how often he has seen the player clear zombies out.
+-- How tired he is, 0..100 (COA/domain/Tiredness); nil: not known, or he does not tire.
+function Child:tiredness() return self.tired.level end
+
+-- His mood, to save, with how often he has seen the player clear zombies out,
+-- and how tired he is.
 function Child:moodState()
   local state = Mood.state(self.moodData)
   state.clearings = Clearing.state(self.clearing)
+  state.tired = self.tired.level
   return state
 end
 

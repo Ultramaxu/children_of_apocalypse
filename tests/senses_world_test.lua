@@ -260,20 +260,19 @@ describe("senses: his own needs", function()
     truthy(g.told("own_needs"), "hungry again")
   end)
 
-  it("tired: up late at night", function()
-    for hour, need in pairs({ [CFG.tiredFromHour - 0.1] = "none", [CFG.tiredFromHour] = "tired",
-                              [CFG.tiredToHour - 0.1] = "tired", [CFG.tiredToHour] = "none" }) do
-      local g = setup()
-      g.w.hour = hour
-      eq((g.told("own_needs") or { need = "none" }).need, need, "at " .. hour)
-    end
+  it("tired: up too long, at any hour", function()
+    local g = setup()
+    g.w.child.tired = CFG.tiredAt - 0.1
+    eq(g.told("own_needs"), nil, "not yet")
+    g.w.child.tired = CFG.tiredAt
+    eq(g.told("own_needs"), { need = "tired" })
   end)
 
-  it("nothing when the game does not say how hungry he is, what he carries, or the hour", function()
+  it("nothing when the game does not say how hungry he is, what he carries, or how tired he is", function()
     local g = setup()
     g.w.child.hunger, g.w.child.thirst = nil, nil
     eq(g.told("own_needs"), nil)
-    g.w.child.hunger, g.w.child.thirst, g.w.child.pantry, g.w.hour = 1, 1, nil, nil
+    g.w.child.hunger, g.w.child.thirst, g.w.child.pantry, g.w.child.tired = 1, 1, nil, nil
     eq(g.told("own_needs"), nil)
     g.w.child.pantry, g.w.hours = { foods = {}, drinks = {} }, nil
     eq(g.told("own_needs"), nil)

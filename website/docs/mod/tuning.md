@@ -37,7 +37,9 @@ these values, so tuning them does not break the tests.)
 | `bloodMin` / `bloodStep` / `bloodLots` | 0.15 / 0.15 / 0.5 | Blood on you (0 to 1, over the whole body) that he notices; news again with this much more; "a lot". The debug panel shows it. |
 | `drunkTipsy` / `drunkVery` | 30 / 50 | Your intoxication (0 to 100) that he calls tipsy, and drunk. |
 | `thunderMemoryMs` / `coldBelow` / `weatherAgainHours` | 20000 / 3 / 6 | A clap is worth a remark this long; cold below this (°C); news again after this many game hours without. |
-| `tiredFromHour` / `tiredToHour` / `needAgainHours` | 22 / 5 / 4 | Up between these hours, he is tired; says a need again after this many game hours. |
+| `tiredPerHour` / `restPerHourBed` / `restPerHourGround` | 5 / 8 / 5 | [Tiredness](home-life.md#getting-tired) (0 to 100): each game hour awake adds this; each one asleep takes this off, in a bed or on the ground. |
+| `tiredAt` / `needAgainHours` | 70 / 4 | This tired, he says so; says a need again after this many game hours. |
+| `wakeHour` | 7 | He gets up at this hour. |
 | `clearingKills` / `clearingGapMs` / `clearingUsedTo` | 3 / 60000 / 4 | You clear zombies out: this many kills, with no longer than this between two. From this many times on he is used to it. |
 | `musingEveryHours` | 3 | A thought of his own crosses his mind this often (game hours). |
 | `hearBroadcastTiles` / `broadcastLines` | 8 / 5 | He follows a TV or a radio from this close, and may remark on it every this many lines. |
@@ -61,7 +63,9 @@ these values, so tuning them does not break the tests.)
 | `homeRunPanic` / `homeRunDistance` | 80 / 40 | This scared while staying, with home this close: he runs home. |
 | `stayRadius` | 3 | "Stay here" keeps within this many tiles. |
 | `activityWeights` | wander 0.4, idle 0.4, sit 0.2 | What he does while staying (away from home). |
-| `wakeHour` / `bedtimeHour` | 7 / 21 | Night at home (a bedtime rule overrides). |
+| `roughSleepAt` | 85 | Told to stay out at night, this tired he falls asleep there. |
+| `bedtimeHour` | 21 | Night at home, from this hour to `wakeHour` (a bedtime rule overrides). |
+| `napAt` / `napUntil` | 75 / 40 | This tired he goes to bed at any hour, and sleeps until he is down to this. |
 | `homeActivityMinMs` / `homeActivityMaxMs` | 60000 / 180000 | How long each activity at home lasts. |
 | `homeActivities` | roam .25, window .2, sit .2, read .2, tv .15, see_player .2 | What he does at home, by day (weights: they need not add up to 1). |
 | `talkHoldMs` | 30000 | Talked to at home, he stays beside you until nobody has said anything for this long. |

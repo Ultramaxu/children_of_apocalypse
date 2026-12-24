@@ -25,12 +25,14 @@
 
 require "COA/domain/Geo"
 require "COA/domain/Mood"
+require "COA/domain/Tiredness"
 require "COA/domain/Lines"
 require "COA/domain/bt/BT"
 require "COA/domain/behaviors/Care"
 require "COA/domain/behaviors/Search"
 local Geo = COA.Domain.Geo
 local Mood = COA.Domain.Mood
+local Tiredness = COA.Domain.Tiredness
 local Lines = COA.Domain.Lines
 local BT = COA.Domain.BT
 
@@ -97,8 +99,12 @@ Base.config = {
   thunderMemoryMs = 20000,  -- a clap of thunder is worth a remark this long
   coldBelow = 3,            -- degrees C where he is: cold
   weatherAgainHours = 6,    -- thunder, rain or cold is news again after this many game hours without
-  tiredFromHour = 22,       -- still up from this hour of the day...
-  tiredToHour = 5,          -- ...to this one, he is tired
+  -- How tired he is, 0..100, where the template's MOOD_RULES have it (COA/domain/Tiredness)
+  wakeHour = 7,             -- up at this hour of the day
+  tiredPerHour = 5,         -- each game hour awake tires him this much...
+  restPerHourBed = 8,       -- ...and each one asleep takes this much off, in a bed...
+  restPerHourGround = 5,    -- ...or on the ground
+  tiredAt = 70,             -- from this on he says he is tired
   needAgainHours = 4,       -- hungry, thirsty or tired still: said again after this many game hours
   musingEveryHours = 3,     -- a thought of his own crosses his mind this often (game hours)
   hearBroadcastTiles = 8,   -- he follows what a TV or a radio says from this close...
@@ -188,7 +194,7 @@ Base.LINES = {
   ownNeeds_hungry_calm = { "I'm hungry.", "Is there anything to eat?" },
   ownNeeds_hungry_uneasy = { "My tummy hurts. I'm hungry.", "When do we eat?" },
   ownNeeds_tired_calm = { "I'm tired.", "Can we sleep soon?" },
-  ownNeeds_tired_uneasy = { "Can we stop somewhere? I'm tired.", "It's so late..." },
+  ownNeeds_tired_uneasy = { "Can we stop somewhere? I'm tired.", "I can't keep my eyes open..." },
   heardBroadcast_tv_calm = { "I like this one.", "Is this a rerun?" },
   heardBroadcast_tv_uneasy = { "Can they hear the TV from outside?", "Maybe turn it down a little." },
   heardBroadcast_radio_calm = { "Who's that talking?", "Do you think they can hear us too?" },
@@ -279,11 +285,13 @@ end
 -- (e.g. injuries). The basic child does not.
 function Base:beforeTree(c, w) end
 
--- Which mood rules apply. The basic child: none rise his alert (it only decays).
-Base.MOOD_RULES = { sightings = false, damage = false, hardship = false, thunder = false }
+-- Which mood rules apply. The basic child: none rise his alert (it only decays),
+-- and he does not tire (he never sleeps).
+Base.MOOD_RULES = { sightings = false, damage = false, hardship = false, thunder = false, tires = false }
 
 function Base:updateMood(c, w)
   Mood.update(c.moodData, w, self.MOOD_RULES, c.cfg)
+  if self.MOOD_RULES.tires then Tiredness.update(c.tired, w, c.sleeping, c.cfg) end
 end
 
 -- The orders a behaviour handles, each by the method of the same name.
@@ -346,6 +354,7 @@ function Base:decide(c, w)
   BT.run(self:tree(), c, w, intent)
   if not intent.posture then intent.posture = self:posture(c, w) end
   if intent.posture ~= "sit" and intent.posture ~= "sleep" then c.stance = intent.posture else c.stance = "stand" end
+  c.sleeping = intent.posture == "sleep" and (intent.on and intent.on.kind or "ground") or nil -- what he sleeps on
   self:needs(c, w, intent)
   return intent
 end

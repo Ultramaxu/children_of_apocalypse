@@ -122,6 +122,18 @@ local function settled(g, intent, on)
   g.apply(intent)
 end
 
+describe("PZBody: asleep on the ground", function()
+  it("sits down there, with the sleeping pose until he wakes up", function()
+    seating({}, function(g)
+      g.apply({ posture = "sleep" })
+      eq({ g.events, g.vars.COAAsleep }, { { "EventSitOnGround" }, true })
+      g.rests = "ground"
+      g.apply({ posture = "sit" })
+      eq({ g.events, g.vars.COAAsleep }, { { "EventSitOnGround" }, false }, "awake, still sitting")
+    end)
+  end)
+end)
+
 describe("PZBody: on a seat", function()
   it("walks up to it and sits down, once, without a progress bar over the player", function()
     seating({}, function(g)

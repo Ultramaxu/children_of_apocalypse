@@ -263,7 +263,9 @@ local function everyEvent(game)
   snap.home, snap.places, snap.child.x, snap.child.y = HOUSE, service:places(), 5.5, 5.5
   service:changePlaces(COA.Domain.Places.withHome(service:places(), HOME))
   snap.places = service:places()
-  B.emit("heartbeat", C.status())                  -- at home, with the TV just heard, and searching
+  child.sleeping, child.tired.level = "bed", 60
+  B.emit("heartbeat", C.status())                  -- at home, with the TV just heard, searching, and asleep
+  child.sleeping = nil
   child:lookFor({ what = "a hammer", words = { "hammer" } })
   snap.child.panic, child.moodData.alert = 0, 0
   child:decide(snap)                               -- in no building the faked engine knows

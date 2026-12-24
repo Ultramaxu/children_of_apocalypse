@@ -13,7 +13,7 @@ windows, seats, beds and TVs are read from the game.)
 |---|---|
 | A zombie about (heard, seen, or he is very scared) | Hides in the house, crouched. |
 | You talk to him | Comes to you, and [stays beside you](#when-you-talk-to-him). |
-| Night (from his bedtime, 21:00, to 7:00) | Goes to the nearest bed on his floor and sleeps in it (with none, on the floor). |
+| Night (from his bedtime, 21:00, to 7:00), or [too tired](#getting-tired) to stay up | Goes to the nearest bed on his floor and sleeps in it (with none, on the floor). |
 | Otherwise | Does one thing after another, 1 to 3 minutes each. |
 
 The things he does by day, and how often (weights: a higher one comes up more):
@@ -29,6 +29,21 @@ The things he does by day, and how often (weights: a higher one comes up more):
 
 Something the house has no place for is skipped. Fleeing still comes first:
 a zombie close interrupts whatever he is doing.
+
+## Getting tired
+
+He tires while he is up and recovers while he sleeps, faster in a bed than on the
+floor. The child panel shows it as **Energy**. A normal day and a night in bed
+keep him going; otherwise:
+
+- Up too long, he says so, and again every few hours.
+- After a night on the floor he goes to bed earlier the next evening. After a
+  night without sleep he naps in the morning, until he is rested enough. Talk to
+  him or ask him to do something, and he gets up for that first.
+- Away from home at night, told to **stay**, he falls asleep where he hides once he
+  is very tired (after midnight, on a normal day), sitting on the ground. A zombie
+  about or your voice wakes him.
+- Following you, he only complains: he never falls asleep on the way.
 
 ## When you talk to him
 

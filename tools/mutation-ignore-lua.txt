@@ -66,3 +66,7 @@ COA/domain/behaviors/Search.lua | local FLOOR_TILES = 1000 -- another floor is a
 COA/domain/behaviors/Search.lua | if not bestD or d < bestD then best, bestD = spot, d end | '<' -> '<='  # ties: either container
 # The first line he hears starts the count over: it is from another source than none.
 COA/domain/senses/Broadcast.lua | return { source = nil, channel = nil, lines = {}, fresh = 0, at = nil } | '0' -> '1'  # set back to 0 before it counts
+# Tiredness not known yet: rested. The thresholds are far above 1.
+COA/domain/behaviors/cautious_smart/HomeLife.lua | local tired = c:tiredness() or 0 | '0' -> '1'  # of 100
+COA/domain/behaviors/cautious_smart/Staying.lua | return c.activity == "sleep" or (c:tiredness() or 0) >= (c.sleptRough and cfg.napUntil or cfg.roughSleepAt) | '0' -> '1'  # of 100
+COA/domain/senses/OwnNeeds.lua | tired = (ch.tired or 0) >= cfg.tiredAt, | '0' -> '1'  # of 100

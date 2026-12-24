@@ -237,6 +237,8 @@
         "health": {"$ref": "#/$defs/measure"},
         "food": {"$ref": "#/$defs/measure"},
         "water": {"$ref": "#/$defs/measure"},
+        "energy": {"$ref": "#/$defs/measure"},
+        "asleep": {"type": "boolean"},
         "outside": {"type": "boolean"},
         "zombies_near": {"$ref": "#/$defs/measure"},
         "bodies_near": {"$ref": "#/$defs/measure"},

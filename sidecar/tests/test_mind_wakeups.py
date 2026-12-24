@@ -240,7 +240,7 @@ def test_what_he_notices_of_the_player_and_around_him():
         ("player_drunk", {"level": "drunk"}, "You notice that Bob has been drinking: properly drunk."),
         ("own_needs", {"need": "thirsty"}, "You are thirsty, and you have nothing to drink on you."),
         ("own_needs", {"need": "hungry"}, "You are hungry, and you have nothing to eat on you."),
-        ("own_needs", {"need": "tired"}, "It is late at night, and you are tired."),
+        ("own_needs", {"need": "tired"}, "You are tired: you have been up too long."),
         ("weather", {"what": "thunder"}, "It is thundering."),
         ("weather", {"what": "rain"}, "It has started to rain."),
         ("weather", {"what": "cold"}, "It is cold where you are."),

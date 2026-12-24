@@ -358,6 +358,10 @@ function ChildService:mood()
   return self.child:mood()
 end
 
+-- How tired he is, 0..100, or nil (Child:tiredness), and whether he is asleep.
+function ChildService:tiredness() return self.child:tiredness() end
+function ChildService:asleep() return self.child.sleeping ~= nil end
+
 function ChildService:saveOrders()
   local o = self.child:orders()
   self.store:saveOrders(o)
@@ -449,6 +453,7 @@ function ChildService:tick()
     local spots = self.house:spots()
     snap.house = spots and { spots = spots } or nil
   end
+  snap.child.tired = self.child:tiredness()
   snap.looked, self.looked = self.looked, nil
   self.lastSnap = snap
   self:checkAreas(snap)

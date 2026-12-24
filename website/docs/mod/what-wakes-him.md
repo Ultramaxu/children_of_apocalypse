@@ -47,7 +47,7 @@ from 80 he says nothing (but how treating you went). In a fight, running away or
 | **Blood on you** | Yours or not: some, or lots. Again when there is clearly more, or after you washed. | 90% / 80% / 30% | "Is that your blood?" |
 | **You gave, took or changed his things** | Anything, clothes and bag too: once, 3 seconds after the last change. See [inventory](inventory.md). | always / always / waits | None: only the mind reacts to it. |
 | **You are drunk** | Tipsy, then drunk. Not again until you have sobered up. | 90% / 70% / waits | "You smell funny.", "You're drunk." |
-| **His own needs** | Thirsty or hungry with nothing on him; or up late (22:00 to 5:00). Again after 4 game hours. | 100% / 80% / waits | "Is there anything to eat?" |
+| **His own needs** | Thirsty or hungry with nothing on him; or [tired](home-life.md#getting-tired). Again after 4 game hours. | 100% / 80% / waits | "Is there anything to eat?" |
 | *Small talk:* **you are armed** | A weapon in your hands he does not know, or has not seen for 30 minutes. | 60% / 80% / 30% | "Do you know how to use that?", "Is something out there?", "Please don't miss." |
 | *Small talk:* **your clothes** | You put something on, or took off a hat, a mask or a bag. | 70% / 30% / waits | "You look different." |
 | *Small talk:* **the weather** | Thunder, rain, or cold (below 3 °C where he is), after 6 game hours without. | 50% / 60% / 30% | "I don't like thunder." |

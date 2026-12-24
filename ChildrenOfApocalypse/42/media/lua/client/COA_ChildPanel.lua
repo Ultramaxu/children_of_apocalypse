@@ -1,7 +1,7 @@
 -- COA_ChildPanel.lua
 -- The player's view of the child: a button in the left sidebar (below the
--- vanilla ones) toggles a panel with his gauges (health, food, water, alert,
--- hope), his basic orders (follow, stay here, hide, go home), setting home
+-- vanilla ones) toggles a panel with his gauges (health, food, water,
+-- energy, alert, hope), his basic orders (follow, stay here, hide, go home), setting home
 -- where you stand, giving him food or drink (COA_Feed), his inventory
 -- (COA_InventoryWindow), first aid both ways (COA_FirstAid), showing him
 -- something (COA_Look), Talk and the chat log. Reads and orders through
@@ -19,6 +19,7 @@ local GAUGES = {
   { key = "health", label = "Health", color = { 0.80, 0.25, 0.25 } },
   { key = "food",   label = "Food",   color = { 0.85, 0.55, 0.20 } },
   { key = "water",  label = "Water",  color = { 0.30, 0.55, 0.90 } },
+  { key = "energy", label = "Energy", color = { 0.65, 0.50, 0.90 } },
   { key = "alert",  label = "Alert",  color = { 0.95, 0.80, 0.20 } },
   { key = "hope",   label = "Hope",   color = { 0.40, 0.80, 0.40 } },
 }

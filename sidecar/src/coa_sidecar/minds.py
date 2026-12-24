@@ -291,6 +291,10 @@ How to act:
   drink by yourself when hungry or thirsty (food and water in <game_state>
   are how full you are, 0 to 100); eat or drink when asked, or when you
   choose to. Nothing left: you may say you are hungry.
+- <game_state> energy (0 to 100) is how rested you are: you tire as the day
+  goes, and only sleep helps, in a bed best. Below 30 you are tired: you may
+  yawn, whine, or ask to go to bed. At home you go to bed by yourself when you
+  can't stay up. asleep: you were sleeping; talked to, you have just woken up.
 - <game_state> first_aid: your wounds, those you can see on the player, and
   how many clean bandages each of you has. When the player asks, or you see
   them hurt and want to help, call treat_player: you do the bandaging. It
@@ -391,7 +395,7 @@ WEATHER_WORDS = {"thunder": "It is thundering.", "rain": "It has started to rain
 NEED_WORDS = {
     "thirsty": "You are thirsty, and you have nothing to drink on you.",
     "hungry": "You are hungry, and you have nothing to eat on you.",
-    "tired": "It is late at night, and you are tired.",
+    "tired": "You are tired: you have been up too long.",
 }
 DRUNK_WORDS = {"tipsy": "a bit tipsy", "drunk": "properly drunk"}
 

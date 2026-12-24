@@ -7,7 +7,7 @@ is a record in an envelope, after Kubernetes objects:
 { "apiVersion": "coa/v1",
   "kind": "ChildMood",
   "metadata": { "savedAt": 1797772882583 },
-  "spec": { "alert": 12.5, "hope": 50, "hardshipMs": 90000, "clearings": 2 } }
+  "spec": { "alert": 12.5, "hope": 50, "hardshipMs": 90000, "clearings": 2, "tired": 35 } }
 ```
 
 - `apiVersion`: `coa/vN`. Each kind has a current version.
@@ -51,7 +51,7 @@ Migrations are pure functions of the spec, tested like the rest.
 | Kind | Where | Current | Migrations |
 |---|---|---|---|
 | `ChildOrders` | game ModData | `coa/v1` | v0 (bare orders table) -> v1 |
-| `ChildMood` | game ModData | `coa/v1` | v0 (bare mood table) -> v1 |
+| `ChildMood` | game ModData | `coa/v1` | v0 (bare mood table) -> v1; `tired` added within v1: optional, without it worked out from the hour |
 | `NpcBodies` | `coa_npcs.json` in the save folder | `coa/v1` | v0 (the binary `coa_npcs.bin`, left in place) -> v1; bodies are `IsoPlayer.save` bytes in base64, each with the `worldVersion` of the game that wrote it (added within v1: optional, read as the file's) |
 | `ChildMemory` | sidecar: `~/.local/share/coa-sidecar/saves/<save id>/memory.json` | `coa/v1` | (none yet) `{ facts, episodes, transcript, recent, long_ago, folded, died_at, child_sex }`, each stamped with world hours (`recent`, `long_ago`, `folded` added within v1: optional, read as empty; `child_sex`: `boy` or `girl`, whose memories they are, likewise, read as `boy`) |
 | `ChildPlaces` | game ModData | `coa/v1` | (none yet) `{ home = { name, x, y, z, bounds }, avoid = { { name, x, y, z, radius } } }` |

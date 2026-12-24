@@ -1,7 +1,8 @@
 -- COA/domain/behaviors/cautious_smart/Staying.lua
 -- cautious_smart, staying and hiding (away from home: at home, HomeLife).
 --   stay   hides near the point, by a wall, then now and then an activity
---          (wander, idle, sit); no wandering while he perceives a zombie
+--          (wander, idle, sit); no wandering while he perceives a zombie.
+--          Late at night, very tired, he falls asleep there (sleepsRough)
 --   hide   takes cover: the best cover near the point, then stays there
 --          crouched (no activities)
 -- A path that leaves the radius (or crosses an area to avoid) is rejected
@@ -9,8 +10,10 @@
 
 require "COA/domain/Geo"
 require "COA/domain/Places"
+require "COA/domain/HouseRules"
 local Geo = COA.Domain.Geo
 local Places = COA.Domain.Places
+local HouseRules = COA.Domain.HouseRules
 
 COA.Domain.Behaviors = COA.Domain.Behaviors or {}
 COA.Domain.Behaviors.CautiousSmartParts = COA.Domain.Behaviors.CautiousSmartParts or {}
@@ -103,6 +106,18 @@ function Staying:hide(c, w, intent)
   intent.move = self:stayPathCheck(c, w)
 end
 
+-- Asleep where he stays, now? At night, when he is very tired; till morning.
+-- A zombie about, a scare or a talk wakes him: then he needs less to go back to it.
+function Staying:sleepsRough(c, w, alert)
+  local cfg = c.cfg
+  if not w.hour or not HouseRules.holds({ from = cfg.bedtimeHour, to = cfg.wakeHour }, w.hour) then
+    c.sleptRough = nil
+    return false
+  end
+  if alert or self:isPanicked(c, w) or c:talking(w.now) then return false end
+  return c.activity == "sleep" or (c:tiredness() or 0) >= (c.sleptRough and cfg.napUntil or cfg.roughSleepAt)
+end
+
 -- "Stay here": anchor, hide there, then an activity every so often.
 function Staying:stay(c, w, intent)
   anchorOrders(c, w)
@@ -114,6 +129,13 @@ function Staying:stay(c, w, intent)
     return
   end
   local alert = self:perceivesZombie(c, w)
+  if c.activity == "sleep" then
+    if self:sleepsRough(c, w, alert) then return end
+    c.activity = "idle"
+    c.nextActivityAt = w.now + self:activityPeriod(c)
+    intent.move = self:stayIssue(c, w, "hide")
+    return
+  end
   if alert and c.activity == "wander" then
     c.activity = "idle" -- a zombie about: back to hiding
     intent.move = self:stayIssue(c, w, "hide")
@@ -125,6 +147,10 @@ function Staying:stay(c, w, intent)
     return
   end
   if w.now < c.nextActivityAt then return end
+  if not w.child.walking and self:sleepsRough(c, w, alert) then
+    c.activity, c.sleptRough = "sleep", true
+    return
+  end
   c.activity = self:pickActivity(c)
   if alert and c.activity == "wander" then c.activity = "idle" end -- not with a zombie about
   c.nextActivityAt = w.now + self:activityPeriod(c)

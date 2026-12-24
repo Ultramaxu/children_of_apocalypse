@@ -205,6 +205,36 @@ container). Thirst first, one at a time, each at most every
 Told to (the mind's `eat` / `drink`), he does it now, or says he has
 nothing. For now he eats and drinks instantly, without the animation.
 
+## Tiredness (cautious_smart)
+
+`COA/domain/Tiredness.lua`, 0 (rested) to 100, saved with his mood. Ours, not the
+game's fatigue, which would also change what he hears and sees. Each game hour
+awake adds `tiredPerHour` (5); each one asleep takes off `restPerHourBed` (8) in a
+bed, `restPerHourGround` (5) on the ground. By the world's hours, so sleeping
+through the night with the player counts in full. A new child, or one from an
+older save, starts as if he got up at `wakeHour`. The basic child, who never
+sleeps, does not tire (`MOOD_RULES.tires`).
+
+With these settings a day up (7:00 to 21:00) makes 70, and a night in bed undoes it.
+
+- `tiredAt` (70): he says he is tired (`own_needs`), again every
+  `needAgainHours`. That is all it does while following.
+- `napAt` (75), at home: he goes to bed, whatever the hour, and sleeps until he is
+  down to `napUntil` (40), or till morning if night falls first. So after a night
+  on the ground he goes to bed earlier, and after a night up he naps in the
+  morning. A wish of his mind's or a talk keeps him up meanwhile.
+- `roughSleepAt` (85), told to **stay** away from home, between `bedtimeHour` and
+  `wakeHour`: at the time for his next activity he falls asleep where he hides,
+  on the ground, till morning (`Staying:sleepsRough`). A zombie about, a scare or
+  a talk wakes him; he hides, and goes back to sleep later the same night unless
+  he is below `napUntil`. Told to hide, he stays awake.
+
+Asleep is the posture `sleep`, once he is there (`c.sleeping`: `bed` or `ground`),
+and he makes no remarks. On the ground he sleeps sitting up: the game has the clip
+(`Bob_SitGround_SleepIdle`) but nothing that plays it, so the mod adds that
+(`media/AnimSets/player/sitonground-sitting/COA_sit_asleep.xml`, on the variable
+`COAAsleep`).
+
 ## Home life and house rules (cautious_smart)
 
 Staying inside his home (its layout read from the game: rooms, windows,
@@ -216,7 +246,7 @@ stay
 ├─ at home?  → home life
 │              ├─ a zombie about (heard, seen, or panicked)? → hide in the house, crouched
 │              ├─ talking with the player?                   → to them, and beside them
-│              ├─ night (bedtime to 7:00)?                   → to the nearest bed, asleep in it
+│              ├─ night (bedtime to 7:00), or too tired?     → to the nearest bed, asleep in it
 │              └─ otherwise                                  → one activity after another
 └─ otherwise → stay as above
 ```

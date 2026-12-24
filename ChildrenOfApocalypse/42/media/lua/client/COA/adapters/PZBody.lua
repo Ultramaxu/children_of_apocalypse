@@ -272,6 +272,7 @@ function PZBody:setPosture(posture, on)
   if self.seating or self.reading then ISTimedActionQueue.clear(npc) end
   self.seating, self.toGround, self.reading = nil, nil, nil
   npc:setSneaking(posture == "crouch")
+  npc:setVariable("COAAsleep", posture == "sleep") -- on the ground: AnimSets/.../COA_sit_asleep.xml
   if posture == "sit" or posture == "sleep" then
     if on then self.seating = { on = on, lying = posture == "sleep" } else self.toGround = true end
   elseif onGround(npc) then

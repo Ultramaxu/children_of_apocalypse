@@ -3,7 +3,8 @@
 -- he lives there (the "at home?" branch of stay, CautiousSmart.lua):
 --   a zombie about   hides in the house, crouched           (hideAtHome)
 --   talked to        comes to the player, and stays beside them   (converse)
---   night            sleeps in the nearest bed               (sleepTime, sleep)
+--   night, or too tired to stay up
+--                    sleeps in the nearest bed               (sleepTime, needsNap, sleep)
 --   otherwise        one activity after another: roam to another room, look
 --                    out of a window, sit, read, watch TV, see what the
 --                    player is up to                        (homeActivityTick)
@@ -22,12 +23,14 @@
 require "COA/domain/Geo"
 require "COA/domain/Places"
 require "COA/domain/HouseRules"
+require "COA/domain/Hours"
 require "COA/domain/Lines"
 require "COA/domain/Television"
 require "COA/domain/bt/BT"
 local Geo = COA.Domain.Geo
 local Places = COA.Domain.Places
 local HouseRules = COA.Domain.HouseRules
+local since = COA.Domain.Hours.since
 local Lines = COA.Domain.Lines
 local Television = COA.Domain.Television
 local BT = COA.Domain.BT
@@ -54,7 +57,7 @@ function HomeLife:homeLifeTree()
     BT.guard("a zombie about?", function(c, w) return me:perceivesZombie(c, w) or me:isPanicked(c, w) end,
       act("hide in the house", "hideAtHome")),
     BT.guard("talking?", function(c, w) return me:inTalk(c, w) end, act("talk", "converse")),
-    BT.guard("night?", function(c, w) return me:sleepTime(c, w) and not me:upForWish(c) end,
+    BT.guard("time to sleep?", function(c, w) return (me:sleepTime(c, w) or me:needsNap(c, w)) and not me:upForWish(c) end,
       act("sleep", "sleep", "endActivity")),
     act("an activity", "homeActivityTick", "leaveActivity"),
   })
@@ -149,13 +152,6 @@ function HomeLife:leaveActivity(c, st)
   end
 end
 
--- Hours since `from`, around the clock. Not with %: in the game's Lua, -9 % 24
--- is -9, not 15.
-local function since(hour, from)
-  local hours = hour - from
-  return hours < 0 and hours + 24 or hours
-end
-
 -- Night: from bedtime to wake time. A bedtime rule he breaks (rolled once a
 -- night) keeps him up a while longer (c.late).
 function HomeLife:sleepTime(c, w)
@@ -175,6 +171,14 @@ function HomeLife:sleepTime(c, w)
     end
   end
   return since(hour, bed) >= c.late.hours
+end
+
+-- Too tired to stay up, though it is not night (after a bad one, say): until he is
+-- rested. Not while he stays up past his bedtime.
+function HomeLife:needsNap(c, w)
+  local tired = c:tiredness() or 0
+  if tired >= c.cfg.napAt then c.napping = true elseif tired <= c.cfg.napUntil then c.napping = nil end
+  return c.napping and not c.late
 end
 
 -- Something his mind chose keeps him up.
@@ -537,7 +541,7 @@ function HomeLife:homeActivityTick(c, w, intent, st)
   return BT.SUCCESS
 end
 
--- Night: to the nearest bed on his floor (any, else), and sleep there; no
+-- Night, or a nap: to the nearest bed on his floor (any, else), and sleep there; no
 -- bed, where he is.
 function HomeLife:sleep(c, w, intent, st)
   c.homeActivity = "sleep"
