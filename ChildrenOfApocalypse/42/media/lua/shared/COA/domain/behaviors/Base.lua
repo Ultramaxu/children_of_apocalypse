@@ -133,6 +133,7 @@ Base.LINES = {
   stuckFollowing = { "I can't get through!", "Wait, I'm stuck!" },
   stuckGoing = { "I can't get there.", "There's no way through." },
   unheard = { "Huh?", "What?", "...", "Did you say something?" },  -- talked to, but no mind to answer
+  lookAt = { "Hm? What is it?", "What am I looking at?", "I don't see anything." }, -- shown something, no mind to see it
   noHome = { "We don't have a home.", "Home? What home?" },
   avoidArea = { "We said we'd stay away from {place}.", "Isn't this {place}?" }, -- {place}: the area's name
   -- Events that wake the mind, when no mind answers (COA/domain/Wakeups)

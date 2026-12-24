@@ -31,13 +31,14 @@
 {"data":{"seconds":12,"zombies":3},"id":31,"t":1000,"type":"encounter_over"}
 {"data":{"habit":"first","kills":3,"seconds":12,"times":1,"zombies":3},"id":32,"t":1000,"type":"encounter_over"}
 {"data":{"alert":0,"bodies_near":1,"carrying":{"bag":"School Bag","drink":{},"food":["Apple","Old Apple (rotten)"],"other":["Nails x2"],"wearing":["Red T-shirt"]},"first_aid":{"player_bandages":0,"player_wounds":["Left Hand (bleeding)","Neck (bitten, bleeding)"],"your_bandages":0,"your_wounds":["Head (bandaged)"]},"food":75,"health":97.5,"hope":50,"house_rules":[{"id":"r1","text":"no TV"}],"orders":{"kind":"goto","x":7,"y":8,"z":0},"outside":false,"places":{"avoid":[{"direction":"east","distance":86,"name":"the mall","radius":40}],"home":{"direction":"north-west","distance":18,"name":"the yellow house"},"known":[{"distance":0,"id":"here","what":"where you are (outside)","x":14,"y":20,"z":0},{"direction":"south-east","distance":25,"id":"note:1","what":"your map note \"food here\"","x":30,"y":40,"z":0}]},"player_clearing":{"habit":"first","kills":3,"times":1},"player_distance":2,"player_look":{"holding":"Axe","wearing":{}},"pos":{"x":12.5,"y":20.25,"z":0},"present":true,"secrets":[{"activity":"tv","at":"22:30","rule":"no TV"}],"template":"cautious_smart","time":{"day":2,"hour":13,"minute":5},"water":75,"willingness":85,"world_hours":30.5,"zombies_near":0},"id":33,"t":1000,"type":"heartbeat"}
-{"data":{"kind":"follow"},"id":34,"t":1000,"type":"orders_changed"}
-{"data":{"ok":true,"reply_to":1},"id":35,"t":1000,"type":"command_done"}
-{"data":{"error":"no house rule r9","ok":false,"reply_to":2},"id":36,"t":1000,"type":"command_done"}
-{"data":{"error":"unknown action: fly","reply_to":3},"id":37,"t":1000,"type":"command_failed"}
-{"data":{"error":"not a command: expected a key at 2"},"id":38,"t":1000,"type":"command_failed"}
-{"data":{"reason":"stale","reply_to":4},"id":39,"t":1000,"type":"command_dropped"}
-{"data":{},"id":40,"t":1000,"type":"child_died"}
-{"data":{"child_sex":"boy"},"id":41,"t":1000,"type":"child_spawned"}
-{"data":{"kind":"follow"},"id":42,"t":1000,"type":"orders_changed"}
-{"data":{},"id":43,"t":1000,"type":"child_despawned"}
+{"data":{"distance":5,"image":7,"state":{"alert":0,"bodies_near":1,"carrying":{"bag":"School Bag","drink":{},"food":["Apple","Old Apple (rotten)"],"other":["Nails x2"],"wearing":["Red T-shirt"]},"first_aid":{"player_bandages":0,"player_wounds":["Left Hand (bleeding)","Neck (bitten, bleeding)"],"your_bandages":0,"your_wounds":["Head (bandaged)"]},"food":75,"health":97.5,"hope":50,"house_rules":[{"id":"r1","text":"no TV"}],"orders":{"kind":"goto","x":7,"y":8,"z":0},"outside":false,"places":{"avoid":[{"direction":"east","distance":86,"name":"the mall","radius":40}],"home":{"direction":"north-west","distance":18,"name":"the yellow house"},"known":[{"distance":0,"id":"here","what":"where you are (outside)","x":14,"y":20,"z":0},{"direction":"south-east","distance":25,"id":"note:1","what":"your map note \"food here\"","x":30,"y":40,"z":0}]},"player_clearing":{"habit":"first","kills":3,"times":1},"player_distance":2,"player_look":{"holding":"Axe","wearing":{}},"pos":{"x":12.5,"y":20.25,"z":0},"present":true,"secrets":[{"activity":"tv","at":"22:30","rule":"no TV"}],"template":"cautious_smart","time":{"day":2,"hour":13,"minute":5},"water":75,"willingness":85,"world_hours":30.5,"zombies_near":0}},"id":34,"t":1000,"type":"look_at"}
+{"data":{"kind":"follow"},"id":35,"t":1000,"type":"orders_changed"}
+{"data":{"ok":true,"reply_to":1},"id":36,"t":1000,"type":"command_done"}
+{"data":{"error":"no house rule r9","ok":false,"reply_to":2},"id":37,"t":1000,"type":"command_done"}
+{"data":{"error":"unknown action: fly","reply_to":3},"id":38,"t":1000,"type":"command_failed"}
+{"data":{"error":"not a command: expected a key at 2"},"id":39,"t":1000,"type":"command_failed"}
+{"data":{"reason":"stale","reply_to":4},"id":40,"t":1000,"type":"command_dropped"}
+{"data":{},"id":41,"t":1000,"type":"child_died"}
+{"data":{"child_sex":"boy"},"id":42,"t":1000,"type":"child_spawned"}
+{"data":{"kind":"follow"},"id":43,"t":1000,"type":"orders_changed"}
+{"data":{},"id":44,"t":1000,"type":"child_despawned"}

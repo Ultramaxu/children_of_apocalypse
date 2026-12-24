@@ -62,12 +62,24 @@ class Runner:
             if event.get("type") == "hello":
                 self.mind.leave_save()  # a new game, but of which save? Not to go on with the last one's memory
             return
+        if event.get("type") == "look_at":
+            event = self.with_picture(event)
         try:
             commands = self.mind.handle(event)
         except Exception as e:  # one event must not end his mind
             self.refuse(event, "error", f"{type(e).__name__}: {e}", traceback.format_exc())
             return
         self.send(commands)
+
+    def with_picture(self, event: dict[str, Any]) -> dict[str, Any]:
+        """What the player points at: the picture the game took of it, as data.picture (none if it has none)."""
+        data = event["data"]
+        try:
+            picture = self.game.image(data["image"])
+        except GameUnavailable as e:
+            self.log(f"no picture for look_at {data['image']}: {e}")
+            return event
+        return {**event, "data": {**data, "picture": picture}}
 
     def refuse(self, event: dict[str, Any], reason: str, error: str, details: str = "") -> None:
         """Logged, and the game told, once per game for the same trouble."""

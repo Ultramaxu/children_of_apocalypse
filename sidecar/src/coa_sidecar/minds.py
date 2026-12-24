@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from typing import Any, Callable, Protocol
 
 from .budget import Budget
-from .llm import LLM, LlmError, LlmRequest, ToolResult, ToolSpec, Turn, Usage
+from .llm import LLM, Image, LlmError, LlmRequest, ToolResult, ToolSpec, Turn, Usage
 from .memory import Episode, Fact, InMemoryStore, Line, Memory, MemoryStore
 from .records import RecordError
 
@@ -277,6 +277,18 @@ def belongings_note(data: dict, player: str) -> str:
 
 IF_YOU_LIKE = "Say something about it if you feel like it, or nothing."
 
+FAR_STEPS = 15  # what the player points at further from him than this: he can't see it well
+
+
+def look_note(data: dict, player: str) -> str:
+    """The player points at something for him to look at (look_at)."""
+    steps = int(data.get("distance") or 0)
+    where = (f"It is {steps} steps away, far from you: you can only make out what is big." if steps > FAR_STEPS
+             else f"It is {steps} steps away from you.")
+    seen = ("The image is what you see there, with your own eyes. Never call it an image, a picture or a game."
+            if data.get("picture") else "You look, but you can't make out what it is.")
+    return f"{player} points at something and asks you to look at it. {where} {seen} React in character, briefly."
+
 
 def outfit_note(data: dict, player: str) -> str:
     """What the player put on and took off, as the child sees it."""
@@ -541,6 +553,8 @@ class TalkingMind:
             return self.introduce()
         elif kind == "player_said":
             return self.reply(str(data.get("text", "")), data.get("state") or self.status)
+        elif kind == "look_at":
+            return self.look(data)
         elif kind in WAKEUPS:
             return self.wake(WAKEUPS[kind], data)
         return []
@@ -698,6 +712,13 @@ class TalkingMind:
         """The player said something."""
         return self.converse(f"<player>{text}</player>", state, self.player_label(), text)
 
+    def look(self, data: dict) -> list[Command]:
+        """The player points at something: he looks (its picture, if the game took one). The player asked: talk."""
+        picture = data.get("picture")
+        return self.converse(f"<event>{look_note(data, self.player_label())}</event>", data.get("state") or self.status,
+                             self.player_label(), "(points at something for you to look at)",
+                             images=(picture,) if picture else ())
+
     def wake(self, wakeup: Wakeup, data: dict) -> list[Command]:
         """Something happened that he should react to (an event from the game),
         if the budget allows; else the game says a line of its own."""
@@ -719,7 +740,8 @@ class TalkingMind:
         if isinstance(hours, (int, float)):
             self.hours = float(hours)
 
-    def converse(self, framed_text: str, state: dict, who: str, said: str, kind: str = "talk") -> list[Command]:
+    def converse(self, framed_text: str, state: dict, who: str, said: str, kind: str = "talk",
+                 images: tuple[Image, ...] = ()) -> list[Command]:
         """One exchange: who said (or what happened) goes in his transcript."""
         self.observe(state)
         if not self.budget.allows(kind, self.hours):
@@ -732,7 +754,7 @@ class TalkingMind:
             self.start_chunk()
         shown = {k: v for k, v in state.items() if k != "world_hours"}
         framed = f"<game_state>{json.dumps(shown, sort_keys=True)}</game_state>\n{framed_text}"
-        user = Turn(role="user", text=framed, tool_results=tuple(self.pending))
+        user = Turn(role="user", text=framed, tool_results=tuple(self.pending), images=images)
         try:
             reply = self.llm.complete(LlmRequest(system=self.system, tools=TOOLS, turns=tuple(self.turns) + (user,)))
         except LlmError as e:

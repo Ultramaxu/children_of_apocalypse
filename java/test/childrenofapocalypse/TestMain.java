@@ -28,6 +28,7 @@ public class TestMain {
             NpcFileTest.register();
             KeptBodiesTest.register();
             ProportionsTest.register();
+            PicturesTest.register();
         }
         return List.copyOf(registered);
     }

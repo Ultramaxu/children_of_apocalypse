@@ -4,7 +4,7 @@ from types import SimpleNamespace as NS
 import pytest
 
 from coa_sidecar.adapters.claude import ClaudeLLM
-from coa_sidecar.llm import LlmError, LlmRequest, ToolResult, ToolSpec, Turn
+from coa_sidecar.llm import Image, LlmError, LlmRequest, ToolResult, ToolSpec, Turn
 
 
 class FakeClient:
@@ -112,3 +112,15 @@ def test_a_request_without_tools_sends_none():
     client = FakeClient(response([NS(type="text", text="A memory.")], stop="end_turn"))
     ClaudeLLM(client).complete(LlmRequest(system="Fold.", tools=(), turns=(Turn("user", "Bob: hi"),)))
     assert "tools" not in client.calls[0]
+
+
+def test_a_turn_s_images_go_after_its_tool_results_and_before_its_text():
+    client = FakeClient(response([SAY]))
+    look = Image(media_type="image/jpeg", data="AAAA")
+    ClaudeLLM(client).complete(request(Turn("user", "<event>look</event>", tool_results=(ToolResult("toolu_1", "done"),),
+                                            images=(look,))))
+    assert client.calls[0]["messages"][0]["content"] == [
+        {"type": "tool_result", "tool_use_id": "toolu_1", "content": "done"},
+        {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": "AAAA"}},
+        {"type": "text", "text": "<event>look</event>"},
+    ]

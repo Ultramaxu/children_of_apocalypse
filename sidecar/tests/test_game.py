@@ -2,7 +2,9 @@
 import pytest
 
 from coa_sidecar.game import GameLink, GameUnavailable
+from coa_sidecar.llm import Image
 from fakes import FakeHttp, event
+from test_edges import TimedHttp
 
 
 def link(http):
@@ -98,3 +100,24 @@ def test_an_answer_that_is_not_the_games_is_as_no_game(reply):
     # It could not move its cursor past them: it would ask again and again, without a pause.
     with pytest.raises(GameUnavailable, match="^not the game's answer$"):
         link(FakeHttp([reply])).poll()
+
+
+def test_fetches_an_image_the_game_keeps_waiting_a_little_for_it():
+    http = TimedHttp([{"id": 7, "media_type": "image/jpeg", "data": "AAAA"}])
+    assert link(http).image(7) == Image(media_type="image/jpeg", data="AAAA")
+    assert http.gets == ["http://game/image?id=7&wait=5"]
+    assert http.timeouts == [10], "longer than the game may wait"
+
+
+def test_what_the_game_says_is_wrong_is_told():
+    with pytest.raises(GameUnavailable, match="^no image 7, it failed$"):
+        link(FakeHttp([{"error": "no image 7, it failed"}])).image(7)
+    with pytest.raises(GameUnavailable, match="^no image 7$"):
+        link(FakeHttp([["AAAA"]])).image(7)
+
+
+@pytest.mark.parametrize("reply", [{"error": "no image 7"}, {"media_type": "image/jpeg"}, {"data": "AAAA"},
+                                   {"media_type": 5, "data": "AAAA"}, ["AAAA"]])
+def test_an_image_the_game_does_not_have_is_as_no_game(reply):
+    with pytest.raises(GameUnavailable):
+        link(FakeHttp([reply])).image(7)

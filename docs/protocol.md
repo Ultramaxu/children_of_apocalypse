@@ -8,6 +8,7 @@ time. 127.0.0.1 only, port 7124 (Java `BridgeServer`; the dev server is 7123).
 Game (Java BridgeServer)                    Sidecar (Python)
   GET  /events?after=N&wait=S  <-- long-poll --  GameLink.poll()
   POST /commands               <-- commands ---  GameLink.send()
+  GET  /image?id=N&wait=S      <-- a picture ---  GameLink.image()  (look_at's)
   GET  /status                                   (debugging)
 ```
 
@@ -54,6 +55,7 @@ and read their diff.
 | `heartbeat` | every 10 s: `{ present, template, orders, pos, alert, hope, time, world_hours, places, health, food, water, outside, zombies_near, bodies_near, player_distance }` (or `{ present = false }`); `bodies_near`: the dead bodies he sees now (they do not raise his alert); `world_hours` stamps his memories, the model doesn't see it; `places`: `{ home = { name, distance, direction }?, avoid = [ { name, radius, distance, direction } ], known = [ { id, what, rooms?, x, y, z, distance, direction? } ] }`, distances and directions from the player; `known` ids: `here`, `building:<id>`, `note:<n>`; `player_look`: `{ wearing = { name, ... }, holding = name? }` (the player as he last saw them: clothes, never underwear, and the weapon in hand); `carrying`: `{ wearing, food, drink, other = { name, ... }, bag = name? }` (what the child has on them; the same things counted, "Nails x20", rotten food marked, at most 12 names a list); `first_aid`: `{ your_wounds, player_wounds? = { "Neck (bitten, bleeding)", ... }, your_bandages, player_bandages }` (the child's wounds, the player's that he sees, left out when they are out of sight, and how many clean bandages each has); `player_clearing`: `{ kills, times?, habit? = "first", "again" or "used_to_it" }` while the player is killing zombies and a minute after: how many, how many times he has seen them do it, how used to it he is; `willingness`: how ready he is to go along with what he is told, 0..100 (his obedience; cautious_smart only); home life: `home_activity` (roam, window, sit, read, tv, idle, sleep, hide), `house_rules` (`[ { id, text } ]`), `secrets` (`[ { rule, activity, at } ]`: rules he broke unseen) |
 | `ping` | from the debug panel's "Ping mind" |
 | `player_said` | `{ text, state }`: the player talked to him (the talk box); `state` as in heartbeat |
+| `look_at` | `{ image, distance, state }`: the player pointed at something for him to look at (the child panel's **Look at this**). `image`: the id of its picture, 800x800 screen pixels around the click, the world without the UI (Java `LookCapture`). The sidecar fetches it with `GET /image?id=N&wait=S`: `{ id, media_type = "image/jpeg", data = base64 }`, waiting up to `S` seconds (at most 10) while it is taken, or 404; the game keeps the last 8. `distance`: tiles from him to the spot. The mind's call is talk (the player asked); with no mind, or no picture, he says a line of his own (`lookAt`) |
 | `child_spawned` | `{ child_sex }`: `boy` or `girl`, a son or a daughter. Not the child the memories are of: those are kept aside and the new child starts afresh |
 | `child_despawned`, `child_died` | `{}` |
 | `orders_changed` | the new orders: `{ kind, x?, y?, z? }` |

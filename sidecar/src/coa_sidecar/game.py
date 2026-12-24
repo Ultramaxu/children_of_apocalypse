@@ -8,6 +8,8 @@ import urllib.request
 import uuid
 from typing import Any, Callable, Protocol
 
+from .llm import Image
+
 
 class GameUnavailable(Exception):
     """The game is not running, or not answering, on its bridge port."""
@@ -98,6 +100,15 @@ class GameLink:
             now = self.clock_ms()
             events = [e for e in events if now - e.get("t", 0) <= self.history_ms]
         return events
+
+    def image(self, image_id: int, wait_s: int = 5) -> Image:
+        """A picture the game keeps (look_at's): it may still be taking it, so wait a little."""
+        reply = self.http.get(f"{self.base_url}/image?id={image_id}&wait={wait_s}", timeout=wait_s + 5)
+        if not (isinstance(reply, dict) and isinstance(reply.get("media_type"), str)
+                and isinstance(reply.get("data"), str)):
+            problem = reply.get("error") if isinstance(reply, dict) else None
+            raise GameUnavailable(str(problem or f"no image {image_id}"))
+        return Image(media_type=reply["media_type"], data=reply["data"])
 
     def send(self, action: str, **args: Any) -> dict[str, Any]:
         command = {"session": self.session, "id": self.next_id, "action": action, "args": args}

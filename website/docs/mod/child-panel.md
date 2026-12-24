@@ -31,6 +31,7 @@ opens the **child panel**.
 | **Give...** | Lists the food and drinks you carry; the one you pick goes to him. See [feeding](feeding.md). |
 | **Health** | You check his wounds: the game's health window, for him. See [first aid](first-aid.md). |
 | **Treat me** | He bandages a wound of yours, if there is a clean bandage. See [first aid](first-aid.md). |
+| **Look at this** | The panel steps aside; click something in the world and he looks at it, and may say something about it (the mind sees a picture of the 800x800 pixels around your click). Right-click or Esc: never mind. Without the mind he just asks what you mean. |
 | **Talk (T)** | Opens the talk box. See [talking](talking.md). |
 | **Chat log** | Shows or hides the conversation. |
 

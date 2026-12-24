@@ -22,6 +22,10 @@
       "then": {"properties": {"data": {"$ref": "#/$defs/player_said"}}}
     },
     {
+      "if": {"properties": {"type": {"const": "look_at"}}},
+      "then": {"properties": {"data": {"$ref": "#/$defs/look_at"}}}
+    },
+    {
       "if": {"properties": {"type": {"const": "child_spawned"}}},
       "then": {"properties": {"data": {"$ref": "#/$defs/child_spawned"}}}
     },
@@ -298,6 +302,15 @@
       "type": "object",
       "required": ["text", "state"],
       "properties": {"text": {"type": "string"}, "state": {"$ref": "#/$defs/state"}}
+    },
+    "look_at": {
+      "type": "object",
+      "required": ["image", "distance", "state"],
+      "properties": {
+        "image": {"description": "The picture of it the game keeps: GET /image?id=N", "type": "integer"},
+        "distance": {"description": "Tiles from the child to what the player points at.", "$ref": "#/$defs/measure"},
+        "state": {"$ref": "#/$defs/state"}
+      }
     },
     "child_spawned": {"type": "object", "required": ["child_sex"], "properties": {"child_sex": {"$ref": "#/$defs/sex"}}},
     "entered_avoid_area": {"type": "object", "required": ["name"], "properties": {"name": {"type": "string"}}},
