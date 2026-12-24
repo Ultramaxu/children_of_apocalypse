@@ -333,7 +333,9 @@ later, and he still remembers both, and acts on them.
       he says so, goes to bed early or naps when it is too much, and told to stay
       out late he falls asleep there *(to test in the game)*. At home he fills
       his bottles at the tap and finds himself something to eat *(to test in
-      the game)*. Fear and boredom still to do
+      the game)*. He refuses what would make him sick, and when he is sick
+      all the same he says so, and what he ate *(to test in the game)*. Fear
+      and boredom still to do
 - [ ] First aid both ways: the child's health window, and the child bandaging
       the player, asked or by choice *(to test in the game)*. Still to do:
       ripping clothes for bandages, disinfecting, stitching

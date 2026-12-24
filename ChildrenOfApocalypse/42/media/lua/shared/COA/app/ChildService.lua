@@ -26,7 +26,7 @@
 --           the tone (COA/domain/Senses), and minor if it is small talk:
 --           treated_player { outcome, where? }, was_treated { where },
 --           player_wounded { where }, player_bloody { amount }, player_drunk { level },
---           own_needs { need }, weather { what }, musing { about }, woke_up { hours, on },
+--           own_needs { need }, feeling_sick { how, ate? }, weather { what }, musing { about }, woke_up { hours, on },
 --           player_armed { weapon, kind }, player_outfit { put_on?, took_off? }
 --           (with no mind online he says a line), belongings { given?, taken?, put_on?, took_off? }
 --           (what the player gave him, took, put on him or took off him),
@@ -384,6 +384,8 @@ end
 -- "bed" | "seat" | "ground", or nil.
 function ChildService:tiredness() return self.child:tiredness() end
 function ChildService:asleep() return self.child.sleeping ~= nil end
+-- How sick he feels: { how, ate } (COA/domain/Sickness), or nil.
+function ChildService:sickness() return self.child.sickness end
 function ChildService:asleepOn() return self.child.sleeping end
 
 function ChildService:saveOrders()
@@ -494,6 +496,7 @@ function ChildService:tick()
     snap.house = spots and { spots = spots } or nil
   end
   snap.child.tired = self.child:tiredness()
+  snap.child.sickness = self.child:feeling(snap)
   snap.child.getting, snap.child.lookedFor = self.child:getting(), self.child.lookedFor
   snap.looked, self.looked = self.looked, nil
   self.lastSnap = snap

@@ -90,17 +90,34 @@ local function hearingOf(npc)
   return ok and v or nil
 end
 
+-- How sick he feels, 0..4: the game's own mood for it.
+function PZWorld.sickOf(npc) return npc:getMoodles():getMoodleLevel(MoodleType.SICK) end
+
+-- Being sick takes less than this in a tick (of 100) at normal speed: the game takes at
+-- most 0.0105 for poison (BodyDamage.Update). More at once is something else.
+local SICKNESS_DROP = 0.05
+
+-- Is it being sick that cost him this much? Not while he bleeds: that takes as little.
+local function isSickness(npc, lost)
+  return PZWorld.sickOf(npc) > 0 and npc:getBodyDamage():getNumPartsBleeding() == 0
+    and lost < SICKNESS_DROP * getGameTime():getMultiplier()
+end
+
 -- Damage this tick: his overall body health dropped. From a zombie if the
--- one that attacked him last is a zombie still within reach, else "other".
+-- one that attacked him last is a zombie still within reach; from "sickness" if he is sick
+-- and it is little (however little: it adds up); else "other".
 function PZWorld:hurtThisTick(npc)
   local health = npc:getBodyDamage():getOverallBodyHealth()
   local before = self.health
   self.health = health
-  if not before or health >= before - 0.01 then return {} end
+  if not before or health >= before then return {} end
+  local lost = before - health
   local attacker = npc:getAttackedBy()
   local byZombie = attacker and instanceof(attacker, "IsoZombie")
     and math.abs(attacker:getX() - npc:getX()) <= 3 and math.abs(attacker:getY() - npc:getY()) <= 3
-  return { { source = byZombie and "zombie" or "other" } }
+  if byZombie and lost > 0.01 then return { { source = "zombie" } } end
+  if self:optional("what being sick costs him", false, isSickness, npc, lost) then return { { source = "sickness" } } end
+  return lost > 0.01 and { { source = "other" } } or {}
 end
 
 local function panicOf(npc)
@@ -698,6 +715,8 @@ function PZWorld:snapshot()
       room = roomOf(npc),
       hunger = statOf(npc, CharacterStat.HUNGER),
       thirst = statOf(npc, CharacterStat.THIRST),
+      sick = self:optional("how sick he is", nil, PZWorld.sickOf, npc),
+      stench = self:optional("the stench", nil, function() return npc:getCorpseSicknessRate() > 0 end),
       pantry = self:pantry(npc, now),
       path = self.body:currentPath(),
       wounds = self:ownWounds(npc, now),

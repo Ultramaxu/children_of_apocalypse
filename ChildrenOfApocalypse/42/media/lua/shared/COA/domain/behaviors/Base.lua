@@ -62,6 +62,7 @@ Base.config = {
   eatPortion = 1,           -- ...this much of the food (1: all of it)...
   drinkPortion = 0.5,       -- ...this much of the container...
   consumeCooldownMs = 60000,-- ...at most this often, each
+  sickFromMealHours = 6,    -- feeling sick, he blames what he ate up to this many game hours before
   -- First aid (COA/domain/behaviors/Care)
   treatTiles = 2.2,         -- he bandages the player from this close...
   treatReachTiles = 3.5,    -- ...goes on while they stay within this...
@@ -132,6 +133,8 @@ Base.config = {
                      chance = { calm = 0.9, uneasy = 0.7 } },
     own_needs = { quietMs = 5000, cooldownMs = 90000, keepMs = 600000,
                   chance = { calm = 1, uneasy = 0.8 } },
+    feeling_sick = { quietMs = 5000, cooldownMs = 90000, keepMs = 600000,
+                     chance = { calm = 1, uneasy = 1, scared = 0.6 } },
     weather = { minor = true, quietMs = 1500, cooldownMs = 90000, keepMs = 60000,
                 chance = { calm = 0.5, uneasy = 0.6, scared = 0.3 } },
     musing = { minor = true, quietMs = 5000, cooldownMs = 90000, keepMs = 600000,
@@ -163,6 +166,7 @@ Base.LINES = {
   zombiesMany = { "There's so many of them...", "That's a lot of zombies." },
   playerHurt = { "Are you okay?!", "You're bleeding!" },
   childHurt = { "Ow! It hurts!", "Ow..." },
+  sicknessHurts = { "I feel really bad...", "I don't feel good at all." }, -- being sick costs him health
   playerBitten = { "Is that... a bite?", "Did one of them bite you?!" },
   playerBack = { "You came back!", "You were gone so long." },
   fightOver = { "Is it over?", "Are they gone?" }, -- safe again after zombies
@@ -213,6 +217,15 @@ Base.LINES = {
   ownNeeds_hungry_uneasy = { "My tummy hurts. I'm hungry.", "When do we eat?" },
   ownNeeds_tired_calm = { "I'm tired.", "Can we sleep soon?" },
   ownNeeds_tired_uneasy = { "Can we stop somewhere? I'm tired.", "I can't keep my eyes open..." },
+  feelingSick_queasy_calm = { "My tummy feels funny.", "I don't feel so good." },
+  feelingSick_queasy_uneasy = { "I feel a bit sick.", "My stomach hurts." },
+  feelingSick_queasy_scared = { "I feel sick...", "My tummy..." },
+  feelingSick_sick_calm = { "I think I'm going to throw up.", "I feel sick. Can we sit down?" },
+  feelingSick_sick_uneasy = { "I'm really sick.", "Can we stop? I'm sick." },
+  feelingSick_sick_scared = { "I'm sick... don't leave me.", "I'm going to throw up." },
+  feelingSick_awful_calm = { "I feel awful.", "Everything hurts. I'm so sick." },
+  feelingSick_awful_uneasy = { "I need help. I'm so sick.", "I can't... I feel awful." },
+  feelingSick_awful_scared = { "Am I dying?", "Help me..." },
   wokeUp_bed_calm = { "Mmh... I'm up.", "I had a weird dream.", "Is there breakfast?" },
   wokeUp_bed_uneasy = { "Did I miss anything?", "Is everything okay?" },
   wokeUp_seat_calm = { "Ow. My neck.", "I slept sitting up." },
@@ -418,6 +431,7 @@ function Base:needs(c, w, intent)
     c.nextConsume[kind] = w.now + cfg.consumeCooldownMs
     if pick then
       intent.consume = { kind = kind, id = pick.id, portion = portion }
+      if kind == "eat" then c.lastMeal = { name = pick.name, hours = w.hours } end
       return true
     end
     if no then c.refused[no.id] = true end

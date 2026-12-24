@@ -15,6 +15,7 @@ says a line of his own instead, where there is one.
 | **Many zombies** | More than 10 within 20 tiles of him; again only once they are down to 5. | "There's so many of them..." |
 | **You are hurt** | You lose 5 or more health; at most once a minute. | "Are you okay?!" |
 | **He is hurt** | He loses 5 or more health (by a zombie, or something else); at most once a minute. | "Ow! It hurts!" |
+| **Being sick wears him out** | It cost him 5 or more health; at most once a minute. | "I feel really bad..." |
 | **You come back** | You were more than 40 tiles away for 2+ game hours, and come within 10. | "You came back!" |
 | **A loud TV or radio** | It wakes him up: see [what wakes him](home-life.md#what-wakes-him). At most every 5 minutes. | "It's too loud! I was sleeping." |
 | **You are bitten** | He sees a bite on you he did not know of. Under a bandage or whole clothes, he does not: you can hide it from him. | "Is that... a bite?" |
@@ -51,6 +52,7 @@ rest waits until he is up.
 | **You gave, took or changed his things** | Anything, clothes and bag too: once, 3 seconds after the last change. See [inventory](inventory.md). | always / always / waits | None: only the mind reacts to it. |
 | **You are drunk** | Tipsy, then drunk. Not again until you have sobered up. | 90% / 70% / waits | "You smell funny.", "You're drunk." |
 | **His own needs** | Thirsty or hungry with nothing on him (at home, after he looked for some himself); or [tired](home-life.md#getting-tired). Again after 4 game hours. | 100% / 80% / waits | "Is there anything to eat?" |
+| **He feels sick** | When it comes on, gets worse, or lasts (every 4 game hours). See [when he is sick](feeding.md#when-he-is-sick). | 100% / 100% / 60% | "I don't feel so good.", "I feel awful." |
 | *Small talk:* **you are armed** | A weapon in your hands he does not know, or has not seen for 30 minutes. | 60% / 80% / 30% | "Do you know how to use that?", "Is something out there?", "Please don't miss." |
 | *Small talk:* **your clothes** | You put something on, or took off a hat, a mask or a bag. | 70% / 30% / waits | "You look different." |
 | *Small talk:* **the weather** | Thunder, rain, or cold (below 3 °C where he is), after 6 game hours without. | 50% / 60% / 30% | "I don't like thunder." |

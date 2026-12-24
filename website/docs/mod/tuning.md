@@ -39,6 +39,7 @@ these values, so tuning them does not break the tests.)
 | `thunderMemoryMs` / `coldBelow` / `weatherAgainHours` | 20000 / 3 / 6 | A clap is worth a remark this long; cold below this (°C); news again after this many game hours without. |
 | `tiredPerHour` / `restPerHourBed` / `restPerHourSeat` / `restPerHourGround` | 5 / 8 / 6 / 5 | [Tiredness](home-life.md#getting-tired) (0 to 100): each game hour awake adds this; each one asleep takes this off, in a bed, on a chair or couch, or on the ground. |
 | `tiredAt` / `needAgainHours` | 70 / 4 | This tired, he says so; says a need again after this many game hours. |
+| `sickFromMealHours` | 6 | Feeling sick, he blames what he ate up to this many game hours before. |
 | `wakeHour` | 7 | He gets up at this hour. |
 | `noiseVolume` / `noiseAgainMs` | 0.7 / 300000 | Asleep, a TV or radio this loud (0 to 1) within `hearBroadcastTiles` wakes him, at most this often. |
 | `hurtWakesTiles` | 15 | Asleep, you getting hurt this close wakes him. |

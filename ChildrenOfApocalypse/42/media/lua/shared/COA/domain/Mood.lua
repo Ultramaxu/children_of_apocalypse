@@ -87,7 +87,9 @@ function Mood.update(m, w, rules, cfg)
 
   if rules.damage then
     for _, h in ipairs(w.child.hurt or {}) do
-      m.alert = math.max(m.alert, h.source == "zombie" and Mood.DAMAGE_ZOMBIE or Mood.DAMAGE_OTHER)
+      if h.source ~= "sickness" then -- nothing to be on his guard against
+        m.alert = math.max(m.alert, h.source == "zombie" and Mood.DAMAGE_ZOMBIE or Mood.DAMAGE_OTHER)
+      end
     end
   end
 

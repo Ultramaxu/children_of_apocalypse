@@ -3,7 +3,7 @@
 --
 -- A sense (COA/domain/senses/*) tells what is different from what he last took
 -- in: the player armed, dressed otherwise, bleeding, bloody or drunk; his own
--- things and needs; first aid, given or had; having slept; the weather; what is on the
+-- things and needs; feeling sick; first aid, given or had; having slept; the weather; what is on the
 -- TV or the radio; or a thought of his own. Dead bodies are nothing to him. Whether
 -- he says something about it, and how, is up to his alert: his behaviour turns
 -- it into a tone (Base:tone: "calm" | "uneasy" | "scared" | "panicked", or nil:
@@ -42,6 +42,7 @@ require "COA/domain/senses/PlayerDrunk"
 require "COA/domain/senses/OwnNeeds"
 require "COA/domain/senses/WokeUp"
 require "COA/domain/senses/GotSupplies"
+require "COA/domain/senses/FeelingSick"
 require "COA/domain/senses/PlayerArmed"
 require "COA/domain/senses/PlayerOutfit"
 require "COA/domain/senses/Broadcast"
@@ -54,7 +55,8 @@ local Senses = {}
 
 -- In order: the first with something to say goes first, the minor ones last.
 Senses.LIST = {
-  All.TreatedPlayer, All.WasTreated, All.PlayerWounded, All.PlayerBloody, All.BelongingsChanged, All.PlayerDrunk, All.OwnNeeds,
+  All.TreatedPlayer, All.WasTreated, All.PlayerWounded, All.PlayerBloody, All.BelongingsChanged, All.PlayerDrunk, All.FeelingSick,
+  All.OwnNeeds,
   All.WokeUp, All.GotSupplies, All.PlayerArmed, All.PlayerOutfit, All.Broadcast, All.Weather, All.Musing,
 }
 

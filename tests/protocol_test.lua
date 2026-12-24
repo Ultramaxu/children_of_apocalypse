@@ -194,6 +194,8 @@ local function everyEvent(game)
   for i = 1, cfg.manyZombies + 1 do snap.zombies[i] = { x = 101, y = 20 } end
   service:checkAreas(snap)                         -- entered_avoid_area
   service:checkWakeups(snap)                       -- zombies_many, player_hurt, child_hurt, player_back
+  snap.now, snap.child.health, snap.child.hurt = snap.now + cfg.hurtCooldownMs, 100 - 2 * cfg.hurtMinDrop, { { source = "sickness" } }
+  service:checkWakeups(snap)                       -- sickness_hurts
   service:belongingsChanged("given", { id = 1, name = "Apple" })
   service:belongingsChanged("taken", { id = 2, name = "Nails" })
   service:belongingsChanged("put_on", { id = 3, name = "Cap" })
@@ -239,6 +241,9 @@ local function everyEvent(game)
   settle("player_drunk")                           -- player_drunk
   snap.child.pantry, snap.child.hunger = { foods = {}, drinks = {} }, 1
   settle("own_needs")                              -- own_needs
+  service.child.lastMeal, snap.child.sick = { name = "Stew", hours = snap.hours }, 1
+  snap.child.sickness = service.child:feeling(snap)
+  settle("feeling_sick")                           -- feeling_sick (and in the next status)
   snap.bodies = { { id = "b1", seen = true } }
   snap.weather = { raining = true }
   settle("weather")                                -- weather

@@ -311,6 +311,10 @@ How to act:
   yawn, whine, or ask to go to bed. At home you go to bed by yourself when you
   can't stay up. asleep: you were sleeping, on what asleep_on says
   (seat: a chair or a couch); talked to, you have just woken up.
+- <game_state> sick (only when you are): how sick you feel (queasy, sick, awful), and
+  ate: what you ate not long before it came on, which may be why; you can't be sure.
+  Without ate you don't know why. Nothing you can do cures it: it passes with time.
+  Let it show: you are slower to play, want to sit or lie down, and to be looked after.
 - <game_state> first_aid: your wounds, those you can see on the player, and
   how many clean bandages each of you has. When the player asks, or you see
   them hurt and want to help, call treat_player: you do the bandaging. It
@@ -422,6 +426,16 @@ DRUNK_WORDS = {"tipsy": "a bit tipsy", "drunk": "properly drunk"}
 def needs_note(data: dict, player: str) -> str:
     looked = f" {LOOKED_WORDS[data['need']]}" if data.get("looked") else ""
     return f"{NEED_WORDS[data['need']]}{looked} {IF_YOU_LIKE}"
+
+
+# How sick he feels (COA/domain/Sickness), after "You".
+SICK_WORDS = {"queasy": "feel a little sick to your stomach", "sick": "feel sick, as if you could throw up",
+              "awful": "feel awful, sicker than you have ever been"}
+
+
+def sick_note(data: dict, player: str) -> str:
+    ate = f" Not long before, you ate: {data['ate']}. Maybe it was that." if data.get("ate") else ""
+    return f"You {SICK_WORDS[data['how']]}.{ate} {IF_YOU_LIKE}"
 
 
 # How seeing to what he needs went (COA/domain/behaviors/cautious_smart/Supplies): what, then outcome.
@@ -552,6 +566,8 @@ WAKEUPS: dict[str, Wakeup] = {
     "child_hurt": Wakeup(
         lambda d, player: "You just got hurt" + (" by a zombie." if d.get("by") == "zombie" else "."),
         "childHurt"),
+    "sickness_hurts": Wakeup(
+        lambda d, player: "You are sick, and it is wearing you out: you feel weaker than before.", "sicknessHurts"),
     "broke_rule": Wakeup(
         lambda d, player: f"{player} has just caught you breaking a house rule (\"{d.get('rule', 'a rule')}\"): "
                           f"you were {DOING_WORDS.get(d.get('activity'), 'doing it')}.",
@@ -579,6 +595,7 @@ WAKEUPS: dict[str, Wakeup] = {
         lambda d, player: f"You notice that {player} has been drinking: {DRUNK_WORDS[d['level']]}. {IF_YOU_LIKE}",
         "playerDrunk", kind="remark", variant="level"),
     "own_needs": Wakeup(needs_note, "ownNeeds", kind="remark", variant="need"),
+    "feeling_sick": Wakeup(sick_note, "feelingSick", kind="remark", variant="how"),
     "got_supplies": Wakeup(supplies_note, "gotSupplies", kind="remark", variant="outcome"),
     "weather": Wakeup(lambda d, player: f"{WEATHER_WORDS[d['what']]} {IF_YOU_LIKE}", "weather",
                       kind="remark", variant="what"),

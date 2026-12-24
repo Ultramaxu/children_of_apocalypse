@@ -208,6 +208,20 @@ is (flour, a spice). He says why, unasked once for each thing. With nothing else
 is as hungry or thirsty as with nothing. Told to (the mind's `eat` / `drink`), he does it now, or says he has
 nothing. For now he eats and drinks instantly, without the animation.
 
+## Being sick (every child)
+
+The game makes him sick as it does the player: poison in food or drink, rotting bodies near
+him, a zombie's bite. `PZWorld.sickOf` reads the game's own mood for it (0 to 4), and
+`COA/domain/Sickness.lua` puts it in a word: `queasy`, `sick`, `awful`. What he ate last
+(`c.lastMeal`), up to `sickFromMealHours` (6) before it came on, is what he blames, until he
+is well; nothing when he is bitten or rotting bodies are what does it. He says so
+(`feeling_sick`) when it comes on, when it gets worse, and every `needAgainHours`; the mind
+has it in his state (`sick`) all the while.
+
+A little health lost in a tick while sick, and not bleeding, is the sickness (`hurt.source =
+"sickness"`): it
+does not raise his alert, and is told as `sickness_hurts`, not `child_hurt`.
+
 ## Seeing to his own needs (cautious_smart, at home)
 
 `cautious_smart/Supplies.lua`. In his home (away from it he only says he is

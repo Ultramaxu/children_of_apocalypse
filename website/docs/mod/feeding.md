@@ -42,6 +42,13 @@ He **refuses what would make him sick**, also when you tell him to have it, and 
 It stays in his bag, marked in [his things](inventory.md), and does not count as food or
 drink: with nothing else he is hungry or thirsty, and says so.
 
+## When he is sick
+
+He can get sick as you can: from something bad he ate all the same, from rotting bodies
+around him, or from a bite. He tells you when it comes on and when it gets worse, and what he
+ate before, if that may be it. He can't be sure, and he does not say so for a bite or bodies.
+It costs him health while it lasts, and passes with time. Ask him how he feels: he knows.
+
 ## Helping himself at home
 
 In [his home](home-life.md) he looks after himself:

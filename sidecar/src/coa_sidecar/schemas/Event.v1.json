@@ -58,6 +58,10 @@
       "then": {"properties": {"data": {"$ref": "#/$defs/child_hurt"}}}
     },
     {
+      "if": {"properties": {"type": {"const": "sickness_hurts"}}},
+      "then": {"properties": {"data": {"$ref": "#/$defs/sickness_hurts"}}}
+    },
+    {
       "if": {"properties": {"type": {"const": "player_back"}}},
       "then": {"properties": {"data": {"$ref": "#/$defs/player_back"}}}
     },
@@ -104,6 +108,10 @@
     {
       "if": {"properties": {"type": {"const": "own_needs"}}},
       "then": {"properties": {"data": {"$ref": "#/$defs/own_needs"}}}
+    },
+    {
+      "if": {"properties": {"type": {"const": "feeling_sick"}}},
+      "then": {"properties": {"data": {"$ref": "#/$defs/feeling_sick"}}}
     },
     {
       "if": {"properties": {"type": {"const": "weather"}}},
@@ -252,6 +260,7 @@
         "energy": {"$ref": "#/$defs/measure"},
         "asleep": {"type": "boolean"},
         "asleep_on": {"$ref": "#/$defs/sleeps_on"},
+        "sick": {"$ref": "#/$defs/feeling_sick"},
         "outside": {"type": "boolean"},
         "zombies_near": {"$ref": "#/$defs/measure"},
         "bodies_near": {"$ref": "#/$defs/measure"},
@@ -451,6 +460,18 @@
       "type": "object",
       "required": ["need"],
       "properties": {"need": {"enum": ["thirsty", "hungry", "tired"]}, "looked": {"description": "true: the child went for some at home, in vain.", "type": "boolean"}, "tone": {"$ref": "#/$defs/tone"}, "minor": {"$ref": "#/$defs/minor"}}
+    },
+    "sickness_hurts": {"description": "Being sick has cost the child health.", "type": "object"},
+    "feeling_sick": {
+      "description": "How sick the child feels; ate: what they had eaten not long before it came on.",
+      "type": "object",
+      "required": ["how"],
+      "properties": {
+        "how": {"enum": ["queasy", "sick", "awful"]},
+        "ate": {"type": "string"},
+        "tone": {"$ref": "#/$defs/tone"},
+        "minor": {"$ref": "#/$defs/minor"}
+      }
     },
     "weather": {
       "type": "object",

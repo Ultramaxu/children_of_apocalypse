@@ -8,6 +8,7 @@
 --   player_hurt  {}         the player lost cfg.hurtMinDrop health (of 100)
 --   child_hurt   { by? }    he did ("zombie" | "other": what hurt him last);
 --                           each at most every cfg.hurtCooldownMs
+--   sickness_hurts {}       the same, but he is sick, and that is what it was
 --   player_bitten { where } he sees a bite on the player he did not know of
 --                           (COA/domain/Sight: not under a bandage or clothes);
 --                           where: the body parts' names
@@ -38,6 +39,7 @@ Wakeups.LINES = {
   zombies_many = "zombiesMany",
   player_hurt = "playerHurt",
   child_hurt = "childHurt",
+  sickness_hurts = "sicknessHurts",
   player_bitten = "playerBitten",
   player_back = "playerBack",
   woken = "tooLoud",
@@ -126,7 +128,7 @@ function Wakeups.check(s, w, cfg)
   end
   for _, h in ipairs(w.child.hurt or {}) do s.child.by = h.source end
   if hurt(s.child, w.child.health, w.now, cfg) then
-    add("child_hurt", { by = s.child.by })
+    if s.child.by == "sickness" then add("sickness_hurts", {}) else add("child_hurt", { by = s.child.by }) end
     s.child.by = nil
   end
   if asleep then return out end

@@ -70,3 +70,5 @@ COA/domain/senses/Broadcast.lua | return { source = nil, channel = nil, lines = 
 COA/domain/behaviors/cautious_smart/HomeLife.lua | local tired = c:tiredness() or 0 | '0' -> '1'  # of 100
 COA/domain/behaviors/cautious_smart/Staying.lua | return c.activity == "sleep" or (c:tiredness() or 0) >= (c.sleptRough and cfg.napUntil or cfg.roughSleepAt) | '0' -> '1'  # of 100
 COA/domain/senses/OwnNeeds.lua | tired = (ch.tired or 0) >= cfg.tiredAt, | '0' -> '1'  # of 100
+# Only which is greater counts.
+COA/domain/Sickness.lua | Sickness.WORSE = { queasy = 1, sick = 2, awful = 3 } | '3' -> '4'

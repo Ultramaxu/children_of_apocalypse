@@ -31,6 +31,8 @@
 --                hunger, thirst,                    -- the game's, 0..1 (0: full)
 --                pantry = nil | { foods = { { id, name, bad } }, drinks = { { id, name, bad } }, -- bad: COA/domain/Pantry
 --                                 bottles = { { id, name, filled } } }, -- to carry water in; filled: 0..1
+--                sick = nil | 0..4, stench,         -- COA/domain/Sickness
+--                sickness = nil | { how, ate },     -- how sick he feels (Child:feeling)
 --                getting = nil | "get_water" | "get_food",      -- what he needs and sees to now (Child:getting)
 --                lookedFor = { thirsty, hungry },           -- true: he went for it in vain
 --                hurt = { { source }, ... },        -- damage this tick: "zombie" | "other"
@@ -99,11 +101,13 @@ require "COA/domain/Geo"
 require "COA/domain/Mood"
 require "COA/domain/Tiredness"
 require "COA/domain/Clearing"
+require "COA/domain/Sickness"
 require "COA/domain/behaviors/Base"
 local Geo = COA.Domain.Geo
 local Mood = COA.Domain.Mood
 local Tiredness = COA.Domain.Tiredness
 local Clearing = COA.Domain.Clearing
+local Sickness = COA.Domain.Sickness
 local Base = COA.Domain.Behaviors.Base
 
 local Child = {}
@@ -144,6 +148,12 @@ end
 
 -- How tired he is, 0..100 (COA/domain/Tiredness); nil: not known, or he does not tire.
 function Child:tiredness() return self.tired.level end
+
+-- How sick he feels, with the world as it is now: { how, ate } (COA/domain/Sickness), or nil.
+function Child:feeling(w)
+  self.sickness = Sickness.feeling(self.sickness, w, self.lastMeal, self.cfg)
+  return self.sickness
+end
 
 -- His mood, to save, with how often he has seen the player clear zombies out,
 -- and how tired he is.
