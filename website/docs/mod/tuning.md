@@ -95,7 +95,9 @@ In `shared/COA/domain/ChildBody.lua`.
 | `enabled` | `true` | Child-sized; `false` draws an adult-sized child. |
 | `size` | 0.78 | The whole body next to an adult's, clothes included. |
 | `bones` | `Bip01_Head` 1.15 | Extra scale by bone, with all that is attached to it. |
-| `seatHeight` / `bedHeight` | 0.24 / 0.29 | How high a chair's seat and a bed are (a standing adult's hips: 0.505). Higher if the child sinks into them, lower if there is a gap. |
+| `seatHeight` / `bedHeight` | 0.24 / 0.29 | How high a chair's seat and a bed are (a standing adult's hips: 0.505). Higher if the child sinks into them, lower if there is a gap. `bedHeight` is a low bed; the next two lift the child for the others. |
+| `mattress` | 0.72 | How high most beds are, in tiles, and any bed not in `mattresses`. |
+| `mattresses` | | The other beds' heights, by tileset: first sprite, last sprite, height. |
 | `looks` | `boy`, `girl` | Hair styles, skin, voice, starting clothes and body mesh (`mesh`, optional) for each; one of each list is picked. |
 
 Size and heights apply when a child is spawned or loaded; looks when spawned.

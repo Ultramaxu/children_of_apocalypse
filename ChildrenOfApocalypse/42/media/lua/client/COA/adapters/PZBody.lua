@@ -86,13 +86,14 @@ local function forgetState(self)
   self.seating, self.toGround, self.reading = nil, nil, nil
 end
 
--- Child proportions on or off, as COA/domain/ChildBody.lua says.
-local function giveProportions(self, npc)
+-- Child proportions on or off, as COA/domain/ChildBody.lua says. bed: the one he gets
+-- into, if any, to lie on top of.
+local function giveProportions(self, npc, bed)
   if not coaNpcSetProportions then return end -- the Java half isn't loaded
   local ChildBody = COA.Domain.ChildBody
   if not ChildBody.enabled then
     coaNpcClearProportions(npc)
-  elseif not coaNpcSetProportions(npc, ChildBody) then
+  elseif not coaNpcSetProportions(npc, bed and ChildBody.onBed(bed:getSprite():getName()) or ChildBody) then
     self.log("child proportions refused, see console.txt")
   end
 end
@@ -424,7 +425,7 @@ local STEADY_MS = 200 -- so long turned to the bed before he gets in, as the gam
 -- Up to that bed and into it, with the game's own action but our directions
 -- (COA/domain/Bed). Returns the bed to keep him on (Bed.place), or nil: half of it is
 -- gone, it faces nowhere, or there is no room to stand by it.
-local function getInBed(npc, piece)
+local function getInBed(self, npc, piece)
   local Bed = COA.Domain.Bed
   local facing, sprite = COA.Adapters.PZWorld.prop(piece, "Facing"), piece:getSprite()
   local grid = sprite:getSpriteGrid()
@@ -455,6 +456,7 @@ local function getInBed(npc, piece)
     local px, py = npc:getX(), npc:getY()
     local _, x, y = Bed.wayIn(facing, hx, hy, px, py)
     npc:setTargetAndCurrentDirection(x - px, y - py)
+    giveProportions(self, npc, head)
     return false
   end
   ISTimedActionQueue.add(ISPathFindAction:pathToNearest(npc, flat(spots, z)))
@@ -471,7 +473,7 @@ function PZBody:getOn(on, lying)
   ISTimedActionQueue.clear(npc)
   if onFurniture(npc) or onGround(npc) then getUp(npc) end
   if lying and on.kind == "bed" and thing:getSprite():getSpriteGrid() then -- a couch has a grid too
-    self.bed = getInBed(npc, thing)
+    self.bed = getInBed(self, npc, thing)
     if self.bed then return true end
   end
   if SeatingManager.getInstance():getTilePositionCount(thing) == 0 then return false end

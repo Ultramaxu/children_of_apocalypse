@@ -350,7 +350,8 @@ If it is gone, taken, out of reach, or the game has no way onto it, he sits on t
 it is no item. To watch TV he takes the nearest seat in front of it that does not
 look away, up to `tvSeatTiles` from it, else the ground. A smaller body would sink
 into the furniture, so Java lifts it onto it (`Proportions`; `seatHeight` and
-`bedHeight` in `ChildBody.lua`); his feet dangle.
+`bedHeight` in `ChildBody.lua`); his feet dangle. The game's lying animation fits only its
+low beds, so he is lifted by the height of the bed he is in (`ChildBody.onBed`).
 
 **What his mind chooses** (`Child:wishFor`, the tool `do_at_home`) replaces the
 dice: one of those activities, `tv_off` or `sleep` (a nap), in a room, on a

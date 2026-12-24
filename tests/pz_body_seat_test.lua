@@ -26,7 +26,7 @@ local function seating(o, fn)
       getSpriteGridPosX = always(0), getSpriteGridPosY = always(1), getWidth = always(1), getHeight = always(2) } or nil) }),
   }
   local other = { getProperties = always(nil) }
-  local head = { name = "head", getProperties = always({ get = always(nil), has = always(true) }),
+  local head = { name = "head", getSprite = always({ getName = always("furniture_bedding_01_16") }), getProperties = always({ get = always(nil), has = always(true) }),
                  getX = always(BED.x), getY = always(BED.y - 1), getZ = always(0) }
   local npc = {
     isOnBed = function() return g.rests == "bed" end,
@@ -56,6 +56,7 @@ local function seating(o, fn)
   local square = { getObjects = always(list(o.gone and { other } or { other, furniture })), isFree = always(true),
                    getX = always(1), getY = always(1), getZ = always(0) }
   local globals = {
+    coaNpcSetProportions = o.java ~= false and function(who, config) g.lifted = { who, config.bedHeight }; return true end or nil,
     coaNpcOffBed = function(who) g.freed, g.rests = who, nil end,
     getTimestampMs = function() return g.now end,
     getCell = always({ getGridSquare = function(_, x, y)
@@ -426,6 +427,22 @@ describe("PZBody: in bed", function()
       local _, x, y = Bed.wayIn("S", BED.x, BED.y - 1, 8.5, 21.5)
       eq(g.turned, { x - 8.5, y - 21.5 }, "and exactly so")
     end)
+  end)
+
+  it("he is drawn at the height of that bed, from when he gets in; without the Java half, as he was", function()
+    for _, java in ipairs({ true, false }) do
+      seating({ name = "Bed", java = java }, function(g)
+        g.apply(sleep())
+        local a = g.queue[2]
+        a:waitToStart()
+        eq(g.lifted, nil, "not yet")
+        g.now = 1000
+        eq(a:waitToStart(), false)
+        local want = COA.Domain.ChildBody.onBed("furniture_bedding_01_16").bedHeight
+        eq(g.lifted and g.lifted[2], java and want or nil)
+        if java then truthy(g.lifted[1] == g.npc, "he is") end
+      end)
+    end
   end)
 
   it("he lies beside it all the same: put in the middle of it, and the log says so", function()
