@@ -283,8 +283,10 @@ meanwhile, so nothing waits for it.
 beside them, standing and facing them, until nobody has said anything for
 `talkHoldMs`. Then he goes back to what he was doing, for the time it had left.
 If he sat beside them already (`followStart`), he stays seated. What he is told to
-do in the talk he goes and does at once, however long it goes on. Danger comes
-first; asleep, he gets up for it.
+do in the talk he goes and does at once, however long it goes on, and that ends the
+talk: done with it, he goes on with his day until the next word. New orders ("go
+home", "stay here") end it at once. Danger comes first; asleep, he gets up for a
+talk.
 
 **To the player, out of the house**: for `see_player` and for a talk he also goes
 out, by day, while the player is within `seePlayerTiles` of its edge and not in

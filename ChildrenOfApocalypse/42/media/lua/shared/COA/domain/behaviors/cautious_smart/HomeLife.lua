@@ -121,9 +121,11 @@ function HomeLife:besidePlayer(c, w, intent, st)
 end
 
 -- The player talks to him, near enough. Not when he was told, in this talk, to do
--- something: he is at that. Told to keep in (no see_player), he does not go out.
+-- something: he is at that, or in bed. Told to keep in (no see_player), he does not go out.
 function HomeLife:inTalk(c, w)
-  if not c:talking(w.now) or (c.wish and c.talk.wish == c.wish) or not self:playerNear(c, w) then return false end
+  if not c:talking(w.now) or c.talk.toBed or (c.wish and c.talk.wish == c.wish) or not self:playerNear(c, w) then
+    return false
+  end
   return Places.atHome(w.places, w.player.x, w.player.y)
     or not HouseRules.forbidding(w.houseRules, "see_player", nil, w.hour)
 end
@@ -536,7 +538,10 @@ function HomeLife:homeActivityTick(c, w, intent, st)
   end
   if not done then return BT.RUNNING end
   if st.name == "tv" then self:leaveTv(c, w, intent, st) end
-  if st.wish then c.wish = nil end
+  if st.wish then
+    if c.talk and c.talk.wish == st.wish then c.talk = nil end -- told to in a talk: that ended it
+    c.wish = nil
+  end
   self:endActivity(c, st)
   return BT.SUCCESS
 end
@@ -545,7 +550,10 @@ end
 -- bed, where he is.
 function HomeLife:sleep(c, w, intent, st)
   c.homeActivity = "sleep"
-  c.wish = nil -- it was to sleep (upForWish)
+  if c.wish then -- it was to sleep (upForWish)
+    if c.talk and c.talk.wish == c.wish then c.talk.toBed = true end
+    c.wish = nil
+  end
   local late = c.late
   if late and late.rule and not late.caught and not late.told then -- he stayed up, unseen
     late.told = true

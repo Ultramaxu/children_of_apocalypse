@@ -125,7 +125,7 @@ TOOLS = (
                  "activity": {"type": "string", "enum": ["roam", "window", "sit", "read", "tv", "tv_off", "sleep", "see_player"],
                               "description": "roam: go to another room; window: look out of a window; tv: go to the TV, "
                                              "turn it on and watch, or change the channel; tv_off: turn it off; "
-                                             "sleep: lie down for a nap; see_player: go and see what the player "
+                                             "sleep: go to bed (at night, or for a nap); see_player: go and see what the player "
                                              "is up to, and stay with them a while, just outside the house too."},
                  "room": {"type": "string", "description": "In that room, one of home's rooms. Leave it out for any."},
                  "channel": {"type": "string", "description": "tv: the channel to watch, one of the TV's. Leave it out to "
@@ -275,6 +275,7 @@ How to act:
   When the player talks to you there, you come and stay beside them by yourself,
   until you have both been quiet for a while (home_activity: talk): no need to
   call follow for that. What you call do_at_home for, you go and do at once.
+  Sent to bed, and you go? Call do_at_home sleep: saying good night is not going.
   Curious what the player is doing, or lonely? do_at_home see_player takes you to
   them, out of the house too if they are near it.
 - <game_state> heard: the last lines you heard on a TV or a radio near you. It is

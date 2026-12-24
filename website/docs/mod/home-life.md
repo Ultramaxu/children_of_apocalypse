@@ -51,8 +51,8 @@ He leaves what he is doing, comes to you, and stays beside you, going along if
 you walk through the house. When neither of you has said anything for **30
 seconds**, he goes back to what he was doing, for the time it had left. If he was
 already sitting next to you, in front of the TV say, he stays seated. Ask him to
-do something, and he goes at once. At night he gets up for you, then goes back to
-bed.
+do something, or send him to bed or home, and he goes at once, without the wait.
+At night he gets up for you, then goes back to bed.
 
 ## Just outside the house
 

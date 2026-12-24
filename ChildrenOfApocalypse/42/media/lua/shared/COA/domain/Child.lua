@@ -157,7 +157,9 @@ function Child.restoreOrders(saved)
   return Geo.copy(saved)
 end
 
+-- New orders end a talk: he follows them at once; the next word is a new talk.
 function Child:order(o)
+  self.talk = nil
   self.ord = Geo.copy(o)
   self.behavior:onOrder(self, self.ord)
 end
@@ -200,7 +202,9 @@ end
 
 -- The player says something to him. At home, he comes and stays beside them until
 -- neither has said anything for cfg.talkHoldMs (cautious_smart's home life):
---   talk = { at = the last word, wish? = what he was told to do meanwhile (wishFor) }
+--   talk = { at = the last word, wish? = what he was told to do meanwhile (wishFor),
+--            toBed? = that was to sleep, and he went }
+-- What he is told to do ends it, once done (or new orders: Child:order).
 function Child:talkedTo(now)
   if self:talking(now) then self.talk.at = now else self.talk = { at = now } end
 end

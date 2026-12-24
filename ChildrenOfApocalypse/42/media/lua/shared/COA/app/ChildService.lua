@@ -196,7 +196,9 @@ function ChildService:doAtHome(o)
   if not self.body:exists() then return nil, "there is no child" end
   if not HouseRules.CHOICES[o.activity] then return nil, "unknown activity: " .. tostring(o.activity) end
   if not self:homeChoices() then return nil, "he is not in his home" end
+  local talk = self.child.talk -- it came up in this one (Child:wishFor): these orders do not end it
   if self.child:orders().kind ~= "stay" then self:order({ kind = "stay" }) end
+  self.child.talk = talk
   self.child:wishFor({ name = o.activity, room = o.room, channel = o.channel, volume = o.volume })
   return true
 end
