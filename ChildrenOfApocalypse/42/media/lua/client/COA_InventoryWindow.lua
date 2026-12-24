@@ -240,7 +240,7 @@ function COAInventoryWindow:showTooltip()
       self.tooltip = ISToolTipInv:new(item)
       self.tooltip:initialise()
       self.tooltip:setOwner(self)
-      self.tooltip:setCharacter(getPlayer())
+      self.tooltip:setCharacter(getSpecificPlayer(0))
       self.tooltip.followMouse = true
     end
     self.tooltip:setItem(item)

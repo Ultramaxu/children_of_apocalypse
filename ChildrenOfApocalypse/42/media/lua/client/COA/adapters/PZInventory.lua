@@ -94,7 +94,7 @@ function PZInventory:bags()
   each(npc:getWornItems(), function(w)
     if isWearableBag(w:getItem()) then bags[#bags + 1] = w:getItem() end
   end)
-  local function size(b) return b:getInventory():getEffectiveCapacity(getPlayer()) end
+  local function size(b) return b:getInventory():getEffectiveCapacity(getSpecificPlayer(0)) end
   table.sort(bags, function(a, b) return size(a) > size(b) end)
   return bags
 end
@@ -142,7 +142,7 @@ function PZInventory:things()
     items = items, load = npc:getInventoryWeight(), maxLoad = COA.Domain.Belongings.config.maxLoad,
     bag = bag and {
       id = bag:getID(), name = bag:getDisplayName(),
-      free = inside:getEffectiveCapacity(getPlayer()) - inside:getCapacityWeight(),
+      free = inside:getEffectiveCapacity(getSpecificPlayer(0)) - inside:getCapacityWeight(),
       reduction = bag:getWeightReduction() / 100,
     } or nil,
   }
@@ -172,7 +172,7 @@ end
 
 local function move(item, to)
   if item:getContainer() ~= to then
-    ISTransferAction:transferItem(getPlayer(), item, item:getContainer(), to, nil)
+    ISTransferAction:transferItem(getSpecificPlayer(0), item, item:getContainer(), to, nil)
   end
 end
 
@@ -189,7 +189,7 @@ end
 -- himself: no news of a gift.
 function PZInventory:toHand(id, from)
   local npc = self.body:npc()
-  local owner = from == "his" and npc or getPlayer()
+  local owner = from == "his" and npc or getSpecificPlayer(0)
   local item = owner:getInventory():getItemWithIDRecursiv(id)
   if not item then return nil end -- the game's nil: no such item
   self:moveQuietly(item, npc:getInventory())
@@ -199,14 +199,14 @@ end
 -- He did not use it: back to the player, if he still has it.
 function PZInventory:handBack(id)
   local item = self:find(id)
-  if item then self:moveQuietly(item, getPlayer():getInventory()) end
+  if item then self:moveQuietly(item, getSpecificPlayer(0):getInventory()) end
 end
 
 -- Taken off, it goes in his bag if there is room, else it stays in his pockets.
 function PZInventory:putAway(item)
   local bag = self:bags()[1]
   if bag and not isWearableBag(item) and not self:describe(item, bag).noBag
-      and bag:getInventory():hasRoomFor(getPlayer(), item) then
+      and bag:getInventory():hasRoomFor(getSpecificPlayer(0), item) then
     move(item, bag:getInventory())
   end
 end

@@ -276,7 +276,7 @@ describe("PZWorld: first aid", function()
     local npc, player, window, queue = {}, {}, nil, {}
     local function cared()
       local r
-      with({ getPlayer = function() return player end,
+      with({ getSpecificPlayer = function() return player end,
              ISMedicalCheckAction = { getHealthWindowForPlayer = function(who) return who == npc and window or nil end },
              ISTimedActionQueue = { queues = { [player] = { queue = queue } } } }, function() r = PZWorld.new():cared(npc) end)
       return r
@@ -296,7 +296,32 @@ describe("PZWorld: first aid", function()
   end)
 
   it("the player has done nothing yet: no queue", function()
-    with({ getPlayer = function() return {} end, ISMedicalCheckAction = { getHealthWindowForPlayer = function() end },
+    with({ getSpecificPlayer = function() return {} end, ISMedicalCheckAction = { getHealthWindowForPlayer = function() end },
            ISTimedActionQueue = { queues = {} } }, function() eq(PZWorld.new():cared({}), false) end)
+  end)
+end)
+
+describe("PZWorld: whose snapshot it is", function()
+  local PZWorld = require "COA/adapters/PZWorld"
+  it("yours, even while the game takes the child for the current player", function()
+    local function somebody(x, kills)
+      return { getX = function() return x end, getY = function() return 0 end, getZ = function() return 0 end,
+               isSneaking = function() return false end, isDead = function() return false end,
+               getZombieKills = function() return kills end,
+               getStats = function() return { get = function() return 0 end } end }
+    end
+    local you, child = somebody(5, 10), somebody(9, 0)
+    with({ getSpecificPlayer = function(i) return i == 0 and you or nil end, getPlayer = function() return child end,
+           getTimestampMs = function() return 0 end, CharacterStat = {},
+           getGameTime = function() return { getWorldAgeHours = function() return 1 end, getTimeOfDay = function() return 1 end } end },
+      function()
+        local world = PZWorld.new({ npc = function() return child end, walking = function() return false end,
+                                    currentPath = function() return {} end })
+        for _, part in ipairs({ "watchPlayerWindow", "hurtThisTick", "pantry", "ownWounds", "cared", "firstAid", "zombies",
+                                "weather", "bodies", "takeHeard" }) do world[part] = function() end end
+        world.lookAt = function() return {} end
+        local w = world:snapshot()
+        eq({ w.player.x, w.player.kills, w.child.x }, { 5, 10, 9 })
+      end)
   end)
 end)

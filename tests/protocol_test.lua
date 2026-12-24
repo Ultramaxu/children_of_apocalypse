@@ -47,7 +47,7 @@ end
 
 local function nothing() end
 
-local FAKED = { "COA", "Events", "getPlayer", "getTimestampMs", "getGameTime", "getCell", "SpawnRegionMgr", "CharacterStat",
+local FAKED = { "COA", "Events", "getSpecificPlayer", "getTimestampMs", "getGameTime", "getCell", "SpawnRegionMgr", "CharacterStat",
                 "ZombRandFloat", "isGamePaused", "coaBridgeStart", "coaBridgePush", "coaBridgeNextCommand",
                 "coaBridgeMindOnline", "coaMapNotes", "coaMapMark", "print" }
 local MODULES = { "COA/adapters/PZBody", "COA/adapters/PZWorld", "COA/adapters/PZStore", "COA/adapters/PZInventory",
@@ -83,7 +83,7 @@ local function inGame(fn)
       return { getForename = function() return "Bob" end, getSurname = function() return "Smith" end }
     end,
   }, { __index = person })
-  getPlayer = function() return player end
+  getSpecificPlayer = function() return player end
   getTimestampMs = function() return game.now end
   getGameTime = function()
     return { getNightsSurvived = function() return 1 end, getHour = function() return 13 end,

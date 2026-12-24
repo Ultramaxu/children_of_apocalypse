@@ -310,7 +310,7 @@ end
 local function caredFor(npc)
   local window = ISMedicalCheckAction.getHealthWindowForPlayer(npc)
   if window and window:getIsVisible() and window.nested.otherPlayer then return true end
-  local mine = ISTimedActionQueue.queues[getPlayer()]
+  local mine = ISTimedActionQueue.queues[getSpecificPlayer(0)]
   for _, action in ipairs(mine and mine.queue or {}) do
     if action.otherPlayer == npc then return true end
   end
@@ -382,7 +382,7 @@ end
 local function broadcastFrom(x, y, z, line, device)
   local data = device:getDeviceData()
   if z == -1 then -- a radio someone carries has no place of its own
-    local p = getPlayer()
+    local p = getSpecificPlayer(0)
     x, y, z = p:getX(), p:getY(), p:getZ()
   end
   return { text = line, x = x, y = y, z = z, source = data:getIsTelevision() and "tv" or "radio",
@@ -617,7 +617,7 @@ function PZWorld:homeLayout(home)
 end
 
 function PZWorld:snapshot()
-  local p = getPlayer()
+  local p = getSpecificPlayer(0) -- not getPlayer(): that is whoever the game updated last, him too (README)
   local npc = self.body:npc()
   local now = getTimestampMs()
   self:watchPlayerWindow(p, now)

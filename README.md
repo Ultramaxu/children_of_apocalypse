@@ -100,6 +100,9 @@ it after any change to the Lua code. What differs, so far:
 - after `{ ... }` in a function called with no arguments there, a call that
   leaves an argument out can get a leftover value instead of `nil`: pass `nil`.
 
+The tool also refuses `getPlayer()`: it is whichever player the game updated last,
+and the child counts as one. `getSpecificPlayer(0)` is always the real player.
+
 It cannot show what the game's own objects do: the specs' fakes stand in for them.
 
 ### Mutation testing

@@ -27,7 +27,7 @@ end
 
 local function openContainer(container)
   if not container:isExplored() then
-    ItemPicker.fillContainer(container, getPlayer())
+    ItemPicker.fillContainer(container, getSpecificPlayer(0))
     container:setExplored(true)
   end
   return container:getItems()

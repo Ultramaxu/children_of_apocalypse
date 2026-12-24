@@ -30,7 +30,7 @@ local ORDERS = {
   { "Hide",      function() COA.Child.hide() end },
   { "Go home",   function() if COA.Places then COA.Places.goHome() end end },
   { "Set home here", function()
-      local p = getPlayer()
+      local p = getSpecificPlayer(0)
       if p and COA.Places then
         COA.Places.setHome("Home", math.floor(p:getX()), math.floor(p:getY()), math.floor(p:getZ()))
       end

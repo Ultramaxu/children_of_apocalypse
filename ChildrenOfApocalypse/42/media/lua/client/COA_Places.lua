@@ -53,7 +53,7 @@ Events.OnTick.Add(function()
   if now < nextRecentCheck then return end
   nextRecentCheck = now + RECENT_CHECK_MS
   local ok, err = pcall(function()
-    local p = getPlayer()
+    local p = getSpecificPlayer(0)
     local b = p and buildingAt(p:getCurrentSquare())
     if not b or (P.recent[1] and P.recent[1].id == b.id) then return end
     for i = #P.recent, 1, -1 do
@@ -78,7 +78,7 @@ end
 -- (with distance and direction from you), and the places it can pick from.
 function P.forMind()
   local s = service()
-  local p = getPlayer()
+  local p = getSpecificPlayer(0)
   if not s or not p then return nil end
   local px, py, pz = p:getX(), p:getY(), p:getZ()
   local places = s:places()

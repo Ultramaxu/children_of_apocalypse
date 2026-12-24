@@ -18,7 +18,7 @@ end
 
 -- Text over the player's head, red, that fades.
 function PZNotice.hint(text)
-  local player = getPlayer()
+  local player = getSpecificPlayer(0)
   if player then HaloTextHelper.addBadText(player, text) end
 end
 

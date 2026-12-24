@@ -17,6 +17,12 @@ if grep -rnP '[^\x00-\x7F]' --include='*.lua' ChildrenOfApocalypse/42/media/lua 
   exit 1
 fi
 
+# Nor this one: getPlayer() is whoever the game updated last, and that can be the child.
+if grep -rn 'getPlayer()' --include='*.lua' ChildrenOfApocalypse/42/media/lua | grep -v -- '--.*getPlayer()'; then
+  echo "getPlayer() can be the child: use getSpecificPlayer(0)" >&2
+  exit 1
+fi
+
 # The engine looks for its own library, stdlib.lua, in the current folder.
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT

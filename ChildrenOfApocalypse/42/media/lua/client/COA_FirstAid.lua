@@ -33,7 +33,7 @@ end
 function A.check()
   local npc = COA.Child.body:npc()
   if npc and COA.Belongings.approach() then
-    ISTimedActionQueue.add(COACheckAction:new(getPlayer(), npc))
+    ISTimedActionQueue.add(COACheckAction:new(getSpecificPlayer(0), npc))
   end
 end
 

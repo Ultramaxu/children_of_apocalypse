@@ -204,7 +204,7 @@ end)
 -- OnSpawnRegionsLoaded to every mod.
 local function saveTown(id)
   if id.town == nil then
-    local p = getPlayer()
+    local p = getSpecificPlayer(0)
     local ok, town = pcall(function()
       return COA.Domain.Places.nearestTown(SpawnRegionMgr.getSpawnRegionsAux(), p:getX(), p:getY())
     end)
@@ -221,7 +221,7 @@ function C.context()
   local id = store:identity()
   local context = { save_id = id.saveId, child_sex = id.sex } -- sex: nil until a child was spawned
   pcall(function()
-    local d = getPlayer():getDescriptor()
+    local d = getSpecificPlayer(0):getDescriptor()
     context.player_first_name = d:getForename()
     context.player_name = d:getForename() .. " " .. d:getSurname()
   end)
@@ -293,7 +293,7 @@ function C.status()
     status.outside = sq ~= nil and sq:isOutside()
     status.zombies_near = zombiesNear(npc, 15)
     status.bodies_near = service:bodiesInSight() -- dead bodies in his sight (8 tiles)
-    local p = getPlayer()
+    local p = getSpecificPlayer(0)
     status.player_distance = math.sqrt((npc:getX() - p:getX()) ^ 2 + (npc:getY() - p:getY()) ^ 2)
   end)
   return status
@@ -331,7 +331,7 @@ function C.statusLines()
   if not npc then
     lines[1] = "No child. Click Spawn."
   else
-    local p = getPlayer()
+    local p = getSpecificPlayer(0)
     local dist = math.sqrt((npc:getX() - p:getX()) ^ 2 + (npc:getY() - p:getY()) ^ 2)
     local i = service.lastIntent or {}
     lines[#lines + 1] = string.format("pos %.1f, %.1f, %d   dist %.1f", npc:getX(), npc:getY(), math.floor(npc:getZ()), dist)

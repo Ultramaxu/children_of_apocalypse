@@ -57,7 +57,7 @@ end
 
 -- The child panel's Give button: the same list, at the mouse.
 function F.openMenu()
-  local player = getPlayer()
+  local player = getSpecificPlayer(0)
   if not player or not COA.Child.body:npc() then return end
   local context = ISContextMenu.get(player:getPlayerNum(), getMouseX(), getMouseY())
   F.addOptions(context, player)

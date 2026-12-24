@@ -145,7 +145,7 @@ end
 -- sex: "boy" | "girl".
 function PZBody:spawnNearPlayer(sex)
   local look = COA.Domain.ChildBody.looks[sex]
-  local psq = getPlayer():getCurrentSquare()
+  local psq = getSpecificPlayer(0):getCurrentSquare()
   local sq = self:freeSquareNear(psq) or psq
   local npc = IsoPlayer.new(getCell(), describeChild(look), sq:getX(), sq:getY(), sq:getZ())
   self:take(npc)
@@ -633,7 +633,7 @@ end
 -- on while the player is within reach. Cut short, the player's bandage goes
 -- back to them.
 function PZBody:treat(t)
-  local npc, player = self.body, getPlayer()
+  local npc, player = self.body, getSpecificPlayer(0)
   ISTimedActionQueue.clear(npc) -- first: ending a bandaging may hand this one back
   local item = self.toHand(t.id, t.from)
   if not item then return end

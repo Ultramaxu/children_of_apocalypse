@@ -55,7 +55,7 @@ describe("PZHouse: the containers", function()
     end end
     with({ getCell = always({ getGridSquare = function(_, x, y, z) return at[x .. "," .. y .. "," .. z] end }),
            getTextOrNull = function(key) return key == "IGUI_ContainerTitle_fridge" and "Fridge" or nil end,
-           getPlayer = always({}), ItemPicker = { fillContainer = function(c) c.fill() end } }, function()
+           getSpecificPlayer = always({}), ItemPicker = { fillContainer = function(c) c.fill() end } }, function()
       fn(PZHouse.new({ npc = always({ getCurrentSquare = always(at["1,1,0"]) }) }))
     end)
   end
@@ -156,7 +156,7 @@ describe("PZWorld: TVs", function()
     local world = PZWorld.new()
     local function device(tv) return { getDeviceData = always({ getIsTelevision = always(tv), getChannel = always(203), getDeviceVolume = always(0.4) }) } end
     with({ Events = { OnDeviceText = { Add = function(f) say = f end } }, getZomboidRadio = always({ getChannelName = always("PawsTV") }),
-           getPlayer = always({ getX = always(7), getY = always(8), getZ = always(0) }) }, function()
+           getSpecificPlayer = always({ getX = always(7), getY = always(8), getZ = always(0) }) }, function()
       world:watchDevices()
       say("g", "", 1.5, 2.5, 0, "Hello.", device(true))
       say("g", "", -1, -1, -1, "Over.", device(false))

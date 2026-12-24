@@ -84,7 +84,7 @@ end
 local function setup()
   local npc, player = character(), character()
   _G.instanceof = function(o, class) return class == "Food" and o.food == true end
-  _G.getPlayer = function() return player end
+  _G.getSpecificPlayer = function() return player end
   _G.FluidCategory = {}
   _G.ISTransferAction = { transferItem = function(_, _, i, src, dest) dest:add(i); return i end }
   package.preload["TimedActions/ISTransferAction"] = function() return true end
