@@ -61,9 +61,9 @@ After a remark, or something urgent, he makes no other for 90 seconds (your
 gifts and treating you aside). What matters goes before **small talk**, and does not wait
 because of it.
 
-**Thunder** and **bodies** also raise his alert, by 6 for each clap and each
-body he had not seen before, up to 45: uneasy, never scared by that alone. With
-a body in sight he does not calm down below 20. (cautious_smart only.)
+**Thunder** also raises his alert, by 6 for each clap, up to 45: uneasy, never
+scared by that alone. (cautious_smart only.) **Bodies** do not: he may remark
+on new ones, and the mind always knows how many he sees.
 
 **His own thoughts** are about, in turn: why the world is this way, life before,
 you, what comes next, something around him, or something silly. The mind finds

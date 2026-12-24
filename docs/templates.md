@@ -120,11 +120,10 @@ every tick from what happens, and behaviour reads it. Rules are per template.
     quick at low panic (-1 at 100, -1.7 at 50, -2.6 at 20, -4 at 5).
   - Damage: from anything but a zombie, alert goes up to at least 45; from a
     zombie, to at least 85.
-  - cautious_smart: each clap of thunder raises it by `thunderAlert`, and each
-    dead body he had not seen before by `bodyAlert` (x his hardship
-    efficiency), up to 45 (`thunderAlertMax`, `bodyAlertMax`): uneasy, never
-    scared by that alone. With a body in sight it does not decay below
-    `bodyAlertHold`.
+  - cautious_smart: each clap of thunder raises it by `thunderAlert`, up to
+    45 (`thunderAlertMax`): uneasy, never scared by that alone.
+  - Dead bodies do not raise it. The mind hears of new ones (`bodies_near`),
+    and every status says how many he sees (`bodies_near`).
 - **Hardship**: the total time he has spent with alert above 50, over the
   whole game. It wears down how much a sighting rattles him (efficiency):
   0.95 after 5 minutes, then -0.05 per further 10 minutes, down to 0.8.
@@ -146,7 +145,7 @@ sense is a file in `COA/domain/senses/`):
   (`COA/domain/Sight.lua`);
 - **his own things**: what the player gave, took, put on him or took off him;
 - **his own needs**: thirsty or hungry with nothing on him, or up late;
-- **dead bodies** he had not seen before;
+- **dead bodies** he had not seen before (his alert stays as it is);
 - **a thought of his own**: every `musingEveryHours`, with the player in sight.
 - **the weather**: thunder, rain, cold.
 

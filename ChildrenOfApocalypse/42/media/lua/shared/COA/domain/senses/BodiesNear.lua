@@ -1,6 +1,7 @@
 -- COA/domain/senses/BodiesNear.lua
 -- A sense (COA/domain/Senses): dead bodies in sight that he had not seen
--- before. They also raise his alert (COA/domain/Mood).
+-- before. They do not raise his alert (COA/domain/Mood); the mind also has
+-- how many he sees in every status (ChildService:bodiesInSight).
 --   w.bodies = { { id, x, y, z, seen }, ... }  -- near him; seen: in his line of sight
 --   data: { count = how many he sees now }
 

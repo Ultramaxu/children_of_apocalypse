@@ -219,6 +219,7 @@
         "water": {"$ref": "#/$defs/measure"},
         "outside": {"type": "boolean"},
         "zombies_near": {"$ref": "#/$defs/measure"},
+        "bodies_near": {"$ref": "#/$defs/measure"},
         "player_distance": {"$ref": "#/$defs/measure"}
       }
     },
