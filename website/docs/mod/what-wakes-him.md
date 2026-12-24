@@ -17,11 +17,19 @@ says a line of his own instead, where there is one.
 | **He is hurt** | He loses 5 or more health (by a zombie, or something else); at most once a minute. | "Ow! It hurts!" |
 | **You come back** | You were more than 40 tiles away for 2+ game hours, and come within 10. | "You came back!" |
 | **You are bitten** | He sees a bite on you he did not know of. Under a bandage or whole clothes, he does not: you can hide it from him. | "Is that... a bite?" |
-| **Safe again** | A fight or a flight from zombies is over. | "Is it over?" (half the time) |
+| **Safe again** | A fight or a flight from zombies is over. See [below](#he-gets-used-to-you-fighting). | "Is it over?", "You're clearing them out again?" (half the time) |
 | **An area to avoid** | He comes into one (once per visit). | "We said we'd stay away from the mall." |
 | **Caught breaking a house rule** | You see him (within 6 tiles). | "I wasn't doing anything!" |
 
 The mind may also decide nothing needs saying.
+
+## He gets used to you fighting
+
+He follows how many zombies you kill, so he knows when you are far away because
+you are fighting, not leaving him. Three kills or more, less than a minute
+apart, count as one time you cleared them out. The first time impresses him;
+then it is "you're clearing them out again?"; from the fourth on he is used to
+it. It is saved with him. A new child starts over.
 
 ## What he notices
 

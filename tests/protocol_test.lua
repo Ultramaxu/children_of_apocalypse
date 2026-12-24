@@ -238,7 +238,13 @@ local function everyEvent(game)
   local child = service.child
   child.behavior:watchCaught(child, snap, {}, rule, "tv")
   child.behavior:encounterOver(child, 0, 12000, 3)
-  service:passNews(snap)                           -- broke_rule, encounter_over
+  snap.player.kills = 0
+  child:decide(snap)
+  snap.player.kills = cfg.clearingKills
+  child:decide(snap)
+  child.behavior:encounterOver(child, 0, 12000, 3)
+  service:passNews(snap)                           -- broke_rule, encounter_over, and one the player ended
+  B.emit("heartbeat", C.status())                  -- with the player clearing them out
 
   command(game, "follow")                          -- command_done
   command(game, "drop_house_rule", { id = "r9" })  -- command_done, not ok

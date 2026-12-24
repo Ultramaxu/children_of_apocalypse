@@ -181,6 +181,12 @@
           "properties": {"wearing": {"$ref": "#/$defs/names"}, "holding": {"type": "string"}}
         },
         "first_aid": {"$ref": "#/$defs/first_aid"},
+        "player_clearing": {
+          "description": "The player is killing zombies, or was a moment ago; left out otherwise.",
+          "type": "object",
+          "required": ["kills"],
+          "properties": {"kills": {"type": "integer"}, "times": {"type": "integer"}, "habit": {"$ref": "#/$defs/habit"}}
+        },
         "home_activity": {"type": "string"},
         "willingness": {"$ref": "#/$defs/measure"},
         "house_rules": {
@@ -396,10 +402,20 @@
         "minor": {"$ref": "#/$defs/minor"}
       }
     },
+    "habit": {
+      "description": "How used he is to the player clearing zombies out.",
+      "enum": ["first", "again", "used_to_it"]
+    },
     "encounter_over": {
       "type": "object",
       "required": ["seconds", "zombies"],
-      "properties": {"seconds": {"type": "number"}, "zombies": {"type": "integer"}}
+      "properties": {
+        "seconds": {"type": "number"},
+        "zombies": {"type": "integer"},
+        "kills": {"type": "integer"},
+        "times": {"type": "integer"},
+        "habit": {"$ref": "#/$defs/habit"}
+      }
     },
     "broke_rule": {
       "type": "object",

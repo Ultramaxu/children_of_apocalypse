@@ -91,7 +91,7 @@ function Care:treat(c, w, intent)
   if w.child.walking then
     intent.move = { kind = "stop" }
   else
-    intent.treat = { index = wound.index, id = bandage.id, from = from }
+    intent.treat = { index = wound.index, id = bandage.id, from = from, reach = cfg.treatReachTiles }
     t.wound = wound
   end
   return BT.RUNNING

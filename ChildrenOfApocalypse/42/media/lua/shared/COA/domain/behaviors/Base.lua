@@ -60,7 +60,8 @@ Base.config = {
   consumeCooldownMs = 60000,-- ...at most this often, each
   -- First aid (COA/domain/behaviors/Care)
   treatTiles = 2.2,         -- he bandages the player from this close...
-  treatTries = 3,           -- ...at most this many times, when it is cut short (the player moved)...
+  treatReachTiles = 3.5,    -- ...goes on while they stay within this...
+  treatTries = 3,           -- ...at most this many times, when it is cut short (the player left)...
   treatSettleMs = 1500,     -- ...which he knows this long after his hands stopped...
   treatGiveUpMs = 30000,    -- ...and gives up when he is not there by then
   -- Events that wake the mind (COA/domain/Wakeups)
@@ -72,6 +73,10 @@ Base.config = {
   absenceTiles = 40,        -- the player farther than this...
   absenceHours = 2,         -- ...for this many game hours is a long time away...
   backTiles = 10,           -- ...until they are this close again
+  -- The player clears zombies out (COA/domain/Clearing)
+  clearingKills = 3,        -- this many killed...
+  clearingGapMs = 60000,    -- ...with no longer than this between two, is one time
+  clearingUsedTo = 4,       -- from this many times on, he is used to it
   -- His alert as a tone (Base:tone): calm below toneUneasy, then...
   toneUneasy = 15,
   toneScared = 50,
@@ -140,6 +145,9 @@ Base.LINES = {
   playerBitten = { "Is that... a bite?", "Did one of them bite you?!" },
   playerBack = { "You came back!", "You were gone so long." },
   fightOver = { "Is it over?", "Are they gone?" }, -- safe again after zombies
+  fightOver_first = { "Did you... kill them all?", "Whoa. You got them." }, -- ...the player cleared them out
+  fightOver_again = { "You're clearing them out again?", "Again? Did you get them all?" },
+  fightOver_used_to_it = { "Clearing them out again. Okay.", "Oh, you're at it again. How many this time?" },
   noFood = { "I don't have anything to eat.", "There's nothing to eat." },
   noDrink = { "I don't have anything to drink.", "I've got nothing to drink." },
   rotten = { "Ew, it's gone bad.", "I'm not eating that, it's rotten." },

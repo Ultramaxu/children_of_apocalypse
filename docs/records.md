@@ -7,7 +7,7 @@ is a record in an envelope, after Kubernetes objects:
 { "apiVersion": "coa/v1",
   "kind": "ChildMood",
   "metadata": { "savedAt": 1797772882583 },
-  "spec": { "alert": 12.5, "hope": 50, "hardshipMs": 90000 } }
+  "spec": { "alert": 12.5, "hope": 50, "hardshipMs": 90000, "clearings": 2 } }
 ```
 
 - `apiVersion`: `coa/vN`. Each kind has a current version.

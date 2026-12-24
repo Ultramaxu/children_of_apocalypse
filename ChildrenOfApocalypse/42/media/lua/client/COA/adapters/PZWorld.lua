@@ -525,6 +525,7 @@ function PZWorld:snapshot()
       sneaking = p:isSneaking(),
       lastWindow = self.lastWindow,
       health = healthOf(p),
+      kills = p:getZombieKills(),
       seen = look.seen, wearing = look.wearing, weapon = look.weapon,
       wounds = look.wounds, blood = look.blood, drunk = look.drunk,
     },

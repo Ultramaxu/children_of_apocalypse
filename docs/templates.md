@@ -34,7 +34,9 @@ A cautious and smart child.
   home) that is out of its reach (`fleeSafeDistance`), within 10 tiles of
   them. Once the zombie is that far he goes back to what he was doing.
   **Safe again**, the mind hears how it went (`encounter_over`) and may say
-  something about it, or not; with no mind online he remarks on it himself
+  something about it, or not. He knows what of it was the player's doing: he
+  follows their kills (`COA/domain/Clearing.lua`), so he does not take a fight
+  for being left behind, and gets used to it. With no mind online he remarks on it himself
   half the time (`encounterLineChance`).
 - **Follows the player's lead on crouching** (while following): the player
   crouches, he crouches; the player stands, he stands. Panicked (80+) while
@@ -184,7 +186,9 @@ treating him): he stands still. Asked to treat the player
 (`Child:treatPlayer`): he walks up to them, bandages a wound
 (`COA/domain/FirstAid.lua`: which, and with what), and tells how it went. A
 reflex interrupts it, and he starts over after. Told to go elsewhere, he drops
-it. The bandaging itself is the game's own action, with him as the doctor.
+it. The bandaging itself is the game's own action, with him as the doctor; it goes
+on while the player is within `treatReachTiles`, and a bandage of the
+player's he did not use goes back to them.
 
 ## Eating and drinking (every child)
 

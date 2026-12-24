@@ -27,8 +27,9 @@ or right-click next to him: **Ask Theo to treat me**. He may also offer, or
 just do it, when he sees you bleed.
 
 He walks up to you and bandages a wound: what bleeds first, then a bite, then
-the rest. **Stand still**: if you move he has to start again, and after three
-tries he gives up. One wound each time you ask.
+the rest. **Stay beside him** for the few seconds it takes: if you walk off he
+has to start again, and after three tries he gives up. A bandage of yours he
+did not get to use comes back to you. One wound each time you ask.
 
 | | |
 |---|---|

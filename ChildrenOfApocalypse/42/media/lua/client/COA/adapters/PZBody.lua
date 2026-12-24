@@ -476,15 +476,38 @@ function PZBody:consume(c)
   if self.onConsumed then self.onConsumed() end
 end
 
--- Bandage the player: t = { index, id, from } (COA/domain/Child). toHand(id,
--- from), to set: that item in his pockets (PZInventory), or nil when it is gone.
+-- Bandage the player: t = { index, id, from, reach } (COA/domain/Child). To
+-- set (PZInventory): toHand(id, from), that item in his pockets, or nil when
+-- it is gone; handBack(id), back to the player.
+-- The game's own action stops as soon as the patient moves at all: his goes
+-- on while the player is within reach. Cut short, the player's bandage goes
+-- back to them.
 function PZBody:treat(t)
+  local npc, player = self.body, getPlayer()
+  ISTimedActionQueue.clear(npc) -- first: ending a bandaging may hand this one back
   local item = self.toHand(t.id, t.from)
   if not item then return end
-  local player = getPlayer()
   local part = player:getBodyDamage():getBodyParts():get(t.index)
-  ISTimedActionQueue.clear(self.body)
-  ISTimedActionQueue.add(ISApplyBandage:new(self.body, player, item, part, true))
+  local action = ISApplyBandage:new(npc, player, item, part, true)
+  action.stopOnWalk, action.stopOnRun, action.stopOnAim = false, false, false -- Care stops him
+
+  local function problem()
+    if not npc:getInventory():contains(item) then return "the bandage is gone" end
+    if npc:DistTo(player) > t.reach or math.floor(npc:getZ()) ~= math.floor(player:getZ()) then
+      return "the player is out of reach"
+    end
+    return nil
+  end
+  function action.isValid() return problem() == nil end
+  for _, ending in ipairs({ "stop", "forceCancel" }) do -- under way, or not begun yet
+    action[ending] = function(a)
+      self.log("bandaging cut short: " .. (problem() or "interrupted"))
+      ISApplyBandage[ending](a)
+      if t.from == "yours" then self.handBack(t.id) end
+    end
+  end
+
+  ISTimedActionQueue.add(action)
   self.log("bandaging the player with " .. tostring(item:getDisplayName()))
 end
 

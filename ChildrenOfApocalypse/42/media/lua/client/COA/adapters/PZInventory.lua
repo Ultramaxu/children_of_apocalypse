@@ -176,6 +176,14 @@ local function move(item, to)
   end
 end
 
+-- Without news of a gift, or of something taken.
+function PZInventory:moveQuietly(item, to)
+  self.quiet = true
+  local ok, err = pcall(move, item, to)
+  self.quiet = false
+  if not ok then error(err, 0) end
+end
+
 -- That item of his ("his") or the player's ("yours") in his own pockets, where
 -- vanilla's actions want what they use; nil when it is gone. He takes it
 -- himself: no news of a gift.
@@ -184,11 +192,14 @@ function PZInventory:toHand(id, from)
   local owner = from == "his" and npc or getPlayer()
   local item = owner:getInventory():getItemWithIDRecursiv(id)
   if not item then return nil end -- the game's nil: no such item
-  self.quiet = true
-  local ok, err = pcall(move, item, npc:getInventory())
-  self.quiet = false
-  if not ok then error(err, 0) end
+  self:moveQuietly(item, npc:getInventory())
   return item
+end
+
+-- He did not use it: back to the player, if he still has it.
+function PZInventory:handBack(id)
+  local item = self:find(id)
+  if item then self:moveQuietly(item, getPlayer():getInventory()) end
 end
 
 -- Taken off, it goes in his bag if there is room, else it stays in his pockets.

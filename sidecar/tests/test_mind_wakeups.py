@@ -98,6 +98,30 @@ def test_safe_again_after_zombies_wakes_him_and_he_may_stay_quiet():
     assert "<event>" in text and "12" in text and "3" in text
 
 
+def safe_again(**clearing):
+    """What the model is told once he is safe again."""
+    llm = FakeLLM(SAYS)
+    mind(llm).handle(wake("encounter_over", {"seconds": 12, "zombies": 5, **clearing}))
+    return talks(llm)[0].turns[-1].text.split("<event>")[1].split("</event>")[0]
+
+
+def test_safe_again_he_knows_the_player_killed_them_and_did_not_run_off():
+    assert "killed" not in safe_again()
+    few = safe_again(kills=1)
+    assert "killed 1 of them" in few and "not running off" in few and "time" not in few
+    assert "first time" in safe_again(kills=4, times=1, habit="first")
+    assert "again" in safe_again(kills=4, times=2, habit="again")
+    used = safe_again(kills=4, times=7, habit="used_to_it")
+    assert "7 times" in used and "used to it" in used
+    assert "safe again" in used and "killed 4 of them" in used, "all of it"
+
+
+def test_safe_again_over_the_budget_his_line_goes_by_how_used_to_it_he_is():
+    m = mind(FakeLLM(), Limits(events_per_game_hour=0))
+    assert m.handle(wake("encounter_over", {"seconds": 5, "zombies": 1, "kills": 3, "times": 2, "habit": "again"})) == [
+        Command("say_line", {"key": "fightOver_again", "vars": {}})]
+
+
 def test_safe_again_over_the_budget_maybe_a_line_of_his_own():
     llm = FakeLLM(SAYS, SAYS)
     m = mind(llm)

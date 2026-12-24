@@ -35,6 +35,7 @@ body.onConsumed = function() world:pantryChanged() end
 local inventory = COA.Adapters.PZInventory.new(body)
 
 body.toHand = function(id, from) return inventory:toHand(id, from) end
+body.handBack = function(id) inventory:handBack(id) end
 
 local service = COA.App.ChildService.new({
   world = world,
@@ -235,6 +236,7 @@ function C.status()
     status.carrying = C.carrying()
     status.player_look = service:playerLook() -- as he last saw them
     status.first_aid = service:firstAid()
+    status.player_clearing = service:playerClearing()
     status.home_activity = service:homeActivity()
     local o = service:obedience() -- how willing he is to go along, 0..100 (none: the basic child)
     if o then status.willingness = math.floor(math.max(0, math.min(1, o)) * 100 + 0.5) end

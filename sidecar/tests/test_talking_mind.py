@@ -237,6 +237,11 @@ def test_the_rules_explain_first_aid():
     assert "first_aid" in RULES and "treat_player" in RULES
 
 
+def test_the_rules_explain_the_player_clearing_zombies():
+    from coa_sidecar.minds import RULES
+    assert "player_clearing" in RULES
+
+
 def test_the_rules_explain_what_he_carries():
     from coa_sidecar.minds import RULES
     assert "carrying" in RULES and "eat" in RULES

@@ -20,6 +20,7 @@
 --                wounds = { { part, index, bleeding, bitten, bandaged, covered } }, -- COA/domain/FirstAid
 --                blood,                             -- on skin and clothes, 0..1
 --                drunk,                             -- the game's intoxication, 0..100
+--                kills,                             -- zombies, ever
 --                lastWindow = nil | { x, y, z, north, safe, at } },
 --     child  = { x, y, z, walking, dead, panic,      -- panic: the game's (vanilla) panic
 --                hearing,                           -- tiles he hears through walls
@@ -68,8 +69,9 @@
 --     anim    = nil | "read",                        -- something to do with his hands
 --     device  = nil | { kind = "tv", x, y, z, on },  -- turn it on or off
 --     consume = nil | { kind = "eat" | "drink", id, portion }, -- that item of his, that much
---     treat   = nil | { index, id, from },           -- bandage that wound of the player's with
---                                                    -- that item, from = "his" | "yours"
+--     treat   = nil | { index, id, from, reach },    -- bandage that wound of the player's with
+--                                                    -- that item, from = "his" | "yours",
+--                                                    -- while they are within reach (tiles)
 --     say     = nil | text }                         -- a speech bubble
 --   attempt (1, 2, 3) means "the last try got stuck": use the attempt-th best
 --   free square near the target instead of the best one.
@@ -77,9 +79,11 @@
 
 require "COA/domain/Geo"
 require "COA/domain/Mood"
+require "COA/domain/Clearing"
 require "COA/domain/behaviors/Base"
 local Geo = COA.Domain.Geo
 local Mood = COA.Domain.Mood
+local Clearing = COA.Domain.Clearing
 local Base = COA.Domain.Behaviors.Base
 
 local Child = {}
@@ -103,6 +107,7 @@ function Child.new(opts)
   c.running = false
   c.stance = "stand"
   c.moodData = Mood.new(opts.mood)
+  c.clearing = Clearing.new(opts.mood and opts.mood.clearings)
   c:order(Child.restoreOrders(opts.orders))
   return c
 end
@@ -114,9 +119,16 @@ function Child:mood()
            efficiency = Mood.efficiency(m.hardshipMs) }
 end
 
--- His mood, to save.
+-- His mood, to save, with how often he has seen the player clear zombies out.
 function Child:moodState()
-  return Mood.state(self.moodData)
+  local state = Mood.state(self.moodData)
+  state.clearings = Clearing.state(self.clearing)
+  return state
+end
+
+-- The player clearing zombies out now, or just before (Clearing.now), or nil.
+function Child:playerClearing(now)
+  return Clearing.now(self.clearing, now, self.cfg)
 end
 
 -- Saved orders back to live ones: an unfinished goto becomes stay.
@@ -166,6 +178,7 @@ end
 
 -- One tick: what does he intend to do, given the world snapshot?
 function Child:decide(w)
+  Clearing.update(self.clearing, w, self.cfg)
   return self.behavior:decide(self, w)
 end
 

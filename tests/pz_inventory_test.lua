@@ -352,6 +352,18 @@ describe("PZInventory: a bandage in his hands", function()
     eq(changes, { "taken Bandage" }, "what comes after is news again")
   end)
 
+  it("not used, it goes back to the player: no news of it either", function()
+    local inv, _, player, changes = setup()
+    local yours = item("Bandage")
+    player.inventory:add(yours)
+    inv:toHand(yours.id, "yours")
+    inv:handBack(yours.id)
+    truthy(yours.container == player.inventory)
+    inv:handBack(yours.id) -- no longer on him: nothing
+    truthy(yours.container == player.inventory)
+    eq(changes, {})
+  end)
+
   it("gone since: nil", function()
     local inv, npc, player = setup()
     local yours = item("Bandage")

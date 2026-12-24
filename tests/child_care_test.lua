@@ -51,9 +51,16 @@ describe("care: he treats the player", function()
   it("beside them, he bandages the wound, standing", function()
     for _, template in pairs(Templates) do
       local i = asked({}, template):decide(world())
-      eq(i.treat, { index = 0, id = 7, from = "his" }, template.name)
+      eq(i.treat, { index = 0, id = 7, from = "his", reach = template:configFor().treatReachTiles }, template.name)
       eq(i.posture, "stand")
       eq(i.move, nil)
+    end
+  end)
+
+  it("he goes on a little farther than he starts from: the player may shift about", function()
+    for _, template in pairs(Templates) do
+      local cfg = template:configFor()
+      truthy(cfg.treatReachTiles > cfg.treatTiles, template.name)
     end
   end)
 

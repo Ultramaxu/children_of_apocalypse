@@ -209,6 +209,12 @@ How to act:
 - <game_state> player_look: how the player looked when you last saw them:
   what they are wearing, and the weapon they are holding, if any. You may
   mention it, not list it.
+- <game_state> player_clearing: the player is out killing zombies right now,
+  or was a moment ago (kills: how many this time). Being far from you then is
+  not running off or leaving you: they fight so that you don't have to. habit
+  is how used to it you are: "first", you have not seen this before; "again";
+  "used_to_it", it is what they do: shrug, tease, ask how many. You may still
+  be scared, or not like being on your own.
 - <game_state> secrets: house rules you broke when nobody saw. If asked, you
   may own up, or fib, the way a child would.
 """
@@ -321,6 +327,25 @@ def treated_note(data: dict, player: str) -> str:
     return f"You wanted to bandage {player}{where}, but {TREATED_WORDS[data['outcome']]}. {IF_YOU_LIKE}"
 
 
+# How used he is to the player clearing zombies out (COA/domain/Clearing).
+HABIT_WORDS = {
+    "first": " It is the first time you see them clear out so many.",
+    "again": " They are clearing them out again: they have done it {times} times now.",
+    "used_to_it": " They have done it {times} times now. You are used to it: it is just what they do.",
+}
+
+
+def encounter_note(data: dict, player: str) -> str:
+    """Safe again: how it went, and what of it was the player's doing."""
+    note = (f"The zombies are gone and you are safe again (it lasted about {data['seconds']} seconds, "
+            f"{data['zombies']} zombie(s) around you at most).")
+    if data.get("kills"):
+        note += f" {player} was fighting, not running off: they killed {data['kills']} of them."
+        if data.get("habit"):
+            note += HABIT_WORDS[data["habit"]].format(times=data["times"])
+    return f"{note} {IF_YOU_LIKE}"
+
+
 # How he says it: the tone the game made of his alert (COA/domain/Senses), in words.
 TONES = {
     "calm": "You feel calm right now: you can be curious, or joke a little.",
@@ -377,11 +402,7 @@ WAKEUPS: dict[str, Wakeup] = {
     "player_bitten": Wakeup(
         lambda d, player: f"You see a bite on {player}: {', '.join(d['where'])}. You know what a bite can mean.",
         "playerBitten"),
-    "encounter_over": Wakeup(
-        lambda d, player: f"The zombies are gone and you are safe again (it lasted about {d.get('seconds', '?')} "
-                          f"seconds, {d.get('zombies', 'some')} zombie(s) around you at most). Say something about "
-                          "it if you feel like it, or nothing.",
-        "fightOver"),
+    "encounter_over": Wakeup(encounter_note, "fightOver", variant="habit"),
     "player_back": Wakeup(
         lambda d, player: f"{player} has just come back to you, after about {d.get('hours', 'a few')} "
                           "hours away.",

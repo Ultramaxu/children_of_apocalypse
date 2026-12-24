@@ -28,8 +28,9 @@
 --           player_armed { weapon, kind }, player_outfit { put_on?, took_off? }
 --           (with no mind online he says a line), belongings { given?, taken?, put_on?, took_off? }
 --           (what the player gave him, took, put on him or took off him),
---           encounter_over { seconds, zombies } (safe again after zombies; with
---           no mind online he may remark on it himself)
+--           encounter_over { seconds, zombies, kills?, times?, habit? } (safe
+--           again after zombies, and what the player did of it, COA/domain/Clearing;
+--           with no mind online he may remark on it himself)
 --   mind:  online() -> bool  (optional) is a mind there to react? If not, he
 --          reacts with a line of his own
 --   log:   function(message)
@@ -185,6 +186,11 @@ function ChildService:firstAid()
   return FirstAid.forMind(snap.child.wounds or {}, sees and (snap.player.wounds or {}) or nil, snap.firstAid)
 end
 
+-- The player clearing zombies out, for the mind (Child:playerClearing), or nil.
+function ChildService:playerClearing()
+  return self.lastSnap and self.child:playerClearing(self.lastSnap.now) or nil
+end
+
 -- The player changed what he has on him: what = "given" | "taken" | "put_on" |
 -- "took_off", item = { id, name }. Told once they are done (checkSenses).
 function ChildService:belongingsChanged(what, item)
@@ -235,9 +241,10 @@ function ChildService:passNews(snap)
       Senses.treated(self.senses, n.data) -- he tells it next tick
     elseif n.type == "encounter_over" then
       if self.mind.online() then
-        self.events:emit("encounter_over", { seconds = n.data.seconds, zombies = n.data.zombies })
+        self.events:emit("encounter_over", { seconds = n.data.seconds, zombies = n.data.zombies,
+                                             kills = n.data.kills, times = n.data.times, habit = n.data.habit })
       elseif n.data.remark then
-        self:sayLine("fightOver")
+        self:sayLine(n.data.habit and "fightOver_" .. n.data.habit or "fightOver")
       end
     elseif n.type == "rule_secret" then
       table.insert(self.secretList, { rule = n.data.rule, activity = n.data.activity, hour = snap.hour })
