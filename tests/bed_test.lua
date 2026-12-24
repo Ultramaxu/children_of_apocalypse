@@ -68,8 +68,8 @@ describe("bed: getting in", function()
 end)
 
 describe("bed: he stays on it", function()
-  -- A double bed, upstairs, he was sent to the piece at 11,21 of; and he gets in from 12.3,20.5.
-  local function bed() return Bed.place(11, 21, 1, { col = 1, row = 1, cols = 2, rows = 2 }, { { x = 12.3, y = 20.5 } }) end
+  -- A double bed, upstairs, he was sent to the piece at 11,21 of; its head is at 11,20, and he gets in from 12.3,20.5.
+  local function bed() return Bed.place(11, 21, 1, { col = 1, row = 1, cols = 2, rows = 2 }, { x = 11, y = 20 }, { { x = 12.3, y = 20.5 } }) end
 
   it("anywhere on it, and where he got in from: left alone", function()
     local b = bed()
@@ -92,6 +92,17 @@ describe("bed: he stays on it", function()
     local b = bed()
     Bed.keepOn(b, 12.3, 20.5, 1)
     eq({ Bed.keepOn(b, 13.1, 20.5, 1) }, { 12.3, 20.5, 1 })
+  end)
+
+  it("once in it, beside it or half off it won't do: he lies in the middle of its head half", function()
+    for _, at in ipairs({ { 12.3, 20.5, 1 }, { 11.95, 20.5, 1 }, { 11.05, 20.5, 1 }, { 11.5, 20.95, 1 }, { 11.5, 20.05, 1 }, { 11.5, 20.5, 0.9 } }) do
+      local b = bed()
+      Bed.keepOn(b, 12.3, 20.5, 1)
+      eq({ Bed.keepOn(b, at[1], at[2], at[3], true) }, { 11.5, 20.5, 1 }, at[1] .. "," .. at[2] .. "," .. at[3])
+    end
+    for _, at in ipairs({ { 11.5, 20.5 }, { 11.85, 20.2 }, { 11.875, 20.5 }, { 11.5, 20.125 } }) do
+      eq({ Bed.keepOn(bed(), at[1], at[2], 1, true) }, {}, at[1] .. "," .. at[2] .. ": near enough")
+    end
   end)
 
   it("never seen on it: nowhere to put him back", function()

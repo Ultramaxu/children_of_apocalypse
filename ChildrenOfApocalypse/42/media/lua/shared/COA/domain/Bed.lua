@@ -16,6 +16,7 @@ local Bed = {}
 
 local AHEAD = { N = { 0, -1 }, S = { 0, 1 }, W = { -1, 0 }, E = { 1, 0 } }
 local BESIDE = 0.8  -- from the middle of a half of it, to stand beside it
+local OFF = 0.375   -- lying further than this from the middle, he is half off it
 local LOOK = 2      -- how far off what he looks at is
 
 -- half: { col, row, cols, rows }, which piece of the bed a tile has. Returns dx, dy
@@ -60,19 +61,26 @@ function Bed.ahead(facing, x, y) return x + AHEAD[facing][1] * LOOK, y + AHEAD[f
 local function tile(x, y) return math.floor(x) .. "," .. math.floor(y) end
 
 -- The bed he is getting into, for keepOn. x, y, z: one of its tiles, and half, which
--- piece of it is there (toHead); spots: where he may get in from.
-function Bed.place(x, y, z, half, spots)
+-- piece of it is there (toHead); head: { x, y }, the tile with its head; spots: where he
+-- may get in from.
+function Bed.place(x, y, z, half, head, spots)
   local on = {}
   for col = 0, half.cols - 1 do
     for row = 0, half.rows - 1 do on[tile(x + col - half.col, y + row - half.row)] = true end
   end
   for _, s in ipairs(spots) do on[tile(s.x, s.y)] = true end
-  return { on = on, z = z, last = nil }
+  return { on = on, z = z, lie = { head.x + 0.5, head.y + 0.5 }, last = nil }
 end
 
 -- He is at x, y, z. Still on the bed (or where he got in from): nothing. Else x, y, z to
--- put him back at: where he last was on it.
-function Bed.keepOn(bed, x, y, z)
+-- put him back at: where he last was on it. lying: he is in it, no longer getting in or
+-- out, so he belongs in the middle of its head half.
+function Bed.keepOn(bed, x, y, z, lying)
+  if lying then
+    local lx, ly = bed.lie[1], bed.lie[2]
+    if math.abs(x - lx) > OFF or math.abs(y - ly) > OFF or z < bed.z then return lx, ly, bed.z end
+    return
+  end
   if bed.on[tile(x, y)] and z >= bed.z then
     bed.last = { x, y }
     return

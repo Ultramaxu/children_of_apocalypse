@@ -419,6 +419,8 @@ local function flat(spots, z)
   return out
 end
 
+local STEADY_MS = 200 -- so long turned to the bed before he gets in, as the game waits before a chair
+
 -- Up to that bed and into it, with the game's own action but our directions
 -- (COA/domain/Bed). Returns the bed to keep him on (Bed.place), or nil: half of it is
 -- gone, it faces nowhere, or there is no room to stand by it.
@@ -441,9 +443,23 @@ local function getInBed(npc, piece)
     npc:faceLocationF(x, y)
   end
   function action.setWhileSittingDirection() npc:faceLocationF(Bed.ahead(facing, npc:getX(), npc:getY())) end
+  -- The game asks if he is still turning before he has begun to, and so lets him in as he
+  -- came; and the animation then carries him that way, off the bed.
+  local steadyAt
+  function action.waitToStart(a)
+    npc:setSitOnFurnitureObject(head)
+    a:setBeforeSitDirection()
+    local now = getTimestampMs()
+    if npc:shouldBeTurning() then steadyAt = nil else steadyAt = steadyAt or now end
+    if not steadyAt or now - steadyAt < STEADY_MS then return true end
+    local px, py = npc:getX(), npc:getY()
+    local _, x, y = Bed.wayIn(facing, hx, hy, px, py)
+    npc:setTargetAndCurrentDirection(x - px, y - py)
+    return false
+  end
   ISTimedActionQueue.add(ISPathFindAction:pathToNearest(npc, flat(spots, z)))
   ISTimedActionQueue.add(action)
-  return Bed.place(piece:getX(), piece:getY(), z, half, spots)
+  return Bed.place(piece:getX(), piece:getY(), z, half, { x = hx, y = hy }, spots)
 end
 
 -- Up to that seat or bed, and on it: in a bed he can't lie in, sitting. False: it is
@@ -478,7 +494,8 @@ function PZBody:stayOnBed()
   local npc, bed = self.body, self.bed
   if not bed or not npc:isOnBed() then return end
   local px, py, pz = npc:getX(), npc:getY(), npc:getZ()
-  local x, y, z = COA.Domain.Bed.keepOn(bed, px, py, pz)
+  local lying = npc:getCurrentActionContextStateName() == "onbed" and npc:getVariableBoolean("OnBedStarted")
+  local x, y, z = COA.Domain.Bed.keepOn(bed, px, py, pz, lying)
   if not x then return end
   if not bed.slipped then
     bed.slipped = true

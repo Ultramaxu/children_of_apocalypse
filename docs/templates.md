@@ -342,10 +342,11 @@ a seat or a bed, and its tile), as well as his posture. The body (`PZBody:settle
 gets him on it with the game's own actions, the ones "Rest" uses for a seat, and
 for a bed `ISGetOnBedAction`, which the game ships with its animations but never
 uses. How the bed lies, and where to get in from, is ours (`COA/domain/Bed.lua`): the
-game's own `onGetOnBed` goes by the side one sits on, and fails for many beds. In a
-bed the game lets him through walls, wherever its animation pushes him, so he is held on it
-(`Bed.keepOn`; the log says "off the bed at ..."). A bed he can't lie in, he sits on. If it is gone, taken, out of reach, or the game has no way onto it, he sits on
-the ground there. He is up before he walks off. Reading, he holds a book, for show:
+game's own `onGetOnBed` goes by the side one sits on, and fails for many beds. He gets
+into a bed only once he has turned to it: the animation carries him the way his body points,
+and the game lets him through walls meanwhile. So he is held on it too, and lies in the middle
+(`Bed.keepOn`; the log says "off the bed at ..."). A bed he can't lie in, he sits on.
+If it is gone, taken, out of reach, or the game has no way onto it, he sits on the ground there. He is up before he walks off. Reading, he holds a book, for show:
 it is no item. To watch TV he takes the nearest seat in front of it that does not
 look away, up to `tvSeatTiles` from it, else the ground. A smaller body would sink
 into the furniture, so Java lifts it onto it (`Proportions`; `seatHeight` and

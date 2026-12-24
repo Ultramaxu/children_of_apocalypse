@@ -43,6 +43,9 @@ local function seating(o, fn)
     setSneaking = function(_, v) g.sneaking = v end, setSprinting = function() end,
     faceLocationF = function(_, x, y) g.faced, g.looks = g.faced + 1, { x, y } end,
     getX = function() return g.at[1] end, getY = function() return g.at[2] end, getZ = function() return g.at[3] end,
+    shouldBeTurning = function() return g.turning or false end,
+    setTargetAndCurrentDirection = function(_, x, y) g.turned = { x, y } end,
+    setSitOnFurnitureObject = function(_, v) g.sitsOn = v end,
     setX = function(_, v) g.at[1] = v end, setY = function(_, v) g.at[2] = v end, setZ = function(_, v) g.at[3] = v end,
   }
   local function action(name, more)
@@ -401,6 +404,42 @@ describe("PZBody: in bed", function()
       eq({ g.vars.OnBedDirection, g.looks }, { way, { x, y } })
       a:setWhileSittingDirection()
       eq(g.looks, { Bed.ahead("S", 8.5, 21.5) })
+    end)
+  end)
+
+  -- The animation carries him the way his body points: he must point across the bed first.
+  it("he gets in only once he has turned to the bed, and stood so for a moment", function()
+    seating({ name = "Bed" }, function(g)
+      g.apply(sleep())
+      local a = g.queue[2]
+      local function waits(now, turning)
+        g.now, g.turning = now, turning
+        return a:waitToStart()
+      end
+      eq(waits(1000, false), true, "just there: the game has not begun to turn him")
+      eq({ g.sitsOn.name, g.faced }, { "head", 1 })
+      eq(waits(1100, true), true, "turning")
+      eq(waits(1500, true), true)
+      eq({ waits(1600, false), waits(1799, false) }, { true, true }, "turned, for a moment")
+      eq(g.turned, nil)
+      eq(waits(1800, false), false)
+      local _, x, y = Bed.wayIn("S", BED.x, BED.y - 1, 8.5, 21.5)
+      eq(g.turned, { x - 8.5, y - 21.5 }, "and exactly so")
+    end)
+  end)
+
+  it("he lies beside it all the same: put in the middle of it, and the log says so", function()
+    seating({ name = "Bed" }, function(g)
+      g.apply(sleep())
+      g.queue, g.rests, g.at = {}, "bed", { BED.x - 0.3, BED.y + 0.5, 0 }
+      g.apply(sleep())
+      eq({ g.at[1], #g.log }, { BED.x - 0.3, 0 }, "getting in, from its foot")
+      g.vars.OnBedStarted = true
+      g.apply(sleep())
+      eq({ g.at, #g.log }, { { BED.x + 0.5, BED.y - 0.5, 0 }, 1 })
+      g.state, g.at = "getup", { BED.x - 0.3, BED.y + 0.5, 0 }
+      g.apply(stand(AWAY))
+      eq(g.at[1], BED.x - 0.3, "getting out, beside it is where he goes")
     end)
   end)
 
