@@ -8,6 +8,7 @@ import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.Deque;
 import java.util.List;
 import java.util.Optional;
@@ -31,6 +32,9 @@ import zombie.Lua.LuaManager;
  *                                (max 30) for one. {"session":..,"events":[..]}
  *   POST /commands               one command (JSON); queued for the Lua thread
  *   GET  /status                 {"session":..,"mindOnline":..,"events":..,"queued":..}
+ *   GET  /image?id=N&wait=S      a picture for look_at (LookCapture); waits up to S
+ *                                seconds (max 10) while it is being taken.
+ *                                {"id":N,"media_type":"image/jpeg","data":base64}, or 404
  *
  * 127.0.0.1 only.
  */
@@ -38,6 +42,7 @@ public class BridgeServer {
     public static final int PORT = 7124;
     private static final int MAX_EVENTS = 1000;   // oldest dropped beyond this
     private static final int MAX_WAIT_S = 30;
+    private static final int MAX_IMAGE_WAIT_S = 10;
     private static final long ONLINE_GRACE_MS = 5000;
 
     private record Event(long id, String json) {}
@@ -58,6 +63,7 @@ public class BridgeServer {
             server.createContext("/events", BridgeServer::handleEvents);
             server.createContext("/commands", BridgeServer::handleCommands);
             server.createContext("/status", BridgeServer::handleStatus);
+            server.createContext("/image", BridgeServer::handleImage);
             // Long-polls hold a thread while they wait: never the single default one.
             server.setExecutor(Executors.newFixedThreadPool(4, r -> {
                 Thread t = new Thread(r, "coa-bridge");
@@ -185,6 +191,23 @@ public class BridgeServer {
         }
         reply(ex, 200, "{\"session\":\"" + session + "\",\"mindOnline\":" + mindOnline()
                 + ",\"events\":" + events + ",\"queued\":" + inbox.size() + "}");
+    }
+
+    private static void handleImage(HttpExchange ex) throws IOException {
+        if (!"GET".equals(ex.getRequestMethod())) {
+            reply(ex, 405, "{\"error\":\"GET /image?id=N&wait=S\"}");
+            return;
+        }
+        String query = Optional.ofNullable(ex.getRequestURI().getQuery()).orElse(""); // null: no query
+        long id = longParam(query, "id", 0);
+        long waitMs = Math.min(MAX_IMAGE_WAIT_S, Math.max(0, longParam(query, "wait", 0))) * 1000L;
+        Optional<byte[]> jpeg = LookCapture.pictures.await(id, waitMs);
+        if (jpeg.isEmpty()) {
+            reply(ex, 404, "{\"error\":\"no image " + id + "\"}");
+            return;
+        }
+        reply(ex, 200, "{\"id\":" + id + ",\"media_type\":\"image/jpeg\",\"data\":\""
+                + Base64.getEncoder().encodeToString(jpeg.get()) + "\"}");
     }
 
     private static long longParam(String query, String name, long fallback) {

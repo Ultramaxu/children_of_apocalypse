@@ -1,5 +1,6 @@
 """Runner: poll, think, act; and patience when the game is not there."""
 from coa_sidecar.game import GameLink
+from coa_sidecar.llm import Image
 from coa_sidecar.memory import FileMemoryStore
 from coa_sidecar.minds import EchoMind, TalkingMind
 from coa_sidecar.runner import Runner
@@ -170,3 +171,26 @@ def test_an_echo_mind_takes_a_hello_that_does_not_fit():
     http = FakeHttp([{"session": "g1", "events": [event(1, "hello", {}), event(2, "ping")]}])
     runner(http, [], []).step()
     assert actions(http) == ["event_refused", "say"]
+
+
+# --- what the player points at ---------------------------------------------------
+
+LOOK = {"image": 7, "distance": 3.5, "state": {"present": True}}
+PICTURE = {"id": 7, "media_type": "image/jpeg", "data": "AAAA"}
+
+
+def test_the_picture_of_what_the_player_points_at_goes_to_the_mind_with_it():
+    http = FakeHttp([{"session": "g1", "events": [event(1, "hello", HELLO), event(2, "look_at", LOOK)]}, PICTURE])
+    mind = Mind()
+    Runner(GameLink(http, session="side1", clock_ms=lambda: 0), mind, log=lambda line: None).step()
+    assert mind.given[-1] == ("look_at", {**LOOK, "picture": Image("image/jpeg", "AAAA")})
+    assert http.gets[-1].endswith("/image?id=7&wait=5")
+
+
+def test_no_picture_from_the_game_the_mind_has_the_event_without():
+    http = FakeHttp([{"session": "g1", "events": [event(1, "hello", HELLO), event(2, "look_at", LOOK)]},
+                     {"error": "no image 7"}])
+    mind, logs = Mind(), []
+    Runner(GameLink(http, session="side1", clock_ms=lambda: 0), mind, log=logs.append).step()
+    assert mind.given[-1] == ("look_at", LOOK)
+    assert any("no picture for look_at" in line for line in logs)

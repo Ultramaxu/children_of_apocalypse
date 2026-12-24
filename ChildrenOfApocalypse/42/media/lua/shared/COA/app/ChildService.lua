@@ -202,6 +202,15 @@ function ChildService:playerLook()
   return Senses.playerLook(self.senses)
 end
 
+-- How many dead bodies he sees now, for the mind (0 before he has looked).
+function ChildService:bodiesInSight()
+  local n = 0
+  for _, b in ipairs(self.lastSnap and self.lastSnap.bodies or {}) do
+    if b.seen then n = n + 1 end
+  end
+  return n
+end
+
 -- Has he noticed something that, as alert as he is, he remarks on? Tell the
 -- mind, or, with none online, say a line, if he has one for it.
 function ChildService:checkSenses(snap)

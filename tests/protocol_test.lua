@@ -245,6 +245,7 @@ local function everyEvent(game)
   child.behavior:encounterOver(child, 0, 12000, 3)
   service:passNews(snap)                           -- broke_rule, encounter_over, and one the player ended
   B.emit("heartbeat", C.status())                  -- with the player clearing them out
+  C.lookAt(15.5, 24.25, 0, 7)                      -- look_at: the player points, the picture is image 7
 
   command(game, "follow")                          -- command_done
   command(game, "drop_house_rule", { id = "r9" })  -- command_done, not ok
@@ -274,6 +275,31 @@ describe("protocol: events", function()
       local kept = lines(readFile(EXAMPLES .. "events.jsonl"))
       for i, json in ipairs(game.sent) do eq(json, kept[i], "event " .. i .. " (see the top of this file)") end
       eq(#game.sent, #kept, "how many")
+    end)
+  end)
+end)
+
+describe("protocol: what the player points at", function()
+  local LINES = require("COA/domain/Templates").cautious_smart.LINES.lookAt
+
+  it("with no mind to see it, or no picture of it, he says a line of his own", function()
+    inGame(function(game)
+      COA.Child.spawn("girl")
+      game.sent = {}
+      COA.Child.lookAt(15, 20, 0, nil)
+      coaBridgeMindOnline = function() return false end
+      COA.Child.lookAt(15, 20, 0, 7)
+      eq(#game.said, 2)
+      for _, line in ipairs(game.said) do truthy(line == LINES[1] or line == LINES[2] or line == LINES[3], line) end
+      for _, json in ipairs(game.sent) do truthy(Json.decode(json).type ~= "look_at", "no look_at") end
+    end)
+  end)
+
+  it("no child: nobody to look", function()
+    inGame(function(game)
+      COA.Child.lookAt(15, 20, 0, 7)
+      eq(game.said, {})
+      for _, json in ipairs(game.sent) do truthy(Json.decode(json).type ~= "look_at", "no look_at") end
     end)
   end)
 end)

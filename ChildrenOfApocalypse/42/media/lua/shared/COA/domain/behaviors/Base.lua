@@ -100,9 +100,6 @@ Base.config = {
   -- What raises his alert, where the template's MOOD_RULES have it (COA/domain/Mood)
   thunderAlert = 6,         -- a clap of thunder: this much...
   thunderAlertMax = 45,     -- ...up to this
-  bodyAlert = 6,            -- a dead body he had not seen before: this much...
-  bodyAlertMax = 45,        -- ...up to this...
-  bodyAlertHold = 20,       -- ...and with one in sight he does not calm down below this
   reactions = {
     treated_player = { quietMs = 0, cooldownMs = 0, keepMs = 60000, -- you asked: he answers
                        chance = { calm = 1, uneasy = 1, scared = 1, panicked = 1 } },
@@ -136,6 +133,7 @@ Base.LINES = {
   stuckFollowing = { "I can't get through!", "Wait, I'm stuck!" },
   stuckGoing = { "I can't get there.", "There's no way through." },
   unheard = { "Huh?", "What?", "...", "Did you say something?" },  -- talked to, but no mind to answer
+  lookAt = { "Hm? What is it?", "What am I looking at?", "I don't see anything." }, -- shown something, no mind to see it
   noHome = { "We don't have a home.", "Home? What home?" },
   avoidArea = { "We said we'd stay away from {place}.", "Isn't this {place}?" }, -- {place}: the area's name
   -- Events that wake the mind, when no mind answers (COA/domain/Wakeups)
@@ -266,7 +264,7 @@ end
 function Base:beforeTree(c, w) end
 
 -- Which mood rules apply. The basic child: none rise his alert (it only decays).
-Base.MOOD_RULES = { sightings = false, damage = false, hardship = false, thunder = false, bodies = false }
+Base.MOOD_RULES = { sightings = false, damage = false, hardship = false, thunder = false }
 
 function Base:updateMood(c, w)
   Mood.update(c.moodData, w, self.MOOD_RULES, c.cfg)

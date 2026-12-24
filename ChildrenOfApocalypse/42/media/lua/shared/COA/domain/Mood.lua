@@ -2,8 +2,9 @@
 -- The child's mood (docs/templates.md): alert (panic, 0..100), hardship (time
 -- spent with alert above 50, which wears down how much sightings rattle him),
 -- and hope (fixed for now). Pure Lua. Which rules apply is up to the
--- behaviour (rules.sightings, rules.damage, rules.hardship, rules.thunder,
--- rules.bodies: the last two with numbers from its config); decay always.
+-- behaviour (rules.sightings, rules.damage, rules.hardship, rules.thunder:
+-- the last with numbers from its config); decay always. Dead bodies do not
+-- raise it: the mind hears of them (senses/BodiesNear, and the status).
 
 COA = COA or {}
 COA.Domain = COA.Domain or {}
@@ -53,7 +54,6 @@ function Mood.new(saved)
     hope = saved.hope or Mood.HOPE,
     hardshipMs = saved.hardshipMs or 0,
     seenAt = {},   -- zombie id -> when he last saw it
-    bodies = nil,  -- the dead bodies he has seen, by id; nil: not looked yet
   }
 end
 
@@ -69,25 +69,8 @@ local function unsettle(m, by, max)
   m.alert = math.max(m.alert, math.min(max, m.alert + by))
 end
 
--- Dead bodies: each he had not seen before unsettles him (those there at the
--- first look do not). Returns whether there is one in sight.
-local function lookAtBodies(m, w, cfg)
-  local first, inSight = not m.bodies, false
-  m.bodies = m.bodies or {}
-  for _, b in ipairs(w.bodies or {}) do
-    if b.seen then
-      inSight = true
-      if not first and not m.bodies[b.id] then
-        unsettle(m, cfg.bodyAlert * Mood.efficiency(m.hardshipMs), cfg.bodyAlertMax)
-      end
-      m.bodies[b.id] = true
-    end
-  end
-  return inSight
-end
-
 -- One tick. w: the world snapshot (zombies with id and seen; child.hurt;
--- weather.thunder; bodies with id and seen). cfg: his settings (thunder*, body*).
+-- weather.thunder). cfg: his settings (thunder*).
 function Mood.update(m, w, rules, cfg)
   local now = w.now
   if not m.lastNow then
@@ -110,7 +93,6 @@ function Mood.update(m, w, rules, cfg)
 
   local claps = rules.thunder and w.weather and w.weather.thunder or 0
   if claps > 0 then unsettle(m, claps * cfg.thunderAlert, cfg.thunderAlertMax) end
-  local bodies = rules.bodies and lookAtBodies(m, w, cfg)
 
   if now >= m.riseAt then
     m.riseAt = now + Mood.RISE_MS
@@ -127,8 +109,7 @@ function Mood.update(m, w, rules, cfg)
   if now >= m.decayAt then
     m.decayAt = now + Mood.DECAY_MS
     if m.alert > 0 then
-      local lowest = bodies and math.min(m.alert, cfg.bodyAlertHold) or 0
-      m.alert = math.max(lowest, m.alert - (1 + Mood.ln(100 / m.alert)))
+      m.alert = math.max(0, m.alert - (1 + Mood.ln(100 / m.alert)))
     end
   end
 

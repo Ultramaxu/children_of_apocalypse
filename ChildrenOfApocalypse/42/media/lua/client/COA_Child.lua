@@ -99,6 +99,23 @@ end
 -- The player talks to him (COA_Talk).
 function C.playerTalked() try("playerTalked", function() service:playerTalked() end) end
 
+-- The player points at (x, y, z) for him to look at (COA_Look). image: the
+-- picture the Java half took of it (BridgeServer's GET /image), nil if none.
+-- The mind sees it (look_at); with no mind, or no picture, he says a line.
+function C.lookAt(x, y, z, image)
+  try("lookAt", function()
+    local npc = body:npc()
+    if not npc then return end
+    service:playerTalked()
+    if not image or not (COA.Bridge and COA.Bridge.mindOnline()) then
+      service:sayLine("lookAt")
+      return
+    end
+    local distance = math.sqrt((npc:getX() - x) ^ 2 + (npc:getY() - y) ^ 2 + (npc:getZ() - z) ^ 2)
+    COA.Bridge.emit("look_at", { image = image, distance = distance, state = C.status() })
+  end)
+end
+
 -- What he wears and carries, by name, for the mind.
 function C.carrying()
   local things = inventory:things()
@@ -255,6 +272,7 @@ function C.status()
     local sq = npc:getCurrentSquare()
     status.outside = sq ~= nil and sq:isOutside()
     status.zombies_near = zombiesNear(npc, 15)
+    status.bodies_near = service:bodiesInSight() -- dead bodies in his sight (8 tiles)
     local p = getPlayer()
     status.player_distance = math.sqrt((npc:getX() - p:getX()) ^ 2 + (npc:getY() - p:getY()) ^ 2)
   end)

@@ -66,6 +66,8 @@ def _message(turn: Turn) -> dict[str, Any]:
         if r.is_error:
             block["is_error"] = True
         content.append(block)
+    for image in turn.images:  # after the tool results, which must come first; before the text about them
+        content.append({"type": "image", "source": {"type": "base64", "media_type": image.media_type, "data": image.data}})
     if turn.text:
         content.append({"type": "text", "text": turn.text})
     return {"role": "user", "content": content}

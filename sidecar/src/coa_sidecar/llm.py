@@ -32,10 +32,18 @@ class ToolResult:
 
 
 @dataclass(frozen=True)
+class Image:
+    """A picture in a user turn: base64 data of that media type (image/jpeg, ...)."""
+    media_type: str
+    data: str
+
+
+@dataclass(frozen=True)
 class Turn:
     """One turn of the conversation.
 
-    A user turn has text and/or the results of the previous turn's tool calls.
+    A user turn has text and/or the results of the previous turn's tool calls,
+    and may show pictures (images).
     An assistant turn is whatever the adapter returned in LlmReply.assistant_turn:
     `raw` is the provider's own form of it, handed back unchanged in later
     requests (Claude needs its turns, thinking included, exactly as given).
@@ -44,6 +52,7 @@ class Turn:
     text: str = ""
     tool_results: tuple[ToolResult, ...] = ()
     raw: Any = None
+    images: tuple[Image, ...] = ()
 
 
 @dataclass(frozen=True)

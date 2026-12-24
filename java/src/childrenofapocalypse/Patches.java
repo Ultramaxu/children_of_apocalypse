@@ -110,6 +110,24 @@ public class Patches {
         }
     }
 
+    /**
+     * "Look at this" (LookCapture): the frame's UI starts here, so the world
+     * is drawn. Read what the player pointed at now, without the UI on it.
+     * TO VERIFY in Build 42: that StartFrameUI comes after the world is on
+     * the screen, and before any UI is.
+     */
+    @Patch(className = "zombie.core.Core", methodName = "StartFrameUI")
+    public static class LookBeforeUI {
+        @Patch.OnEnter
+        public static void enter() {
+            try {
+                LookCapture.beforeUI();
+            } catch (Throwable t) {
+                Patches.adviceError("LookBeforeUI", t);
+            }
+        }
+    }
+
     /** Beards (and hair) grow over time on local players; our children's do not. */
     @Patch(className = "zombie.characters.IsoGameCharacter", methodName = "updateBeardAndHair")
     public static class NoBeardGrowth {

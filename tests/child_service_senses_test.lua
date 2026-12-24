@@ -95,4 +95,18 @@ describe("ChildService: what he notices", function()
     s:despawn()
     eq(s:playerLook(), nil)
   end)
+
+  it("how many dead bodies he sees, for the mind; the next child has yet to look", function()
+    local s, p = setup(true)
+    p.snap.bodies = { { id = "a", seen = true }, { id = "b", seen = false }, { id = "c", seen = true } }
+    s:tick()
+    eq(s:bodiesInSight(), 2, "those in his sight")
+    p.snap.bodies = nil
+    s:tick()
+    eq(s:bodiesInSight(), 0, "none about")
+    p.snap.bodies = { { id = "a", seen = true } }
+    s:tick()
+    s:despawn()
+    eq(s:bodiesInSight(), 0)
+  end)
 end)

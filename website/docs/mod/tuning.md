@@ -41,7 +41,6 @@ these values, so tuning them does not break the tests.)
 | `clearingKills` / `clearingGapMs` / `clearingUsedTo` | 3 / 60000 / 4 | You clear zombies out: this many kills, with no longer than this between two. From this many times on he is used to it. |
 | `musingEveryHours` | 3 | A thought of his own crosses his mind this often (game hours). |
 | `thunderAlert` / `thunderAlertMax` | 6 / 45 | Each clap raises his alert by this, up to this (cautious_smart). |
-| `bodyAlert` / `bodyAlertMax` / `bodyAlertHold` | 6 / 45 / 20 | Each new body does too; with one in sight he stays at least this alert, if he was. |
 | `reactions` | see [what wakes him](what-wakes-him.md) | For each thing he notices: `quietMs` (settled this long), `cooldownMs` (this long after his last remark), `keepMs` (worth saying this long), `minor` (small talk: after the rest) and `chance` by tone (none: he waits to be calmer). |
 
 ## cautious_smart (CautiousSmart.lua)
