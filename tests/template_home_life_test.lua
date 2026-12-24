@@ -210,6 +210,17 @@ describe("cautious_smart home life: house rules", function()
     eq(c.homeActivity, "sleep", "but not all night")
   end)
 
+  it("a bedtime just before midnight: as much longer, past midnight", function()
+    local c = child({ random = 0.99, config = only("read") })
+    local r = rules({ kind = "bedtime", text = "bed before midnight", at = 24 - 0.01 })
+    c:decide(world({ hour = 24 - 0.005, rules = r }))
+    local late = 0.99 * CFG.lateMaxMinutes / 60
+    c:decide(world({ hour = late - 0.02, rules = r }))
+    eq(c.homeActivity, "read", "still up")
+    c:decide(world({ hour = late, rules = r }))
+    eq(c.homeActivity, "sleep")
+  end)
+
   it("staying up against the rule, seen by the player, is news", function()
     local c = child({ random = 0.99, config = only("read") })
     local r = rules(BED_AT_8)

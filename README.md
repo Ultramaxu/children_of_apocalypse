@@ -85,6 +85,23 @@ Run the tests with `lua5.1 tests/run.lua`. New behaviour starts as a failing
 spec in `tests/`, then the domain changes to pass it. Rules that depend on the
 world read it only through the snapshot (`PZWorld`), so they stay testable.
 
+### The game's Lua
+
+The game runs Lua on Kahlua, which is not quite Lua 5.1: a spec can pass on
+`lua5.1` and the code still break in the game. `tools/kahlua.sh` (2 s) runs the
+same specs on the engine in the game's own jar, with the game closed or not: run
+it after any change to the Lua code. What differs, so far:
+
+- no `next`, `xpcall`, `io` or `math.random`;
+- `%` keeps the sign: `-9 % 24` is `-9`, not `15`;
+- strings are UTF-16: `string.char(233)` is `é`, and `é` or `…` written in a
+  Lua file is garbled (the tool refuses those);
+- `gsub` with a function that gives `nil` puts in the capture, not the whole match;
+- after `{ ... }` in a function called with no arguments there, a call that
+  leaves an argument out can get a leftover value instead of `nil`: pass `nil`.
+
+It cannot show what the game's own objects do: the specs' fakes stand in for them.
+
 ### Mutation testing
 
 Each tool makes small changes to the code, one at a time (`<` to `<=`, `and`

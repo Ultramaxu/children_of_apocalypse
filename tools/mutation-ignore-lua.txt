@@ -37,7 +37,6 @@ COA/domain/bt/BT.lua | st.running = false | 'false' -> 'true'  # a second abort 
 COA/domain/behaviors/Base.lua | return math.max(c.moodData.alert, w.child.panic or 0) | '0' -> '1'  # thresholds are 50 and up
 COA/domain/behaviors/cautious_smart/Following.lua | if not bestD or d < bestD then best, bestD = zz, d end | '<' -> '<='  # ties: either zombie targeting him
 # Home life.
-COA/domain/behaviors/cautious_smart/HomeLife.lua | return (hour - from) % 24 | '24' -> '25'  # both sides of each comparison shift alike; nights are shorter than a day
 COA/domain/behaviors/cautious_smart/HomeLife.lua | return l and l.rule and w.hour ~= nil and l.hours > 0 and l or nil | '>' -> '>='  # a broken rule's lateness is 0 only with a roll of 0, which keeps the rule
 COA/domain/behaviors/cautious_smart/HomeLife.lua | if #list > 0 then | '>' -> '>='  # an empty list's pick is nil: no target either way
 COA/domain/behaviors/cautious_smart/HomeLife.lua | local d = Geo.dist(b.x, b.y, w.child.x, w.child.y) + (b.z == math.floor(w.child.z) and 0 or 1000) | '0' -> '1'  # every bed on his floor gains the same

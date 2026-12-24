@@ -65,9 +65,11 @@ function HomeLife:hideAtHome(c, w, intent, st)
   return BT.RUNNING
 end
 
--- Hours since `from`, around the clock.
+-- Hours since `from`, around the clock. Not with %: in the game's Lua, -9 % 24
+-- is -9, not 15.
 local function since(hour, from)
-  return (hour - from) % 24
+  local hours = hour - from
+  return hours < 0 and hours + 24 or hours
 end
 
 -- Night: from bedtime to wake time. A bedtime rule he breaks (rolled once a

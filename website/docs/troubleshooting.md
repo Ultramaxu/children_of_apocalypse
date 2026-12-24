@@ -35,7 +35,8 @@ title: Troubleshooting
 
 ## For developers
 
-- Specs: `lua5.1 tests/run.lua`, `cd sidecar && uv run pytest`,
+- Specs: `lua5.1 tests/run.lua`, `tools/kahlua.sh` (the same on the game's own Lua),
+  `cd sidecar && uv run pytest`,
   `java/build.sh test`.
 - A Lua console into the running game: create `~/Zomboid/coa_dev_server`,
   restart the game, then `tools/pzlua 'return getPlayer():getX()'`.

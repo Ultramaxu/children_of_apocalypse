@@ -418,6 +418,7 @@ function ChildService:sayLine(key, vars)
   if not line then return end
   line = line:gsub("{(%w+)}", function(k)
     if vars and vars[k] ~= nil then return tostring(vars[k]) end
+    return "{" .. k .. "}" -- nil would do in Lua 5.1; the game's Lua then drops the braces
   end)
   self.body:say(line)
 end

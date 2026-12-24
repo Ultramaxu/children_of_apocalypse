@@ -3,6 +3,11 @@
 local Json = require "COA/lib/Json"
 local describe, it, eq, truthy, falsy = T.describe, T.it, T.eq, T.truthy, T.falsy
 
+-- Half a surrogate pair: UTF-8 bytes in Lua 5.1, one UTF-16 unit in the game's Lua.
+local UTF16 = #"\195\169" == 1
+local HIGH = UTF16 and string.char(0xD800) or "\237\160\128"
+local LOW = UTF16 and string.char(0xDC00) or "\237\176\128"
+
 describe("json: encode", function()
   it("scalars", function()
     eq(Json.encode(true), "true")
@@ -103,9 +108,9 @@ describe("json: edges", function()
   end)
 
   it("a lone or unpaired surrogate is kept as it is", function()
-    eq(Json.decode('"\\ud800x"'), "\237\160\128x", "lone")
-    eq(Json.decode('"\\ud800\\u0041"'), "\237\160\128A", "followed by another escape")
-    eq(Json.decode('"\\udc00"'), "\237\176\128", "a low one alone")
+    eq(Json.decode('"\\ud800x"'), HIGH .. "x", "lone")
+    eq(Json.decode('"\\ud800\\u0041"'), HIGH .. "A", "followed by another escape")
+    eq(Json.decode('"\\udc00"'), LOW, "a low one alone")
   end)
 
   it("says what is wrong, in words", function()
@@ -116,7 +121,7 @@ end)
 
 describe("json: what pairs with what", function()
   it("only a high surrogate pairs, and only with a low one", function()
-    eq(Json.decode('"\\u0041\\udc00"'), "A\237\176\128", "not a high one first")
-    eq(Json.decode('"\\uffff\\udc00"'), "\239\191\191\237\176\128", "past the high ones")
+    eq(Json.decode('"\\u0041\\udc00"'), "A" .. LOW, "not a high one first")
+    eq(Json.decode('"\\uffff\\udc00"'), "\239\191\191" .. LOW, "past the high ones")
   end)
 end)
