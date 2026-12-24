@@ -15,7 +15,7 @@ local function setup()
   p.snap = { now = 0, hours = 100, hour = 12, player = { x = 0.5, y = 0.5, z = 0, health = 100 }, zombies = {} }
   function p.child(x) p.snap.child = { x = x, y = 0.5, z = 0, walking = false, dead = false, health = 100, hurt = {} } end
   p.child(0.5)
-  local body = { exists = function() return p.present end, apply = function() end, say = function() end,
+  local body = { exists = function() return p.present end, waiting = function() return false end, apply = function() end, say = function() end,
                  release = function() p.present = false end, despawn = function() p.present = false end,
                  spawnNearPlayer = function() p.present = true; return true end }
   local store = setmetatable({}, { __index = function() return function() end end })

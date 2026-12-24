@@ -4,7 +4,7 @@
 -- and hope (fixed for now). Pure Lua. Which rules apply is up to the
 -- behaviour (rules.sightings, rules.damage, rules.hardship, rules.thunder:
 -- the last with numbers from its config); decay always. Dead bodies do not
--- raise it: the mind hears of them (senses/BodiesNear, and the status).
+-- raise it.
 
 COA = COA or {}
 COA.Domain = COA.Domain or {}

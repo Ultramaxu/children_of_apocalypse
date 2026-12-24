@@ -14,6 +14,11 @@ side of the screen; reopen it from the child panel). While he thinks he shows
 With the sidecar off he cannot understand you: he answers with a line like
 "Huh?".
 
+**At home** he leaves what he is doing, comes to you and stays beside you while
+you talk. After 30 seconds without a word from either of you he goes back to it.
+If you ask him for something, he goes and does it at once. See
+[home life](home-life.md#when-you-talk-to-him).
+
 ## What he can do because you said so
 
 He answers by calling tools, never with text the game has to guess at. You
@@ -31,6 +36,8 @@ just talk; these are what your words can turn into:
 | "No TV after 10 pm." / "Bed by nine." | **agree to a house rule**, or argue, or refuse. See [house rules](home-life.md#house-rules). |
 | "You can watch TV tonight." | **drop a house rule**. |
 | "Eat something." / "Have a drink." | **eat** or **drink** some of what he carries. See [feeding](feeding.md). |
+| "I'm looking for a hammer." / "Any food in here?" | **look for it** in the building, and tell you where it is. See [looking for things](home-life.md#looking-for-things). |
+| "Put on some TV." / "Turn that off." / "Go read something." | **do something at home**. See [home life](home-life.md#doing-what-you-ask-or-what-he-wants). |
 | "Can you bandage my hand?" | **treat** a wound of yours. See [first aid](first-aid.md). |
 
 He may **refuse or argue**, in character. How readily he goes along depends on
@@ -41,7 +48,9 @@ his [willingness](home-life.md#obedience).
 Each line you say goes with the game's state, which he lets colour what he
 says without reciting it: the time, his orders, how scared he is, his health,
 food and water, whether he is outside, zombies near, how far you are, his
-home, areas to avoid and the places he knows, what he is doing at home, the
+home, areas to avoid and the places he knows, what he is doing at home and what
+else there is to do (the TV channels with something on too), what he just heard
+on a TV or a radio, what he is looking for, the
 house rules (and the ones he broke unseen), what he wears and carries, his
 wounds and those he sees on you, and the bandages you both have.
 

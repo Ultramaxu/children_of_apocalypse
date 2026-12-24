@@ -4,7 +4,7 @@
 -- branch does is in its part (cautious_smart/), mixed into this behaviour:
 --   Reflexes    danger whatever the orders: fleeing, hurt-flight, running home
 --   Following   the player's lead on crouching, windows, fight episodes
---   Staying     stay and hide away from home: hiding spots, activities
+--   Staying     stay and hide away from home: hiding spots, activities, sleep
 --   HomeLife    staying at home: activities, sleep, hiding in the house
 --   Obedience   keeping house rules, being caught, secrets
 --
@@ -14,6 +14,7 @@
 --   ├─ fight while following? → fightTree           (Following)
 --   ├─ a zombie close?        → flee                (Reflexes)
 --   ├─ first aid              → careNode            (Base: behaviors/Care)
+--   ├─ looking for something? → searchNode          (Base: behaviors/Search)
 --   └─ orders (Base:ordersNode)
 --      ├─ stay → at home?  → homeLifeTree           (HomeLife)
 --      │         otherwise → stay                   (Staying)
@@ -80,18 +81,28 @@ local CautiousSmart = Base:extend({
       { name = "idle", weight = 0.4 },
       { name = "sit", weight = 0.2 },
     },
+    roughSleepAt = 85,        -- told to stay out at night, this tired (0..100) he falls asleep there
     -- Home life
-    wakeHour = 7,             -- up at this hour of the day...
-    bedtimeHour = 21,         -- ...in bed from this one (a house rule may say otherwise)
+    bedtimeHour = 21,         -- in bed from this hour of the day (a house rule may say otherwise) to wakeHour
+    napAt = 75,               -- this tired, he goes to bed at any hour...
+    napUntil = 40,            -- ...and sleeps until he is down to this
     lateMaxMinutes = 60,      -- breaking a bedtime rule, he stays up at most this much longer
     homeActivityMinMs = 60000,  -- an activity at home lasts from this...
     homeActivityMaxMs = 180000, -- ...to this
+    chosenMinMs = 180000,     -- one his mind chose, or the player asked for: from this...
+    chosenMaxMs = 360000,     -- ...to this
+    talkHoldMs = 30000,       -- talked to, he stays beside the player until nobody has spoken for this long
+    seePlayerTiles = 15,      -- to see the player, or talk with them, he goes out to this far from the house
+    freeTimeEveryHours = 2,   -- he asks his mind what to do at most this often (game hours)
+    tvZapMs = 20000,          -- watching TV with nothing on: he looks for another channel this often
+    tvSeatTiles = 6,          -- ...from a seat at most this far from it, else from the ground
     homeActivities = {        -- odds of each activity at home (by day)
       { name = "roam", weight = 0.25 },
       { name = "window", weight = 0.2 },
       { name = "sit", weight = 0.2 },
       { name = "read", weight = 0.2 },
       { name = "tv", weight = 0.15 },
+      { name = "see_player", weight = 0.2 }, -- what is the player up to?
     },
     preferBoost = 3,          -- an activity a house rule favours: odds times this
     obedience = 0.85,         -- chance he keeps a house rule, each time it matters...
@@ -127,6 +138,7 @@ function CautiousSmart:buildTree()
         function(c, w, intent) me:flee(c, w, intent); return BT.RUNNING end,
         function(c) me:fleeOver(c) end)),
     self:careNode(),
+    self:searchNode(),
     self:ordersNode(),
   })
 end
@@ -148,18 +160,24 @@ end
 -- With zombies on him he keeps quiet, however low his alert still is; and
 -- asleep he says nothing.
 function CautiousSmart:tone(c, w)
-  if c.fight or c.fleeing or c.flight or c.homeActivity == "sleep" then return nil end
+  if c.fight or c.fleeing or c.flight or c.homeActivity == "sleep" or c.sleeping then return nil end
   return Base.tone(self, c, w)
 end
 
--- Sightings, damage and thunder raise his alert, and hardship wears him down.
--- Dead bodies do not: the mind hears of them (bodies_near, and the status).
-CautiousSmart.MOOD_RULES = { sightings = true, damage = true, hardship = true, thunder = true }
+-- Sightings, damage and thunder raise his alert, hardship wears him down, and
+-- being up tires him.
+-- Dead bodies do not: they are nothing to him (the mind has their number, in the status).
+CautiousSmart.MOOD_RULES = { sightings = true, damage = true, hardship = true, thunder = true, tires = true }
 
 function CautiousSmart:onOrder(c, o)
   Base.onOrder(self, c, o)
   c.fleeing = nil         -- { repathAt } while he runs from a zombie
-  c.activity = nil        -- staying: "wander" | "idle" | "sit"
+  c.wish = nil            -- at home: what his mind chose to do (Child:wishFor)
+  c.out = nil             -- at home: he went out to the player, and is to come back in
+  c.paused = nil          -- at home: what he was doing before a talk (HomeLife:converse)
+  c.activity = nil        -- staying: "wander" | "idle" | "sit" | "sleep"
+  c.sleptRough = nil      -- staying: he fell asleep there tonight
+  c.napping = nil         -- at home: too tired to stay up, until he is rested
   c.nextActivityAt = nil
   c.pathCheck = nil       -- staying: the move whose path must stay inside the radius
   c.slip = nil            -- the latest crouch roll, while panicked
@@ -171,6 +189,8 @@ end
 -- zombie within reach starts a fight episode.
 function CautiousSmart:beforeTree(c, w)
   c.homeActivity = nil -- home life sets it, each tick it runs
+  c.homePosture, c.posturedAs = nil, c.homePosture -- now, and in the last tick
+  c.homeOn, c.posturedOn = nil, c.homeOn
   if c.ord.kind == "follow" and not c.fight and self:closeZombie(c, w) then
     c.fight = { startedAt = w.now, most = 0 }
   end
@@ -194,11 +214,11 @@ function CautiousSmart:onAbort(c, kind)
 end
 
 -- Following: the player's lead (Following). Staying: hiding, crouched, or
--- sitting as an activity (Staying). At home, home life sets his posture itself.
+-- sitting or sleeping as an activity (Staying). At home, home life sets his posture itself.
 function CautiousSmart:posture(c, w)
   local kind = c.ord.kind
   if kind == "follow" then return self:followLead(c, w) end
-  if kind == "stay" then return c.activity == "sit" and "sit" or "crouch" end
+  if kind == "stay" then return (c.activity == "sit" or c.activity == "sleep") and c.activity or "crouch" end
   return Base.posture(self, c, w)
 end
 

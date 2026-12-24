@@ -11,7 +11,7 @@
 -- catch up, getting unstuck, climbing through a window.
 --
 -- Each tick runs the behaviour's tree (COA/domain/bt/BT.lua). The basic tree:
---   priority { care (behaviors/Care), orders: switch on the kind of orders -> follow | stay | sit | hide | goto }
+--   priority { care (behaviors/Care), search (behaviors/Search), orders: switch on the kind of orders -> follow | stay | sit | hide | goto }
 -- A template extends it and overrides only what it changes:
 --   local Mine = Base:extend({ name = "mine", config = { ... } })
 --   function Mine:buildTree() ... end       -- e.g. a danger branch above the orders
@@ -25,11 +25,14 @@
 
 require "COA/domain/Geo"
 require "COA/domain/Mood"
+require "COA/domain/Tiredness"
 require "COA/domain/Lines"
 require "COA/domain/bt/BT"
 require "COA/domain/behaviors/Care"
+require "COA/domain/behaviors/Search"
 local Geo = COA.Domain.Geo
 local Mood = COA.Domain.Mood
+local Tiredness = COA.Domain.Tiredness
 local Lines = COA.Domain.Lines
 local BT = COA.Domain.BT
 
@@ -37,6 +40,7 @@ COA.Domain.Behaviors = COA.Domain.Behaviors or {}
 
 local Base = { name = "basic" }
 for k, v in pairs(COA.Domain.Behaviors.Care) do Base[k] = v end -- first aid
+for k, v in pairs(COA.Domain.Behaviors.Search) do Base[k] = v end -- looking for something
 
 Base.config = {
   followStart = 3,     -- tiles: start walking after the player beyond this
@@ -64,12 +68,17 @@ Base.config = {
   treatTries = 3,           -- ...at most this many times, when it is cut short (the player left)...
   treatSettleMs = 1500,     -- ...which he knows this long after his hands stopped...
   treatGiveUpMs = 30000,    -- ...and gives up when he is not there by then
+  -- Looking for something in the house (COA/domain/behaviors/Search)
+  searchLookMs = 2500,      -- he looks into each container this long
   -- Events that wake the mind (COA/domain/Wakeups)
   manyZombies = 10,         -- more zombies than this...
   manyZombiesRange = 20,    -- ...within this many tiles of him...
   manyZombiesRearm = 5,     -- ...and again only once they are down to this
   hurtMinDrop = 5,          -- health lost (of 100) that counts as hurt...
   hurtCooldownMs = 60000,   -- ...told at most this often (the player and he, each)
+  noiseVolume = 0.7,        -- asleep, a TV or a radio this loud (0..1) within hearBroadcastTiles wakes him...
+  noiseAgainMs = 300000,    -- ...at most this often...
+  hurtWakesTiles = 15,      -- ...and so does the player, hurt this close
   absenceTiles = 40,        -- the player farther than this...
   absenceHours = 2,         -- ...for this many game hours is a long time away...
   backTiles = 10,           -- ...until they are this close again
@@ -93,10 +102,18 @@ Base.config = {
   thunderMemoryMs = 20000,  -- a clap of thunder is worth a remark this long
   coldBelow = 3,            -- degrees C where he is: cold
   weatherAgainHours = 6,    -- thunder, rain or cold is news again after this many game hours without
-  tiredFromHour = 22,       -- still up from this hour of the day...
-  tiredToHour = 5,          -- ...to this one, he is tired
+  -- How tired he is, 0..100, where the template's MOOD_RULES have it (COA/domain/Tiredness)
+  wakeHour = 7,             -- up at this hour of the day
+  tiredPerHour = 5,         -- each game hour awake tires him this much...
+  restPerHourBed = 8,       -- ...and each one asleep takes this much off, in a bed...
+  restPerHourGround = 5,    -- ...or on the ground
+  tiredAt = 70,             -- from this on he says he is tired
   needAgainHours = 4,       -- hungry, thirsty or tired still: said again after this many game hours
   musingEveryHours = 3,     -- a thought of his own crosses his mind this often (game hours)
+  hearBroadcastTiles = 8,   -- he follows what a TV or a radio says from this close...
+  broadcastLines = 5,       -- ...and may remark on it every this many lines
+  broadcastKeepLines = 8,   -- the last lines he heard, kept for the mind...
+  broadcastKeepMs = 180000, -- ...this long
   -- What raises his alert, where the template's MOOD_RULES have it (COA/domain/Mood)
   thunderAlert = 6,         -- a clap of thunder: this much...
   thunderAlertMax = 45,     -- ...up to this
@@ -113,12 +130,12 @@ Base.config = {
                      chance = { calm = 0.9, uneasy = 0.7 } },
     own_needs = { quietMs = 5000, cooldownMs = 90000, keepMs = 600000,
                   chance = { calm = 1, uneasy = 0.8 } },
-    bodies_near = { quietMs = 2000, cooldownMs = 90000, keepMs = 120000,
-                    chance = { calm = 0.8, uneasy = 0.8, scared = 0.4 } },
     weather = { minor = true, quietMs = 1500, cooldownMs = 90000, keepMs = 60000,
                 chance = { calm = 0.5, uneasy = 0.6, scared = 0.3 } },
     musing = { minor = true, quietMs = 5000, cooldownMs = 90000, keepMs = 600000,
                chance = { calm = 0.7 } },
+    heard_broadcast = { minor = true, quietMs = 0, cooldownMs = 90000, keepMs = 60000,
+                        chance = { calm = 0.6, uneasy = 0.4 } },
     belongings = { quietMs = 3000, cooldownMs = 0, keepMs = 300000,
                    chance = { calm = 1, uneasy = 1 } },
     player_armed = { minor = true, quietMs = 2000, cooldownMs = 90000, keepMs = 60000,
@@ -146,10 +163,17 @@ Base.LINES = {
   fightOver_first = { "Did you... kill them all?", "Whoa. You got them." }, -- ...the player cleared them out
   fightOver_again = { "You're clearing them out again?", "Again? Did you get them all?" },
   fightOver_used_to_it = { "Clearing them out again. Okay.", "Oh, you're at it again. How many this time?" },
+  tooLoud = { "It's too loud! I was sleeping.", "Can you turn that down? I can't sleep." }, -- a TV or a radio woke him
   noFood = { "I don't have anything to eat.", "There's nothing to eat." },
   noDrink = { "I don't have anything to drink.", "I've got nothing to drink." },
   rotten = { "Ew, it's gone bad.", "I'm not eating that, it's rotten." },
   caught = { "I wasn't doing anything!", "Uh... it's not what it looks like.", "Just five more minutes?" },
+  nothingOn = { "There's nothing on.", "Every channel is boring.", "Ugh. Nothing on TV." },
+  -- He looked for something for the player, and no mind to tell it ({item}, {container})
+  searchOver_found = { "Found it! {item}, in the {container}.", "There's {item} in the {container}!" },
+  searchOver_not_found = { "I looked everywhere. It's not here.", "I can't find any." },
+  searchOver_not_inside = { "Look where? There's nothing here.", "Where am I supposed to look?" },
+  searchOver_scared = { "I don't want to go looking now!", "No! What if there's one in there?" },
   -- What he notices, by tone, when no mind answers (COA/domain/Senses)
   playerArmed_calm = { "Whoa. Where'd you get that?", "Do you know how to use that?", "{weapon}. Cool." },
   playerArmed_uneasy = { "Are we going to need that?", "Is something out there?" },
@@ -174,10 +198,11 @@ Base.LINES = {
   ownNeeds_hungry_calm = { "I'm hungry.", "Is there anything to eat?" },
   ownNeeds_hungry_uneasy = { "My tummy hurts. I'm hungry.", "When do we eat?" },
   ownNeeds_tired_calm = { "I'm tired.", "Can we sleep soon?" },
-  ownNeeds_tired_uneasy = { "Can we stop somewhere? I'm tired.", "It's so late..." },
-  bodiesNear_calm = { "Is he... dead?", "Eww. A dead one." },
-  bodiesNear_uneasy = { "Can we go? I don't like it here.", "Don't make me look." },
-  bodiesNear_scared = { "I don't want to be here.", "Are they really dead?" },
+  ownNeeds_tired_uneasy = { "Can we stop somewhere? I'm tired.", "I can't keep my eyes open..." },
+  heardBroadcast_tv_calm = { "I like this one.", "Is this a rerun?" },
+  heardBroadcast_tv_uneasy = { "Can they hear the TV from outside?", "Maybe turn it down a little." },
+  heardBroadcast_radio_calm = { "Who's that talking?", "Do you think they can hear us too?" },
+  heardBroadcast_radio_uneasy = { "Turn it down, they'll hear.", "I don't like how they sound." },
   weather_thunder_calm = { "I don't like thunder.", "Did you hear that?" },
   weather_thunder_uneasy = { "That was close...", "I hate thunder." },
   weather_thunder_scared = { "Make it stop!", "Can we go inside? Please?" },
@@ -238,6 +263,7 @@ function Base:onOrder(c, o)
   c.climbing = nil      -- the window he is climbing through after the player
   c.avoidedWindow = nil -- the window climb he decided against
   if o.kind ~= "follow" and o.kind ~= "stay" then c.treating = nil end -- he is to go elsewhere
+  c.searching = nil
 end
 
 -- How panicked he is, for decisions: his own alert or the game's panic,
@@ -263,11 +289,13 @@ end
 -- (e.g. injuries). The basic child does not.
 function Base:beforeTree(c, w) end
 
--- Which mood rules apply. The basic child: none rise his alert (it only decays).
-Base.MOOD_RULES = { sightings = false, damage = false, hardship = false, thunder = false }
+-- Which mood rules apply. The basic child: none rise his alert (it only decays),
+-- and he does not tire (he never sleeps).
+Base.MOOD_RULES = { sightings = false, damage = false, hardship = false, thunder = false, tires = false }
 
 function Base:updateMood(c, w)
   Mood.update(c.moodData, w, self.MOOD_RULES, c.cfg)
+  if self.MOOD_RULES.tires then Tiredness.update(c.tired, w, c.sleeping, c.cfg) end
 end
 
 -- The orders a behaviour handles, each by the method of the same name.
@@ -285,9 +313,9 @@ function Base:tree()
   return t
 end
 
--- The basic child has no reflexes: just first aid and his orders.
+-- The basic child has no reflexes: just first aid, errands and his orders.
 function Base:buildTree()
-  return BT.priority(self.name, { self:careNode(), self:ordersNode() })
+  return BT.priority(self.name, { self:careNode(), self:searchNode(), self:ordersNode() })
 end
 
 -- One action per kind of orders, switched on the child's current orders.
@@ -330,6 +358,7 @@ function Base:decide(c, w)
   BT.run(self:tree(), c, w, intent)
   if not intent.posture then intent.posture = self:posture(c, w) end
   if intent.posture ~= "sit" and intent.posture ~= "sleep" then c.stance = intent.posture else c.stance = "stand" end
+  c.sleeping = intent.posture == "sleep" and (intent.on and intent.on.kind or "ground") or nil -- what he sleeps on
   self:needs(c, w, intent)
   return intent
 end

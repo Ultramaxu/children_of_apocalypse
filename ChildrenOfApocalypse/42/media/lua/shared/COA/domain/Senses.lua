@@ -3,8 +3,8 @@
 --
 -- A sense (COA/domain/senses/*) tells what is different from what he last took
 -- in: the player armed, dressed otherwise, bleeding, bloody or drunk; his own
--- things and needs; first aid, given or had; the weather, bodies about;
--- or a thought of his own. Whether
+-- things and needs; first aid, given or had; the weather; what is on the
+-- TV or the radio; or a thought of his own. Dead bodies are nothing to him. Whether
 -- he says something about it, and how, is up to his alert: his behaviour turns
 -- it into a tone (Base:tone: "calm" | "uneasy" | "scared" | "panicked", or nil:
 -- busy, not now), and his config has the rest, for each sense:
@@ -40,9 +40,9 @@ require "COA/domain/senses/PlayerBloody"
 require "COA/domain/senses/BelongingsChanged"
 require "COA/domain/senses/PlayerDrunk"
 require "COA/domain/senses/OwnNeeds"
-require "COA/domain/senses/BodiesNear"
 require "COA/domain/senses/PlayerArmed"
 require "COA/domain/senses/PlayerOutfit"
+require "COA/domain/senses/Broadcast"
 require "COA/domain/senses/Weather"
 require "COA/domain/senses/Musing"
 local Sight = COA.Domain.Sight
@@ -52,8 +52,8 @@ local Senses = {}
 
 -- In order: the first with something to say goes first, the minor ones last.
 Senses.LIST = {
-  All.TreatedPlayer, All.WasTreated, All.PlayerWounded, All.PlayerBloody, All.BelongingsChanged, All.PlayerDrunk, All.OwnNeeds, All.BodiesNear,
-  All.PlayerArmed, All.PlayerOutfit, All.Weather, All.Musing,
+  All.TreatedPlayer, All.WasTreated, All.PlayerWounded, All.PlayerBloody, All.BelongingsChanged, All.PlayerDrunk, All.OwnNeeds,
+  All.PlayerArmed, All.PlayerOutfit, All.Broadcast, All.Weather, All.Musing,
 }
 
 local NO_REACTION = { quietMs = 0, keepMs = 0, chance = {} }
@@ -144,6 +144,11 @@ end
 -- How treating the player went (COA/domain/senses/TreatedPlayer): { outcome, where? }.
 function Senses.treated(s, data)
   s.of.treated_player.seen.news = data
+end
+
+-- What he heard lately on a TV or a radio: { source, channel, lines }, or nil.
+function Senses.heard(s, now, cfg)
+  return All.Broadcast.lately(s.of.heard_broadcast.seen, now, cfg)
 end
 
 -- How the player looked when he last saw them: { wearing = names, holding =

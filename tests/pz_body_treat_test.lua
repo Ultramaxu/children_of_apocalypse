@@ -21,7 +21,7 @@ local function treating(from, fn)
     getInventory = function() return { contains = function(_, what) return g.holds and what == g.item end } end,
   }
   local globals = {
-    getPlayer = function() return player end,
+    getSpecificPlayer = function() return player end,
     ISTimedActionQueue = { clear = function() g.cleared = g.cleared + 1 end, add = function(a) g.queued[#g.queued + 1] = a end },
     ISApplyBandage = {
       new = function(class, doctor, patient, what, part, on)

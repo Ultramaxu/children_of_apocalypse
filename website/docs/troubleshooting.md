@@ -20,6 +20,8 @@ title: Troubleshooting
 | A box: "... is not fully running" | The same as above: the Java half did not load. |
 | A box: "Theo couldn't be loaded" (or Maya) | The game could not rebuild your child from the save. They stay in the save, and it tries again at each load. Look for `rebuilding an NPC failed` in console.txt, and don't spawn a new child meanwhile: you would end up with both. |
 | A box: "The file with your child in this save can't be read" | `coa_npcs.json` in the save folder is damaged, or from a newer version of the mod (then update the mod); console.txt says where it does not fit (`reading NPCs failed`). It is left alone, and no child is saved in that game. |
+| The child is stuck, or you can't find him | **Bring here** on the child panel. |
+| Red text: "... couldn't be brought here" | Look for `[COA-Java]` and `[COA-Child]` in console.txt. He is still where he was, or waits in the save. |
 | Red text: "... couldn't be saved" | Look for `[COA-Java]` in console.txt. The last good copy of your child stays in the save. |
 | Red text: "...'s mind and the mod don't match" | The mod and the sidecar are of different versions. Update both, build the jar again (`java/build.sh`), and restart the game and the sidecar. console.txt says what did not fit. |
 | Red text: "Something went wrong in ...'s mind" | The sidecar failed on something the game told it, skipped it and went on. The sidecar's window says where (`could not take ...`). |
@@ -35,7 +37,8 @@ title: Troubleshooting
 
 ## For developers
 
-- Specs: `lua5.1 tests/run.lua`, `cd sidecar && uv run pytest`,
+- Specs: `lua5.1 tests/run.lua`, `tools/kahlua.sh` (the same on the game's own Lua),
+  `cd sidecar && uv run pytest`,
   `java/build.sh test`.
 - A Lua console into the running game: create `~/Zomboid/coa_dev_server`,
   restart the game, then `tools/pzlua 'return getPlayer():getX()'`.

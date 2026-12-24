@@ -32,7 +32,7 @@ end
 Events.OnMouseDown.Add(function(x, y)
   if not L.picking then return end
   stop()
-  local p = getPlayer()
+  local p = getSpecificPlayer(0)
   if not p then return end
   local z = math.floor(p:getZ())
   local wx, wy = screenToIsoX(0, x, y, z), screenToIsoY(0, x, y, z)

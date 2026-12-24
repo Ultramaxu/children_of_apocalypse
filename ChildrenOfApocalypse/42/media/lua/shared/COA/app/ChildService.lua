@@ -8,6 +8,8 @@
 --          homeLayout(home) -> layout | nil    (optional) his home's rooms, windows,
 --                                              seats, beds and TVs (Child.lua)
 --   body:  exists(), spawnNearPlayer(sex) -> bool, adoptLoaded(sex) -> bool, despawn(),
+--          waiting() -> bool (kept, out of the world: the player is far), gone() -> bool
+--          (no body of his left anywhere), bringNearPlayer() -> bool (then adoptLoaded),
 --          release() (he died: let go of the body), apply(intent), say(text)
 --   store: loadOrders() -> orders | nil, saveOrders(orders),
 --          loadMood() -> mood | nil, saveMood(mood | nil),
@@ -17,25 +19,33 @@
 --   events: emit(type, data)  (optional) what happens to him, for the mind:
 --           child_spawned { child_sex }, child_despawned, child_died, orders_changed,
 --           entered_avoid_area { name }, and the wakeups (COA/domain/Wakeups:
---           zombies_many, player_hurt, child_hurt, player_bitten, player_back; sent only
+--           zombies_many, player_hurt, child_hurt, player_bitten, player_back, woken; sent only
 --           while a mind is online), broke_rule { id, rule, activity, caught }
 --           (seen breaking a house rule; with no mind online he says a line),
 --           what he notices, when his alert lets him remark on it, each with
 --           the tone (COA/domain/Senses), and minor if it is small talk:
 --           treated_player { outcome, where? }, was_treated { where },
 --           player_wounded { where }, player_bloody { amount }, player_drunk { level },
---           own_needs { need }, bodies_near { count }, weather { what }, musing { about },
+--           own_needs { need }, weather { what }, musing { about },
 --           player_armed { weapon, kind }, player_outfit { put_on?, took_off? }
 --           (with no mind online he says a line), belongings { given?, taken?, put_on?, took_off? }
 --           (what the player gave him, took, put on him or took off him),
+--           heard_broadcast { source, channel, lines } (a TV or a radio),
+--           free_time {} (at home, with nothing to do: his mind may choose),
+--           search_over { what, outcome, looked, items?, container?, room? }
+--           (he looked for something; with no mind online he says how it went),
 --           encounter_over { seconds, zombies, kills?, times?, habit? } (safe
 --           again after zombies, and what the player did of it, COA/domain/Clearing;
 --           with no mind online he may remark on it himself)
 --   mind:  online() -> bool  (optional) is a mind there to react? If not, he
 --          reacts with a line of his own
+--   house: spots() -> { spot, ... } | nil, lookIn(id) -> { item, ... }  (optional)
+--          the containers of the building he is in (nil: he is in none), and
+--          what is in one he opens (Child.lua: house, looked)
 --   log:   function(message)
 
 require "COA/domain/Child"
+require "COA/domain/Asleep"
 require "COA/domain/Lines"
 require "COA/domain/Places"
 require "COA/domain/Wakeups"
@@ -44,6 +54,7 @@ require "COA/domain/ChildBody"
 require "COA/domain/Senses"
 require "COA/domain/Sight"
 require "COA/domain/FirstAid"
+local Asleep = COA.Domain.Asleep
 local Child = COA.Domain.Child -- by global: PZ's require may not return the module
 local Lines = COA.Domain.Lines
 local ChildBody = COA.Domain.ChildBody
@@ -73,6 +84,7 @@ function ChildService.new(ports, opts)
   s.world, s.body, s.store = ports.world, ports.body, ports.store
   s.log = ports.log or function() end
   s.events = ports.events or { emit = function() end }
+  s.house = ports.house or { spots = function() return nil end }
   s.mind = ports.mind or { online = function() return false end }
   s.template, s.random = opts.template, opts.random
   s.child = s:newChild()
@@ -88,6 +100,7 @@ function ChildService:startAfresh()
   self.wakeups = Wakeups.new()
   self.senses = Senses.new()
   self.lastSnap = nil     -- the latest world snapshot
+  self.looked = nil       -- what he saw in the container he opened last tick
   self.secretList = {}    -- rules he broke unseen (this game session), for the mind
 end
 
@@ -173,9 +186,42 @@ function ChildService:treatPlayer(opts)
   if self.body:exists() then self.child:treatPlayer(opts) end
 end
 
+-- Look for something in the building he is in (Child:lookFor).
+function ChildService:lookFor(o)
+  if self.body:exists() then self.child:lookFor(o) end
+end
+
+-- What he is looking for, for the mind (Child:searchState), or nil.
+function ChildService:searchState() return self.child:searchState() end
+
+-- Do something at home, now: o = { activity, room?, channel?, volume? } (Child:wishFor).
+-- Returns true, or nil and why not.
+function ChildService:doAtHome(o)
+  if not self.body:exists() then return nil, "there is no child" end
+  if not HouseRules.CHOICES[o.activity] then return nil, "unknown activity: " .. tostring(o.activity) end
+  if not self:homeChoices() then return nil, "he is not in his home" end
+  local talk = self.child.talk -- it came up in this one (Child:wishFor): these orders do not end it
+  if self.child:orders().kind ~= "stay" then self:order({ kind = "stay" }) end
+  self.child.talk = talk
+  self.child:wishFor({ name = o.activity, room = o.room, channel = o.channel, volume = o.volume })
+  return true
+end
+
+-- What there is to do for him at home, for the mind (Child:homeChoices), or nil.
+function ChildService:homeChoices()
+  return self.lastSnap and self.child:homeChoices(self.lastSnap) or nil
+end
+
+-- What he heard lately on a TV or a radio, for the mind (Senses.heard), or nil.
+function ChildService:heard()
+  return self.lastSnap and Senses.heard(self.senses, self.lastSnap.now, self.child.cfg) or nil
+end
+
 -- The player said something to him.
 function ChildService:playerTalked()
-  if self.lastSnap then Senses.talked(self.senses, self.lastSnap.now) end
+  if not self.lastSnap then return end
+  Senses.talked(self.senses, self.lastSnap.now)
+  self.child:talkedTo(self.lastSnap.now)
 end
 
 -- Wounds and bandages, for the mind (FirstAid.forMind); nil before his first tick.
@@ -255,6 +301,17 @@ function ChildService:passNews(snap)
       elseif n.data.remark then
         self:sayLine(n.data.habit and "fightOver_" .. n.data.habit or "fightOver")
       end
+    elseif n.type == "search_over" then
+      if self.mind.online() then
+        self.events:emit("search_over", n.data)
+      else
+        self:sayLine("searchOver_" .. n.data.outcome, { item = n.data.items and n.data.items[1], container = n.data.container })
+      end
+    elseif n.type == "free_time" then
+      if self.mind.online() then
+        self.events:emit("free_time", { minor = true })
+        Senses.spoke(self.senses, snap.now, true)
+      end
     elseif n.type == "rule_secret" then
       table.insert(self.secretList, { rule = n.data.rule, activity = n.data.activity, hour = snap.hour })
       while #self.secretList > ChildService.MAX_SECRETS do table.remove(self.secretList, 1) end
@@ -279,6 +336,7 @@ function ChildService:checkAreas(snap)
 end
 
 -- Anything worth a thought? Tell the mind, or, with none online, say a line.
+-- Asleep, it wakes him.
 function ChildService:checkWakeups(snap)
   for _, e in ipairs(Wakeups.check(self.wakeups, snap, self.child.cfg)) do
     if self.mind.online() then
@@ -287,7 +345,9 @@ function ChildService:checkWakeups(snap)
       self:sayLine(Wakeups.LINES[e.type])
     end
     Senses.spoke(self.senses, snap.now)
+    if snap.child.asleep then self.child:wake(snap.now) end
   end
+  snap.child.asleep = self.child:asleep(snap.now)
 end
 
 -- Another personality for the child, keeping his orders (a stay point too)
@@ -307,6 +367,10 @@ function ChildService:mood()
   return self.child:mood()
 end
 
+-- How tired he is, 0..100, or nil (Child:tiredness), and whether he is asleep.
+function ChildService:tiredness() return self.child:tiredness() end
+function ChildService:asleep() return self.child.sleeping ~= nil end
+
 function ChildService:saveOrders()
   local o = self.child:orders()
   self.store:saveOrders(o)
@@ -324,7 +388,7 @@ end
 
 -- sex: "boy" | "girl", a son or a daughter (else the default).
 function ChildService:spawn(sex)
-  if self.body:exists() then self.log("already here"); return end
+  if self.body:exists() or self.body:waiting() then self.log("already here, or waiting"); return end
   sex = ChildBody.sexOr(sex)
   if not self.body:spawnNearPlayer(sex) then return end
   self.store:saveSex(sex)
@@ -340,6 +404,22 @@ function ChildService:adoptLoaded()
   self.savedOrders = self.child:orders()
   self.log("back from the save, orders " .. tostring(self.savedOrders.kind))
   return true
+end
+
+-- Next to the player, from wherever he is, and he follows. Returns "here"; "new":
+-- his body was lost, this is a new one for the same child (nothing of what he
+-- carried); "none": there is no child; "failed".
+function ChildService:bring()
+  if self.body:bringNearPlayer() and self:adoptLoaded() then
+    self:order({ kind = "follow" })
+    return "here"
+  end
+  local orders = self.store:loadOrders() -- none once he died or was sent away (forget)
+  if not orders or orders.kind == "none" then return "none" end
+  if not self.body:gone() or not self.body:spawnNearPlayer(ChildBody.sexOr(self.store:loadSex())) then return "failed" end
+  self.child = self:newChild(orders, self.store:loadMood())
+  self:order({ kind = "follow" })
+  return "new"
 end
 
 function ChildService:despawn()
@@ -359,6 +439,7 @@ end
 function ChildService:say(text)
   if not self.body:exists() then return end
   self.body:say(text)
+  if self.lastSnap then self.child:talkGoesOn(self.lastSnap.now) end
 end
 
 -- A line for a moment (COA/domain/Lines), from his template's dictionary;
@@ -369,6 +450,7 @@ function ChildService:sayLine(key, vars)
   if not line then return end
   line = line:gsub("{(%w+)}", function(k)
     if vars and vars[k] ~= nil then return tostring(vars[k]) end
+    return "{" .. k .. "}" -- nil would do in Lua 5.1; the game's Lua then drops the braces
   end)
   self.body:say(line)
 end
@@ -392,13 +474,23 @@ function ChildService:tick()
   snap.houseRules = self:houseRules()
   local home = snap.places.home
   snap.home = home and self.world.homeLayout and self.world:homeLayout(home) or nil
+  if self.child.searching and not self.child.searching.spots then
+    local spots = self.house:spots()
+    snap.house = spots and { spots = spots } or nil
+  end
+  snap.child.tired = self.child:tiredness()
+  snap.looked, self.looked = self.looked, nil
   self.lastSnap = snap
   self:checkAreas(snap)
+  snap.child.asleep = self.child:asleep(snap.now)
   self:checkWakeups(snap)
+  if snap.child.asleep then Asleep.shut(snap) end
   self:checkSenses(snap)
   self.lastIntent = self.child:decide(snap)
   self:passNews(snap)
   self.body:apply(self.lastIntent)
+  local id = self.lastIntent.look
+  if id then self.looked = { id = id, items = self.house:lookIn(id) } end
   local now = self.child:orders()
   if not self.savedOrders or not sameOrders(now, self.savedOrders) then self:saveOrders() end
   self.store:saveMood(self.child:moodState())

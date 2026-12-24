@@ -310,7 +310,7 @@ describe("mood: bodies in sight (cautious_smart)", function()
     return c:mood().alert
   end
 
-  it("new ones do not raise his alert (the mind hears of them: bodies_near)", function()
+  it("new ones do not raise his alert (nor does he remark on them)", function()
     local c = child()
     near(look(c, 0, ""), 0)
     near(look(c, 1, "ab"), 0)

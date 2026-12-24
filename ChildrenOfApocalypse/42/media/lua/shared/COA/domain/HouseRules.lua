@@ -22,7 +22,10 @@ local HouseRules = {}
 
 -- What he does at home (COA/domain/behaviors/CautiousSmart home life), and
 -- what a rule may name.
-HouseRules.ACTIVITIES = { roam = true, window = true, sit = true, read = true, tv = true, harmonica = true }
+HouseRules.ACTIVITIES = { roam = true, window = true, sit = true, read = true, tv = true, see_player = true, harmonica = true }
+-- What his mind may choose for him to do at home (Child:wishFor).
+HouseRules.CHOICES = { roam = true, window = true, sit = true, read = true, tv = true, tv_off = true, sleep = true,
+                       see_player = true }
 HouseRules.KINDS = { forbid = true, prefer = true, bedtime = true }
 HouseRules.MAX = 30
 

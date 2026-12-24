@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<animNode>
+	<m_Name>COA_sit_asleep</m_Name>
+	<m_Priority>8</m_Priority>
+	<m_AnimName>Bob_SitGround_SleepIdle</m_AnimName>
+	<m_DeferredBoneName></m_DeferredBoneName>
+	<m_BlendTime>0.50</m_BlendTime>
+	<m_SpeedScale>0.50</m_SpeedScale>
+	<m_SyncTrackingEnabled>false</m_SyncTrackingEnabled>
+	<m_Conditions>
+		<m_Name>COAAsleep</m_Name>
+		<m_Type>BOOL</m_Type>
+		<m_Value>true</m_Value>
+	</m_Conditions>
+	<m_Transitions>
+		<m_Target>sit_loop</m_Target>
+		<m_AnimName>Bob_SitGround_SleepToSitIdle</m_AnimName>
+		<m_speedScale>1</m_speedScale>
+	</m_Transitions>
+</animNode>

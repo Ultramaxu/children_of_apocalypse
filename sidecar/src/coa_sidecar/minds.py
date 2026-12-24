@@ -90,8 +90,10 @@ TOOLS = (
                  "text": {"type": "string", "description": "The rule in a few words, as agreed, e.g. "
                                                            "\"no TV after 10 pm\"."},
                  "kind": {"type": "string", "enum": ["forbid", "prefer", "bedtime"]},
-                 "activity": {"type": "string", "enum": ["roam", "window", "sit", "read", "tv", "harmonica"],
-                              "description": "roam: wander between rooms; window: look out of the windows."},
+                 "activity": {"type": "string", "enum": ["roam", "window", "sit", "read", "tv", "see_player", "harmonica"],
+                              "description": "roam: wander between rooms; window: look out of the windows; "
+                                             "see_player: go to the player to see what they are up to, out of "
+                                             "the house too (forbid it for \"stay inside\")."},
                  "room": {"type": "string", "description": "A room's name, e.g. \"basement\", \"bedroom\"."},
                  "from": {"type": "number", "description": "The hour of the day it starts holding (0-24); "
                                                            "with to. Leave both out for always."},
@@ -106,17 +108,46 @@ TOOLS = (
                  "part": {"type": "string", "description": "The body part, as in first_aid player_wounds, or one the "
                                                            "player tells you of. Leave it out for the worst you see."}},
               "required": [], "additionalProperties": False}),
+    ToolSpec("look_for", "Go and look for something in the building you are in: you look into the cupboards, drawers and "
+                         "boxes one after the other until you find it. You will hear how it went. Then you go back to "
+                         "what you were told to do: don't call follow or stay_here with it.",
+             {"type": "object", "properties": {
+                 "what": {"type": "string", "description": "What you look for, as you'd say it: \"a hammer\"."},
+                 "words": {"type": "array", "items": {"type": "string"},
+                           "description": "Words to know it by when you see it: English item names, singular, with "
+                                          "everything that would do (for painkillers: \"painkillers\", \"pills\"), and "
+                                          "the same in the player's language if they don't speak English. A whole kind "
+                                          "works too: food, weapon, tool, first aid, clothing, ammo."},
+                 "room": {"type": "string", "description": "Only in that room, e.g. \"kitchen\". Leave it out for everywhere."}},
+              "required": ["what", "words"], "additionalProperties": False}),
+    ToolSpec("do_at_home", "Do something at home, now (what there is: home in <game_state>). You keep at it for a while.",
+             {"type": "object", "properties": {
+                 "activity": {"type": "string", "enum": ["roam", "window", "sit", "read", "tv", "tv_off", "sleep", "see_player"],
+                              "description": "roam: go to another room; window: look out of a window; tv: go to the TV, "
+                                             "turn it on and watch, or change the channel; tv_off: turn it off; "
+                                             "sleep: go to bed (at night, or for a nap); see_player: go and see what the player "
+                                             "is up to, and stay with them a while, just outside the house too."},
+                 "room": {"type": "string", "description": "In that room, one of home's rooms. Leave it out for any."},
+                 "channel": {"type": "string", "description": "tv: the channel to watch, one of the TV's. Leave it out to "
+                                                              "find something that is on."},
+                 "volume": {"type": "string", "enum": ["quiet", "normal", "loud"],
+                            "description": "tv: how loud. Leave it out to keep it as it is."}},
+              "required": ["activity"], "additionalProperties": False}),
     ToolSpec("drop_house_rule", "A house rule no longer holds (the player lifted it), by its id in <game_state>.",
              {"type": "object", "properties": {"id": {"type": "string", "description": "The rule's id, e.g. r1."}},
               "required": ["id"], "additionalProperties": False}),
 )
 
 # What the game's house rules can say (COA/domain/HouseRules.lua).
-HOUSE_ACTIVITIES = {"roam", "window", "sit", "read", "tv", "harmonica"}
+HOUSE_ACTIVITIES = {"roam", "window", "sit", "read", "tv", "see_player", "harmonica"}
+
+# What he can choose to do at home (HouseRules.CHOICES).
+HOME_CHOICES = {"roam", "window", "sit", "read", "tv", "tv_off", "sleep", "see_player"}
 
 # What he was doing, in words, when caught breaking a rule.
 DOING_WORDS = {"tv": "watching TV", "sleep": "still up after bedtime", "read": "reading", "roam": "wandering around",
-               "window": "at the window", "sit": "sitting around", "harmonica": "playing the harmonica"}
+               "window": "at the window", "sit": "sitting around", "harmonica": "playing the harmonica",
+               "see_player": "out with the player"}
 
 
 def house_rule_problem(args: dict) -> str | None:
@@ -139,6 +170,41 @@ def house_rule_problem(args: dict) -> str | None:
     if kind == "bedtime" and not hour(args.get("at")):
         return "a bedtime needs at, an hour of the day, 0 to 24"
     return None
+
+
+def text_args(args: dict, keys: tuple[str, ...]) -> dict[str, str]:
+    """Those of the arguments that say something, as text."""
+    texts = {key: str(args.get(key) or "").strip() for key in keys}
+    return {key: text for key, text in texts.items() if text}
+
+
+def do_at_home(args: dict, home: dict | None) -> tuple[Command | None, str, bool]:
+    """Something to do at home (home: what there is, from the game state), as TalkingMind.tool returns it."""
+    chosen = text_args(args, ("activity", "room", "channel", "volume"))
+    activity, channel = chosen.get("activity"), chosen.get("channel", "").lower()
+    if activity not in HOME_CHOICES:
+        return None, f"unknown activity {activity!r}; there are: {', '.join(sorted(HOME_CHOICES))}", True
+    if not home:
+        return None, "you are not in your home, so you can't", True
+    tvs = home.get("tvs") or []
+    if activity in ("tv", "tv_off") and not tvs:
+        return None, "there is no TV that works in your home", True
+    if activity == "see_player" and activity not in (home.get("activities") or []):
+        return None, "the player is too far from the house to go to them", True
+    channels = [name for tv in tvs for key in ("showing", "nothing_on") for name in tv.get(key) or []]
+    result = "done"
+    if channel and not any(channel in name.lower() or name.lower() in channel for name in channels):
+        result = f"no such channel, so you find something else; the channels are: {', '.join(channels) or 'none'}"
+    return Command("do_at_home", chosen), result, False
+
+
+def look_for(args: dict) -> tuple[Command | None, str, bool]:
+    """Looking for something, as TalkingMind.tool returns it."""
+    where = text_args(args, ("what", "room"))
+    words = [word for word in (str(w).strip() for w in args.get("words") or []) if word]
+    if "what" not in where:
+        return None, "say what to look for", True
+    return Command("look_for", {**where, "words": words or [where["what"]]}), "you go looking; you will hear how it went", False
 
 
 def treat_command(args: dict) -> Command:
@@ -172,6 +238,14 @@ How to act:
   (your orders, position, alert = how scared you are from 0 to 100,
   bodies_near = how many dead bodies you can see, ...).
   Let it colour what you say, but don't recite it.
+- Dead bodies, zombies' or people's, are an everyday sight to you by now. They
+  don't scare or upset you, and you don't bring them up; bodies_near is only
+  there in case the player asks.
+- What the player says is often something to act on, not only to answer. They
+  are looking for something, need something, or run out of it: offer to look,
+  or just go (look_for). They want you busy, quiet, in another room, or to
+  watch something with them: do_at_home. Do it in the same turn as you say it:
+  never say you are doing something without calling its tool.
 - Use remember, in the same turn, for what you'd still want to know in a
   week: plans and goals (where you're going, what you'll do there),
   promises, names, what happened, what the player told you about
@@ -192,6 +266,22 @@ How to act:
   refuse, in character. Only if you agree, call set_house_rule; when they
   lift one, drop_house_rule. <game_state> house_rules lists them by id, and
   home_activity says what you are doing at home. You won't always keep them.
+- <game_state> home (only when you are in it): what there is to do there, its
+  rooms and its TVs, with the channels that have something on now (showing) and
+  those that don't (nothing_on). At home you keep yourself busy without being
+  told; call do_at_home when the player asks for something, or when you want to:
+  you were promised it, you miss it, someone talked about it. Doing what a house
+  rule forbids is breaking it, unless the player lifted it (drop_house_rule).
+  When the player talks to you there, you come and stay beside them by yourself,
+  until you have both been quiet for a while (home_activity: talk): no need to
+  call follow for that. What you call do_at_home for, you go and do at once.
+  Sent to bed, and you go? Call do_at_home sleep: saying good night is not going.
+  Curious what the player is doing, or lonely? do_at_home see_player takes you to
+  them, out of the house too if they are near it.
+- <game_state> heard: the last lines you heard on a TV or a radio near you. It is
+  a broadcast, not somebody talking to you. You can talk about it.
+- <game_state> searching: what you are looking for (look_for) right now, how many
+  places you have looked in, and how many are left.
 - <game_state> willingness (0 to 100) is how ready you are, right now, to
   go along with what you're told: high, you agree (with a sigh, sometimes);
   lower, you argue, bargain or refuse more often; low, you dig your heels in.
@@ -202,6 +292,10 @@ How to act:
   drink by yourself when hungry or thirsty (food and water in <game_state>
   are how full you are, 0 to 100); eat or drink when asked, or when you
   choose to. Nothing left: you may say you are hungry.
+- <game_state> energy (0 to 100) is how rested you are: you tire as the day
+  goes, and only sleep helps, in a bed best. Below 30 you are tired: you may
+  yawn, whine, or ask to go to bed. At home you go to bed by yourself when you
+  can't stay up. asleep: you were sleeping; talked to, you have just woken up.
 - <game_state> first_aid: your wounds, those you can see on the player, and
   how many clean bandages each of you has. When the player asks, or you see
   them hurt and want to help, call treat_player: you do the bandaging. It
@@ -247,7 +341,8 @@ class Wakeup:
     the budget says no. No line: then he says nothing. An event with a tone
     (TONES) tells the model so, and has a line for each: <line>_<tone>, or
     <line>_<variant>_<tone>, the variant being that field of its data. The kind
-    is the budget its call comes from: an urgent "event", or a "remark"."""
+    is the budget its call comes from: an urgent "event", a "remark", or "talk"
+    (the player asked for it)."""
     note: Callable[[dict, str], str]  # (event data, the player's name) -> what happened
     line: str | None = None
     line_vars: Callable[[dict], dict] = lambda data: {}
@@ -301,7 +396,7 @@ WEATHER_WORDS = {"thunder": "It is thundering.", "rain": "It has started to rain
 NEED_WORDS = {
     "thirsty": "You are thirsty, and you have nothing to drink on you.",
     "hungry": "You are hungry, and you have nothing to eat on you.",
-    "tired": "It is late at night, and you are tired.",
+    "tired": "You are tired: you have been up too long.",
 }
 DRUNK_WORDS = {"tipsy": "a bit tipsy", "drunk": "properly drunk"}
 
@@ -359,6 +454,34 @@ def encounter_note(data: dict, player: str) -> str:
     return f"{note} {IF_YOU_LIKE}"
 
 
+# How looking for something went (COA/domain/behaviors/Search), after "You looked for a hammer for Bob".
+SEARCH_WORDS = {
+    "not_found": "but it is nowhere: you looked in {looked} places",
+    "not_inside": "but you are in no building, there is nothing to look in",
+    "scared": "but you got too scared to go on",
+}
+
+
+def search_note(data: dict, player: str) -> str:
+    asked = f"You went looking for {data['what']}, for {player},"
+    if data["outcome"] == "found":
+        how = f"and you found: {', '.join(data['items'])}. It is in the {data['container']} ({data['room']}); you left it there"
+    else:
+        how = SEARCH_WORDS[data["outcome"]].format(looked=data["looked"])
+    return f"{asked} {how}. Tell {player}."
+
+
+def heard_note(data: dict, player: str) -> str:
+    where = "the TV" if data["source"] == "tv" else "the radio"
+    channel = f" ({data['channel']})" if data.get("channel") else ""
+    return f"You are listening to {where}{channel}. It just said: \"{' / '.join(data['lines'])}\" {IF_YOU_LIKE}"
+
+
+FREE_TIME = ("You are at home with some time to yourself. Choose what to do now (do_at_home): something you were promised "
+             "or have been wanting (your memories), something you talked about, or just what you feel like; see home in "
+             "<game_state> for what there is. You need not say anything about it. Or do nothing special.")
+
+
 # How he says it: the tone the game made of his alert (COA/domain/Senses), in words.
 TONES = {
     "calm": "You feel calm right now: you can be curious, or joke a little.",
@@ -385,6 +508,10 @@ WAKEUPS: dict[str, Wakeup] = {
         lambda d, player: f"{player} has just caught you breaking a house rule (\"{d.get('rule', 'a rule')}\"): "
                           f"you were {DOING_WORDS.get(d.get('activity'), 'doing it')}.",
         "caught"),
+    "woken": Wakeup(
+        lambda d, player: f"You were asleep, and a loud {'radio' if d['by'] == 'radio' else 'TV'} woke you up. "
+                          f"You are going to {player}, if they are in the house. Grumble about it, briefly.",
+        "tooLoud", kind="remark"),
     "belongings": Wakeup(belongings_note, kind="remark"),
     "player_armed": Wakeup(
         lambda d, player: f"You see that {player} has a weapon in hand: {d.get('weapon', 'something')}"
@@ -404,14 +531,18 @@ WAKEUPS: dict[str, Wakeup] = {
         "playerDrunk", kind="remark", variant="level"),
     "own_needs": Wakeup(lambda d, player: f"{NEED_WORDS[d['need']]} {IF_YOU_LIKE}", "ownNeeds",
                         kind="remark", variant="need"),
-    "bodies_near": Wakeup(lambda d, player: f"You see dead bodies lying near you: {d['count']}. {IF_YOU_LIKE}",
-                          "bodiesNear", kind="remark"),
     "weather": Wakeup(lambda d, player: f"{WEATHER_WORDS[d['what']]} {IF_YOU_LIKE}", "weather",
                       kind="remark", variant="what"),
     "musing": Wakeup(
         lambda d, player: "Nothing much is going on, and a thought crosses your mind, about "
                           f"{MUSING_WORDS[d['about']].format(player=player)}. {MUSE}",
         "musing", kind="remark", variant="about"),
+    "heard_broadcast": Wakeup(heard_note, "heardBroadcast", kind="remark", variant="source"),
+    "free_time": Wakeup(lambda d, player: FREE_TIME, kind="remark"),
+    # The player asked for it: an answer, like talk.
+    "search_over": Wakeup(search_note, "searchOver",
+                          lambda d: {"item": d["items"][0], "container": d["container"]} if d.get("items") else {},
+                          kind="talk", variant="outcome"),
     "player_bitten": Wakeup(
         lambda d, player: f"You see a bite on {player}: {', '.join(d['where'])}. You know what a bite can mean.",
         "playerBitten"),
@@ -519,6 +650,7 @@ class TalkingMind:
         self.turns: list[Turn] = []
         self.pending: list[ToolResult] = []
         self.known_places: list[dict] = []  # from the latest game state  # pragma: no mutate (set before any tool)
+        self.home: dict | None = None  # ...and what there is to do at home  # pragma: no mutate (set before any tool)
         self.house_rules: list[dict] = []  # ...and the rules' ids  # pragma: no mutate (set before any tool)
 
     @property
@@ -750,6 +882,7 @@ class TalkingMind:
         self.when = time_label(state.get("time"), self.hours)
         self.known_places = ((state.get("places") or {}).get("known")) or []
         self.house_rules = state.get("house_rules") or []
+        self.home = state.get("home")
         if len(self.turns) >= 2 * self.max_exchanges:
             self.start_chunk()
         shown = {k: v for k, v in state.items() if k != "world_hours"}
@@ -802,6 +935,10 @@ class TalkingMind:
                 return Command("set_home", {"name": label or "Home", **where}), "done", False
             radius = int(args.get("radius") or 30)
             return Command("avoid", {"name": label or str(place.get("what")), **where, "radius": radius}), "done", False
+        if name == "do_at_home":
+            return do_at_home(args, self.home)
+        if name == "look_for":
+            return look_for(args)
         if name == "set_house_rule":
             problem = house_rule_problem(args)
             if problem:

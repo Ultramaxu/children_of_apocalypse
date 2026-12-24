@@ -25,7 +25,8 @@ What he does depends on his orders and his template. Everything here is
   cover, and now and then does something: wanders a little, idles, or sits
   (no wandering while he hears or sees a zombie). A way that would take him
   out of the 3 tiles (around the house, outside) is not taken. **At home**,
-  "stay" means he lives there: see [home life](home-life.md).
+  "stay" means he lives there: see [home life](home-life.md). Elsewhere, late at
+  night and very tired, he [falls asleep there](home-life.md#getting-tired).
 - **Hide**: he takes the best cover near the spot, crouched, and stays put.
 - **Go to mark** (debug panel only, for now): he walks to the spot you marked
   and stays there.
@@ -48,8 +49,8 @@ What he does depends on his orders and his template. Everything here is
   home.
 
 His **alert** rises with each zombie he sees (and stays up for a while after
-he loses sight of it) and jumps when he is hurt; thunder and dead bodies raise
-it some too. It decays slowly when high and quickly when low. Time spent very scared wears him down: sightings rattle
+he loses sight of it) and jumps when he is hurt; thunder raises
+it some too, dead bodies do not. It decays slowly when high and quickly when low. Time spent very scared wears him down: sightings rattle
 him a little less.
 
 ## The basic template

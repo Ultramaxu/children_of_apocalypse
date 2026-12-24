@@ -24,6 +24,7 @@ local function fakeBody(o)
   o = o or {}
   local b = { present = o.present or false, loaded = o.loaded or false, applied = {}, said = {}, calls = {} }
   function b:exists() return self.present end
+  function b:waiting() return false end
   function b:spawnNearPlayer(sex)
     table.insert(self.calls, "spawn")
     if o.noRoom then return false end

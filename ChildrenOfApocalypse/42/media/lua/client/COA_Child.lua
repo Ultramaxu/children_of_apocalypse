@@ -4,7 +4,7 @@
 -- domain (COA/domain/Child), PZ details in the adapters (COA/adapters/*).
 --
 -- COA.Child is the API for the debug panel, and later the mind:
---   spawn("boy" | "girl") despawn() follow() stay() sit() hide() goTo(x, y, z) say(text) nextTemplate()
+--   spawn("boy" | "girl") despawn() follow() stay() sit() hide() goTo(x, y, z) bring() say(text) nextTemplate()
 
 require "COA/app/ChildService"
 require "COA/app/Notices"
@@ -16,6 +16,7 @@ require "COA/adapters/PZWorld"
 require "COA/adapters/PZStore"
 require "COA/adapters/PZInventory"
 require "COA/adapters/PZNotice"
+require "COA/adapters/PZHouse"
 require "COA/domain/Belongings"
 
 COA = COA or {}
@@ -31,6 +32,7 @@ local store = COA.Adapters.PZStore.new(log)
 
 local world = COA.Adapters.PZWorld.new(body)
 world:watchThunder()
+world:watchDevices()
 body.onConsumed = function() world:pantryChanged() end
 local inventory = COA.Adapters.PZInventory.new(body)
 
@@ -41,6 +43,7 @@ local service = COA.App.ChildService.new({
   world = world,
   body = body,
   store = store,
+  house = COA.Adapters.PZHouse.new(body),
   log = log,
   -- Is a mind there to react to what happens? (COA_Bridge, loaded later.)
   mind = { online = function() return COA.Bridge ~= nil and COA.Bridge.mindOnline() end },
@@ -94,6 +97,19 @@ function C.eatNow(kind, id) try("eatNow", function() service:eatNow(kind, id) en
 -- treat_player); any: hidden ones too (the player asks, and shows him).
 function C.treatPlayer(part, any)
   try("treatPlayer", function() service:treatPlayer({ part = part, any = any }) end)
+end
+
+-- Look for something in the building he is in (the mind's look_for): what, in
+-- the player's words; words to know it by; room, if only there.
+function C.lookFor(what, words, room)
+  try("lookFor", function() service:lookFor({ what = what, words = words, room = room }) end)
+end
+
+-- Something to do at home (the mind's do_at_home). What he can't do is an
+-- error, which goes back to the mind.
+function C.doAtHome(o)
+  local ok, err = service:doAtHome(o)
+  if not ok then error("do at home: " .. err) end
 end
 
 -- The player talks to him (COA_Talk).
@@ -188,7 +204,7 @@ end)
 -- OnSpawnRegionsLoaded to every mod.
 local function saveTown(id)
   if id.town == nil then
-    local p = getPlayer()
+    local p = getSpecificPlayer(0)
     local ok, town = pcall(function()
       return COA.Domain.Places.nearestTown(SpawnRegionMgr.getSpawnRegionsAux(), p:getX(), p:getY())
     end)
@@ -205,7 +221,7 @@ function C.context()
   local id = store:identity()
   local context = { save_id = id.saveId, child_sex = id.sex } -- sex: nil until a child was spawned
   pcall(function()
-    local d = getPlayer():getDescriptor()
+    local d = getSpecificPlayer(0):getDescriptor()
     context.player_first_name = d:getForename()
     context.player_name = d:getForename() .. " " .. d:getSurname()
   end)
@@ -255,6 +271,10 @@ function C.status()
     status.first_aid = service:firstAid()
     status.player_clearing = service:playerClearing()
     status.home_activity = service:homeActivity()
+    status.asleep = service:asleep() or nil
+    status.home = service:homeChoices()   -- what there is to do there; nil when he is not at home
+    status.heard = service:heard()        -- on a TV or a radio, lately
+    status.searching = service:searchState()
     local o = service:obedience() -- how willing he is to go along, 0..100 (none: the basic child)
     if o then status.willingness = math.floor(math.max(0, math.min(1, o)) * 100 + 0.5) end
     status.house_rules = COA.Domain.HouseRules.forMind(service:houseRules())
@@ -268,12 +288,12 @@ function C.status()
   end)
   pcall(function()
     local g = C.gauges()
-    if g then status.health, status.food, status.water = g.health, g.food, g.water end
+    if g then status.health, status.food, status.water, status.energy = g.health, g.food, g.water, g.energy end
     local sq = npc:getCurrentSquare()
     status.outside = sq ~= nil and sq:isOutside()
     status.zombies_near = zombiesNear(npc, 15)
     status.bodies_near = service:bodiesInSight() -- dead bodies in his sight (8 tiles)
-    local p = getPlayer()
+    local p = getSpecificPlayer(0)
     status.player_distance = math.sqrt((npc:getX() - p:getX()) ^ 2 + (npc:getY() - p:getY()) ^ 2)
   end)
   return status
@@ -281,7 +301,8 @@ end
 
 -- The gauges for the child panel, 0..100 each; nil when there is no child.
 -- Health, food and water are the game's; alert and hope his mood (alert as
--- he acts on it: his own or the game's panic, whichever is higher).
+-- he acts on it: his own or the game's panic, whichever is higher); energy, how
+-- rested he is (COA/domain/Tiredness; a child who does not tire: always 100).
 function C.gauges()
   local npc = body:npc()
   if not npc then return nil end
@@ -293,6 +314,7 @@ function C.gauges()
       water = (1 - stats:get(CharacterStat.THIRST)) * 100,
       alert = math.max(m.alert, stats:get(CharacterStat.PANIC)),
       hope = m.hope,
+      energy = 100 - (service:tiredness() or 0),
     }
   end)
   if not ok then
@@ -309,15 +331,17 @@ function C.statusLines()
   if not npc then
     lines[1] = "No child. Click Spawn."
   else
-    local p = getPlayer()
+    local p = getSpecificPlayer(0)
     local dist = math.sqrt((npc:getX() - p:getX()) ^ 2 + (npc:getY() - p:getY()) ^ 2)
     local i = service.lastIntent or {}
     lines[#lines + 1] = string.format("pos %.1f, %.1f, %d   dist %.1f", npc:getX(), npc:getY(), math.floor(npc:getZ()), dist)
     lines[#lines + 1] = string.format("%s: orders %s   activity %s", tostring(service.template and service.template.name),
-      tostring(service:orders().kind), service.child.treating and "first aid" or tostring(service.child.activity or "-"))
+      tostring(service:orders().kind), service.child.treating and "first aid"
+      or service.child.searching and "searching" or tostring(service:homeActivity() or service.child.activity or "-"))
     lines[#lines + 1] = string.format("posture %s   gait %s", tostring(i.posture), tostring(i.gait))
     local m = service:mood()
-    lines[#lines + 1] = string.format("health %.2f   state %s", npc:getHealth(), npc:getActionStateName())
+    lines[#lines + 1] = string.format("health %.2f   state %s   tired %.0f%s", npc:getHealth(), npc:getActionStateName(),
+      service:tiredness() or 0, service:asleep() and " (asleep)" or "")
     lines[#lines + 1] = string.format("alert %.1f (%s)   hope %d   hardship %.1f min (x%.2f)",
       m.alert, service.senses.tone or "busy", m.hope, m.hardshipMs / 60000, m.efficiency)
     local look = world.look
@@ -352,6 +376,28 @@ local function tellLoaded()
   end)
 end
 
+-- Next to the player, from wherever he is (the child panel).
+function C.bring()
+  if not try("bring", function()
+    local how = service:bring()
+    log("brought here: " .. how)
+    if how == "new" then
+      C.setName(store:identity().name)
+      arrived()
+    end
+    notices:brought(how)
+  end) then notices:brought("failed") end
+end
+
+-- Hair and skin (COA_Looks; o: see PZBody:changeLooks).
+function C.changeLooks(o) try("changeLooks", function() body:changeLooks(o) end) end
+
+-- "boy" | "girl"
+function C.sex() return COA.Domain.ChildBody.sexOr(store:loadSex()) end
+
+-- Is he out of the world, waiting for the player to come near?
+function C.away() return body:waiting() end
+
 -- A message to or from the mind was lost (COA_Bridge): "mismatch" | "error".
 function C.tellMind(reason) try("notices", function() notices:mind(reason) end) end
 
@@ -377,12 +423,16 @@ Events.OnGameStart.Add(function()
   tellLoaded()
 end)
 
--- Bodies whose square was not loaded at game start: try again each second.
+-- Each second: keep him if the game took him out of the world, and put a body
+-- back (that one, or one from the save) once its square is loaded.
 local nextPendingCheck = 0
 Events.OnTick.Add(function()
-  if not coaNpcPendingCount or coaNpcPendingCount() == 0 then return end
-  if getTimestampMs() < nextPendingCheck then return end
+  if not coaNpcPendingCount or getTimestampMs() < nextPendingCheck then return end
   nextPendingCheck = getTimestampMs() + 1000
+  try("keep", function()
+    if body:keepIfLost() then log("too far away: kept until you are near again") end
+  end)
+  if coaNpcPendingCount() == 0 then return end
   if coaNpcPlacePending() > 0 then try("adopt", function() service:adoptLoaded(); arrived() end) end
   tellLoaded()
 end)

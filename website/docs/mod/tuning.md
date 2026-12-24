@@ -37,9 +37,16 @@ these values, so tuning them does not break the tests.)
 | `bloodMin` / `bloodStep` / `bloodLots` | 0.15 / 0.15 / 0.5 | Blood on you (0 to 1, over the whole body) that he notices; news again with this much more; "a lot". The debug panel shows it. |
 | `drunkTipsy` / `drunkVery` | 30 / 50 | Your intoxication (0 to 100) that he calls tipsy, and drunk. |
 | `thunderMemoryMs` / `coldBelow` / `weatherAgainHours` | 20000 / 3 / 6 | A clap is worth a remark this long; cold below this (°C); news again after this many game hours without. |
-| `tiredFromHour` / `tiredToHour` / `needAgainHours` | 22 / 5 / 4 | Up between these hours, he is tired; says a need again after this many game hours. |
+| `tiredPerHour` / `restPerHourBed` / `restPerHourGround` | 5 / 8 / 5 | [Tiredness](home-life.md#getting-tired) (0 to 100): each game hour awake adds this; each one asleep takes this off, in a bed or on the ground. |
+| `tiredAt` / `needAgainHours` | 70 / 4 | This tired, he says so; says a need again after this many game hours. |
+| `wakeHour` | 7 | He gets up at this hour. |
+| `noiseVolume` / `noiseAgainMs` | 0.7 / 300000 | Asleep, a TV or radio this loud (0 to 1) within `hearBroadcastTiles` wakes him, at most this often. |
+| `hurtWakesTiles` | 15 | Asleep, you getting hurt this close wakes him. |
 | `clearingKills` / `clearingGapMs` / `clearingUsedTo` | 3 / 60000 / 4 | You clear zombies out: this many kills, with no longer than this between two. From this many times on he is used to it. |
 | `musingEveryHours` | 3 | A thought of his own crosses his mind this often (game hours). |
+| `hearBroadcastTiles` / `broadcastLines` | 8 / 5 | He follows a TV or a radio from this close, and may remark on it every this many lines. |
+| `broadcastKeepLines` / `broadcastKeepMs` | 8 / 180000 | The last lines he heard, and for how long, that the mind knows (at least `broadcastLines`). |
+| `searchLookMs` | 2500 | Looking for something: he looks into each container this long. |
 | `thunderAlert` / `thunderAlertMax` | 6 / 45 | Each clap raises his alert by this, up to this (cautious_smart). |
 | `reactions` | see [what wakes him](what-wakes-him.md) | For each thing he notices: `quietMs` (settled this long), `cooldownMs` (this long after his last remark), `keepMs` (worth saying this long), `minor` (small talk: after the rest) and `chance` by tone (none: he waits to be calmer). |
 
@@ -58,9 +65,17 @@ these values, so tuning them does not break the tests.)
 | `homeRunPanic` / `homeRunDistance` | 80 / 40 | This scared while staying, with home this close: he runs home. |
 | `stayRadius` | 3 | "Stay here" keeps within this many tiles. |
 | `activityWeights` | wander 0.4, idle 0.4, sit 0.2 | What he does while staying (away from home). |
-| `wakeHour` / `bedtimeHour` | 7 / 21 | Night at home (a bedtime rule overrides). |
+| `roughSleepAt` | 85 | Told to stay out at night, this tired he falls asleep there. |
+| `bedtimeHour` | 21 | Night at home, from this hour to `wakeHour` (a bedtime rule overrides). |
+| `napAt` / `napUntil` | 75 / 40 | This tired he goes to bed at any hour, and sleeps until he is down to this. |
 | `homeActivityMinMs` / `homeActivityMaxMs` | 60000 / 180000 | How long each activity at home lasts. |
-| `homeActivities` | roam .25, window .2, sit .2, read .2, tv .15 | What he does at home, by day. |
+| `homeActivities` | roam .25, window .2, sit .2, read .2, tv .15, see_player .2 | What he does at home, by day (weights: they need not add up to 1). |
+| `talkHoldMs` | 30000 | Talked to at home, he stays beside you until nobody has said anything for this long. |
+| `seePlayerTiles` | 15 | To see you, or talk with you, he goes out to this many tiles from the house. |
+| `chosenMinMs` / `chosenMaxMs` | 180000 / 360000 | How long one his mind chose, or you asked for, lasts. |
+| `freeTimeEveryHours` | 2 | With nothing to do at home, his mind may choose at most this often (game hours; an LLM call). |
+| `tvZapMs` | 20000 | Watching TV with nothing on, he looks for another channel this often. |
+| `tvSeatTiles` | 6 | Watching TV, he takes a seat at most this far from it, else he sits on the floor. |
 | `preferBoost` | 3 | A favoured activity's odds, times this. |
 | `obedience` / `lowHope` / `lowHopeObedienceDrop` | 0.85 / 30 / 0.2 | Keeps a house rule this often; less by this when hope is under this. |
 | `lateMaxMinutes` | 60 | Breaking bedtime, up to this much later. |
@@ -75,8 +90,9 @@ In `shared/COA/domain/ChildBody.lua`.
 | `enabled` | `true` | Child-sized; `false` draws an adult-sized child. |
 | `size` | 0.78 | The whole body next to an adult's, clothes included. |
 | `bones` | `Bip01_Head` 1.15 | Extra scale by bone, with all that is attached to it. |
+| `seatHeight` / `bedHeight` | 0.24 / 0.29 | How high a chair's seat and a bed are (a standing adult's hips: 0.505). Higher if the child sinks into them, lower if there is a gap. |
 | `looks` | `boy`, `girl` | Hair styles, skin, voice, starting clothes and body mesh (`mesh`, optional) for each; one of each list is picked. |
 
-Size applies when a child is spawned or loaded; looks when spawned.
+Size and heights apply when a child is spawned or loaded; looks when spawned.
 
 Times are in milliseconds of real time unless they say hours.

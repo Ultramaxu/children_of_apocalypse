@@ -39,8 +39,14 @@
 --     houseRules = { rules, nextId },                 -- COA/domain/HouseRules
 --     home = nil | { rooms = { { name, x, y, z } },   -- his home's layout (home life)
 --                    windows = { { x, y, z, faceX, faceY, room } }, -- inside square, and outside
---                    seats = { { x, y, z, room } }, beds = { ... },
---                    tvs = { { x, y, z, spotX, spotY, room } } }    -- spot: where to watch from
+--                    seats = { { x, y, z, room, faceX?, faceY? } }, -- where it looks, as (1, 0)
+--                    beds = { { x, y, z, room } },
+--                    tvs = { ... } },                -- COA/domain/Television
+--     house = nil | { spots = { { id, x, y, z, spotX, spotY, what, room } } }, -- while he looks for
+--                                                    -- something: the containers of the building he is in,
+--                                                    -- and where to stand for each; what: "Fridge"
+--     looked = nil | { id, items },                  -- in the container of the last intent.look (COA/domain/Finding)
+--     heard = { { text, x, y, z, source, channel, volume } }, -- on a TV or a radio (COA/domain/senses/Broadcast)
 --     zombies = { { id, x, y, z, seen, targetsChild }, ... } } -- living zombies near
 --                                                    -- him; seen: in his line of sight;
 --                                                    -- targetsChild: it is after him
@@ -65,9 +71,13 @@
 --             | { kind = "stop" },
 --     gait    = "walk" | "run" | "sprint",
 --     posture = "stand" | "sit" | "crouch" | "sleep",
+--     on      = nil | { kind = "seat" | "bed", x, y, z }, -- sitting or sleeping: on the
+--                 furniture standing there; nil: on the ground
 --     face    = nil | { x, y },                      -- look towards that point
 --     anim    = nil | "read",                        -- something to do with his hands
---     device  = nil | { kind = "tv", x, y, z, on },  -- turn it on or off
+--     device  = nil | { kind = "tv", x, y, z, on?, channel?, volume? }, -- work it: on or off (true or
+--                                                    -- false), that channel, that loud (0..1)
+--     look    = nil | id,                            -- open that container (of w.house)
 --     consume = nil | { kind = "eat" | "drink", id, portion }, -- that item of his, that much
 --     treat   = nil | { index, id, from, reach },    -- bandage that wound of the player's with
 --                                                    -- that item, from = "his" | "yours",
@@ -79,10 +89,12 @@
 
 require "COA/domain/Geo"
 require "COA/domain/Mood"
+require "COA/domain/Tiredness"
 require "COA/domain/Clearing"
 require "COA/domain/behaviors/Base"
 local Geo = COA.Domain.Geo
 local Mood = COA.Domain.Mood
+local Tiredness = COA.Domain.Tiredness
 local Clearing = COA.Domain.Clearing
 local Base = COA.Domain.Behaviors.Base
 
@@ -108,6 +120,8 @@ function Child.new(opts)
   c.stance = "stand"
   c.moodData = Mood.new(opts.mood)
   c.clearing = Clearing.new(opts.mood and opts.mood.clearings)
+  c.tired = Tiredness.new(opts.mood and opts.mood.tired)
+  c.sleeping = nil -- what he sleeps on, "bed" | "ground"; nil: awake
   c:order(Child.restoreOrders(opts.orders))
   return c
 end
@@ -119,10 +133,15 @@ function Child:mood()
            efficiency = Mood.efficiency(m.hardshipMs) }
 end
 
--- His mood, to save, with how often he has seen the player clear zombies out.
+-- How tired he is, 0..100 (COA/domain/Tiredness); nil: not known, or he does not tire.
+function Child:tiredness() return self.tired.level end
+
+-- His mood, to save, with how often he has seen the player clear zombies out,
+-- and how tired he is.
 function Child:moodState()
   local state = Mood.state(self.moodData)
   state.clearings = Clearing.state(self.clearing)
+  state.tired = self.tired.level
   return state
 end
 
@@ -138,7 +157,9 @@ function Child.restoreOrders(saved)
   return Geo.copy(saved)
 end
 
+-- New orders end a talk: he follows them at once; the next word is a new talk.
 function Child:order(o)
+  self.talk = nil
   self.ord = Geo.copy(o)
   self.behavior:onOrder(self, self.ord)
 end
@@ -158,6 +179,60 @@ end
 -- that one, by its name; any = true: hidden ones too, the player shows him }.
 function Child:treatPlayer(opts)
   self.treating = { part = opts.part, any = opts.any, tries = 0 }
+end
+
+-- Look for something in the building he is in (COA/domain/behaviors/Search).
+-- o: { what = in the player's words, words = to know it by, room? = where to look }.
+function Child:lookFor(o)
+  self.searching = { what = o.what, words = o.words, room = o.room, looked = 0 }
+end
+
+-- What he is looking for, for the mind: { what, looked, left = containers to go }, or nil.
+function Child:searchState()
+  local s = self.searching
+  return s and { what = s.what, looked = s.looked, left = s.spots and #s.spots } or nil
+end
+
+-- Do that at home, instead of what the dice say (cautious_smart's home life).
+-- o: { name = an activity (HouseRules.CHOICES), room?, channel?, volume? }.
+function Child:wishFor(o)
+  self.wish = Geo.copy(o)
+  if self.talk then self.talk.wish = self.wish end
+end
+
+-- The player says something to him. At home, he comes and stays beside them until
+-- neither has said anything for cfg.talkHoldMs (cautious_smart's home life):
+--   talk = { at = the last word, wish? = what he was told to do meanwhile (wishFor),
+--            toBed? = that was to sleep, and he went }
+-- What he is told to do ends it, once done (or new orders: Child:order).
+function Child:talkedTo(now)
+  if self:talking(now) then self.talk.at = now else self.talk = { at = now } end
+end
+
+-- He says something: the talk goes on, if there is one.
+function Child:talkGoesOn(now)
+  if self:talking(now) then self.talk.at = now end
+end
+
+function Child:talking(now)
+  return self.talk ~= nil and now - self.talk.at < (self.cfg.talkHoldMs or 0)
+end
+
+-- Asleep, and no talk to wake him (one in which he went to bed does not).
+function Child:asleep(now)
+  return self.sleeping ~= nil and (not self:talking(now) or self.talk.toBed == true)
+end
+
+-- Something woke him: he gets up as for a talk, and comes to the player if they are near.
+function Child:wake(now)
+  self.talk = { at = now }
+end
+
+-- What there is to do for him at home, for the mind, or nil: not at home, or
+-- his behaviour has no home life.
+function Child:homeChoices(w)
+  if not self.behavior.homeChoices then return nil end
+  return self.behavior:homeChoices(self, w)
 end
 
 -- How likely he is to keep a house rule right now (0..1), or nil when his

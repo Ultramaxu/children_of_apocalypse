@@ -122,8 +122,10 @@ every tick from what happens, and behaviour reads it. Rules are per template.
     zombie, to at least 85.
   - cautious_smart: each clap of thunder raises it by `thunderAlert`, up to
     45 (`thunderAlertMax`): uneasy, never scared by that alone.
-  - Dead bodies do not raise it. The mind hears of new ones (`bodies_near`),
-    and every status says how many he sees (`bodies_near`).
+  - Dead bodies do not raise it, and he does not remark on them. The status
+    says how many he sees (`bodies_near`), in case the player asks. A corpse
+    being dragged (the game makes it a zombie for that) and a zombie playing
+    dead are no zombies to him.
 - **Hardship**: the total time he has spent with alert above 50, over the
   whole game. It wears down how much a sighting rattles him (efficiency):
   0.95 after 5 minutes, then -0.05 per further 10 minutes, down to 0.8.
@@ -145,9 +147,10 @@ sense is a file in `COA/domain/senses/`):
   (`COA/domain/Sight.lua`);
 - **his own things**: what the player gave, took, put on him or took off him;
 - **his own needs**: thirsty or hungry with nothing on him, or up late;
-- **dead bodies** he had not seen before (his alert stays as it is);
 - **a thought of his own**: every `musingEveryHours`, with the player in sight.
-- **the weather**: thunder, rain, cold.
+- **the weather**: thunder, rain, cold;
+- **the TV or the radio**: every `broadcastLines` lines he hears within
+  `hearBroadcastTiles`.
 
 For what is on the player he must see them: a clear line, the same floor,
 within `noticeTiles`. What changed out of his sight he notices when he sees
@@ -202,6 +205,46 @@ container). Thirst first, one at a time, each at most every
 Told to (the mind's `eat` / `drink`), he does it now, or says he has
 nothing. For now he eats and drinks instantly, without the animation.
 
+## Tiredness (cautious_smart)
+
+`COA/domain/Tiredness.lua`, 0 (rested) to 100, saved with his mood. Ours, not the
+game's fatigue, which would also change what he hears and sees. Each game hour
+awake adds `tiredPerHour` (5); each one asleep takes off `restPerHourBed` (8) in a
+bed, `restPerHourGround` (5) on the ground. By the world's hours, so sleeping
+through the night with the player counts in full. A new child, or one from an
+older save, starts as if he got up at `wakeHour`. The basic child, who never
+sleeps, does not tire (`MOOD_RULES.tires`).
+
+With these settings a day up (7:00 to 21:00) makes 70, and a night in bed undoes it.
+
+- `tiredAt` (70): he says he is tired (`own_needs`), again every
+  `needAgainHours`. That is all it does while following.
+- `napAt` (75), at home: he goes to bed, whatever the hour, and sleeps until he is
+  down to `napUntil` (40), or till morning if night falls first. So after a night
+  on the ground he goes to bed earlier, and after a night up he naps in the
+  morning. A wish of his mind's or a talk keeps him up meanwhile.
+- `roughSleepAt` (85), told to **stay** away from home, between `bedtimeHour` and
+  `wakeHour`: at the time for his next activity he falls asleep where he hides,
+  on the ground, till morning (`Staying:sleepsRough`). A zombie about, a scare or
+  a talk wakes him; he hides, and goes back to sleep later the same night unless
+  he is below `napUntil`. Told to hide, he stays awake.
+
+**What wakes him early**: a talk; new orders; a zombie he hears (or being very
+scared); being hurt; the player hurt within `hurtWakesTiles` (15); a TV or a radio
+at `noiseVolume` (0.7) or louder within `hearBroadcastTiles` (8), at most every
+`noiseAgainMs` (5 minutes), event `woken`. The game's TVs start at full volume. For
+the last three he gets up as for a talk (`Child:wake`): at home he comes to the
+player if they are in the house, and is back in bed `talkHoldMs` after the last
+word. Otherwise his eyes are shut (`COA/domain/Asleep.lua`, on the snapshot): no
+zombies seen, nothing noticed about the player, nothing heard on TV; a crowd, a
+bite or the player coming back is news once he is awake.
+
+Asleep is the posture `sleep`, once he is there (`c.sleeping`: `bed` or `ground`),
+and he makes no remarks. On the ground he sleeps sitting up: the game has the clip
+(`Bob_SitGround_SleepIdle`) but nothing that plays it, so the mod adds that
+(`media/AnimSets/player/sitonground-sitting/COA_sit_asleep.xml`, on the variable
+`COAAsleep`).
+
 ## Home life and house rules (cautious_smart)
 
 Staying inside his home (its layout read from the game: rooms, windows,
@@ -212,7 +255,8 @@ branch of his tree becomes:
 stay
 ├─ at home?  → home life
 │              ├─ a zombie about (heard, seen, or panicked)? → hide in the house, crouched
-│              ├─ night (bedtime to 7:00)?                   → to the nearest bed, sleep there
+│              ├─ talking with the player?                   → to them, and beside them
+│              ├─ night (bedtime to 7:00), or too tired?     → to the nearest bed, asleep in it
 │              └─ otherwise                                  → one activity after another
 └─ otherwise → stay as above
 ```
@@ -221,8 +265,66 @@ The reflexes above the orders (hurt-flight, fleeing) still come first.
 Activities (`homeActivities`, each 1 to 3 minutes): **roam** to another
 room (25%), look out of a **window** (20%), **sit** (20%), **read**,
 sitting (20%), watch **TV** (15%: sits facing it, turns it on, and off
-when done). One the house has no place for is skipped; sit and read happen
+when done), see what the player is up to (**see_player**, 20%). The odds are
+weights: they need not add up to 100. One the house has no place for is skipped; sit and read happen
 where he is if there is no seat.
+
+**On chairs and in beds**: once there, the intent says what he is on (`intent.on`,
+a seat or a bed, and its tile), as well as his posture. The body (`PZBody:settle`)
+gets him on it with the game's own actions, the ones "Rest" uses for a seat, and
+for a bed `ISGetOnBedAction`, which the game ships with its animations but never
+uses. If it is gone, taken, out of reach, or the game has no way onto it, he sits on
+the ground there. He is up before he walks off. Reading, he holds a book, for show:
+it is no item. To watch TV he takes the nearest seat in front of it that does not
+look away, up to `tvSeatTiles` from it, else the ground. A smaller body would sink
+into the furniture, so Java lifts it onto it (`Proportions`; `seatHeight` and
+`bedHeight` in `ChildBody.lua`); his feet dangle.
+
+**What his mind chooses** (`Child:wishFor`, the tool `do_at_home`) replaces the
+dice: one of those activities, `tv_off` or `sleep` (a nap), in a room, on a
+channel, so loud. It starts at once, lasts longer (`chosenMinMs` to
+`chosenMaxMs`), keeps him up past his bedtime, and goes on after danger; new
+orders end it. The mind picks when the player asks for something, or by itself:
+before the dice, at most every `freeTimeEveryHours`, it is told he has time to
+himself (`free_time`), and it knows his memories and promises. The dice go on
+meanwhile, so nothing waits for it.
+
+**Talking** (`Child:talkedTo`): the player talks to him, and he comes and stays
+beside them, standing and facing them, until nobody has said anything for
+`talkHoldMs`. Then he goes back to what he was doing, for the time it had left.
+If he sat beside them already (`followStart`), he stays seated. What he is told to
+do in the talk he goes and does at once, however long it goes on, and that ends the
+talk: done with it, he goes on with his day until the next word. New orders ("go
+home", "stay here") end it at once. Danger comes first; asleep, he gets up for a
+talk.
+
+**To the player, out of the house**: for `see_player` and for a talk he also goes
+out, by day, while the player is within `seePlayerTiles` of its edge and not in
+an area to avoid (`HomeLife:playerNear`). A rule against `see_player` ("stay
+inside") keeps him in for both. Out there it is still home life (`c.out`):
+the player too far, night, or the end of it take him back in, and with a zombie
+about he runs home and hides. His orders keep his home's spot meanwhile, so he
+comes back after fleeing or a reload too.
+
+**Watching TV** (`COA/domain/Television.lua`): he sits in front of it, turns it
+on if it is off, and finds a channel with something on, unless he wants a given
+one. Every `tvZapMs` he looks again: the show is over, he zaps; nothing on
+anywhere, he says so and gets up. A TV that was on already is someone else's: by
+the dice, he leaves its channel alone, and never turns it off. His own he turns
+off when done, unless the player is there watching. One he left on he goes and turns
+off before bed, unless the player is within `tvSeatTiles` of it.
+
+## Looking for something (every template)
+
+`COA/domain/behaviors/Search.lua`, a branch below his reflexes and first aid
+and above his orders. Asked to (the tool `look_for`), he goes from container to
+container in the building he is in, the nearest first, his floor before the
+others, and looks into each for `searchLookMs`. What counts as found is in
+`COA/domain/Finding.lua`: whole words of the item's name, its English type or
+its category. He stops at the first one that has it, tells where it is, and
+leaves it there; then he is back to his orders. Danger interrupts it, new orders
+end it. The first time a container is opened the game fills it, as when the
+player opens it.
 
 **House rules** (`COA/domain/HouseRules.lua`) come from the player in
 words: the mind agrees to one (or not) and calls `set_house_rule`. A rule

@@ -37,7 +37,6 @@ COA/domain/bt/BT.lua | st.running = false | 'false' -> 'true'  # a second abort 
 COA/domain/behaviors/Base.lua | return math.max(c.moodData.alert, w.child.panic or 0) | '0' -> '1'  # thresholds are 50 and up
 COA/domain/behaviors/cautious_smart/Following.lua | if not bestD or d < bestD then best, bestD = zz, d end | '<' -> '<='  # ties: either zombie targeting him
 # Home life.
-COA/domain/behaviors/cautious_smart/HomeLife.lua | return (hour - from) % 24 | '24' -> '25'  # both sides of each comparison shift alike; nights are shorter than a day
 COA/domain/behaviors/cautious_smart/HomeLife.lua | return l and l.rule and w.hour ~= nil and l.hours > 0 and l or nil | '>' -> '>='  # a broken rule's lateness is 0 only with a roll of 0, which keeps the rule
 COA/domain/behaviors/cautious_smart/HomeLife.lua | if #list > 0 then | '>' -> '>='  # an empty list's pick is nil: no target either way
 COA/domain/behaviors/cautious_smart/HomeLife.lua | local d = Geo.dist(b.x, b.y, w.child.x, w.child.y) + (b.z == math.floor(w.child.z) and 0 or 1000) | '0' -> '1'  # every bed on his floor gains the same
@@ -60,8 +59,14 @@ COA/domain/Belongings.lua | if bag and not item.noBag and item.weight <= bag.fre
 COA/domain/senses/BelongingsChanged.lua | return { news = Belongings.newNews(), changes = 0 } | '0' -> '1'  # counts from elsewhere, still different each time
 COA/domain/senses/BelongingsChanged.lua | seen.changes = seen.changes + 1 | '+' -> '-'  # counts down, still different each time
 COA/domain/senses/BelongingsChanged.lua | seen.changes = seen.changes + 1 | '1' -> '2'  # skips, still different each time
-# The bodies he had not seen: the count only has to differ when there are more.
-COA/domain/senses/BodiesNear.lua | if not seen.known[b.id] then new = new + 1 end | '+' -> '-'  # counts down, still different each time
-COA/domain/senses/BodiesNear.lua | if not seen.known[b.id] then new = new + 1 end | '1' -> '2'  # skips, still different each time
 COA/domain/senses/PlayerDrunk.lua | local drunk = w.player.drunk or 0 | '0' -> '1'  # of 100: the thresholds are far above
 COA/domain/FirstAid.lua | if wound.bleeding then return 2 end | '2' -> '3'  # only the order counts: still above a bite
+# Looking for something.
+COA/domain/behaviors/Search.lua | local FLOOR_TILES = 1000 -- another floor is as far as this: his own first | '1000' -> '1001'  # far beyond any house either way
+COA/domain/behaviors/Search.lua | if not bestD or d < bestD then best, bestD = spot, d end | '<' -> '<='  # ties: either container
+# The first line he hears starts the count over: it is from another source than none.
+COA/domain/senses/Broadcast.lua | return { source = nil, channel = nil, lines = {}, fresh = 0, at = nil } | '0' -> '1'  # set back to 0 before it counts
+# Tiredness not known yet: rested. The thresholds are far above 1.
+COA/domain/behaviors/cautious_smart/HomeLife.lua | local tired = c:tiredness() or 0 | '0' -> '1'  # of 100
+COA/domain/behaviors/cautious_smart/Staying.lua | return c.activity == "sleep" or (c:tiredness() or 0) >= (c.sleptRough and cfg.napUntil or cfg.roughSleepAt) | '0' -> '1'  # of 100
+COA/domain/senses/OwnNeeds.lua | tired = (ch.tired or 0) >= cfg.tiredAt, | '0' -> '1'  # of 100

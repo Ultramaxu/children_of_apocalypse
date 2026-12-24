@@ -199,7 +199,8 @@ def test_a_tone_this_side_does_not_know_is_left_out():
 REMARKS = {"belongings": {"given": ["Hat"]}, "player_armed": {"weapon": "Axe"}, "player_outfit": {"put_on": ["Hat"]},
            "player_wounded": {"where": ["Head"]}, "player_bloody": {"amount": "some"}, "player_drunk": {"level": "tipsy"},
            "treated_player": {"outcome": "done", "where": "Neck"}, "was_treated": {"where": ["Neck"]},
-           "own_needs": {"need": "hungry"}, "bodies_near": {"count": 1}, "weather": {"what": "rain"}, "musing": {"about": "world"}}
+           "own_needs": {"need": "hungry"}, "weather": {"what": "rain"}, "musing": {"about": "world"},
+           "heard_broadcast": {"source": "tv", "lines": ["Hi."]}, "free_time": {}, "woken": {"by": "tv"}}
 
 
 def test_what_he_notices_is_a_remark_with_a_budget_of_its_own():
@@ -215,9 +216,9 @@ def test_what_he_notices_is_a_remark_with_a_budget_of_its_own():
         assert len(talks(llm)) == 2, "urgent things still reach the mind"
 
 
-def test_every_other_wakeup_is_an_urgent_event():
+def test_every_other_wakeup_is_an_urgent_event_or_an_answer():
     assert {kind for kind, w in WAKEUPS.items() if w.kind == "remark"} == set(REMARKS)
-    assert {w.kind for w in WAKEUPS.values()} == {"event", "remark"}
+    assert {w.kind for w in WAKEUPS.values()} == {"event", "remark", "talk"}
 
 
 def test_over_the_budget_his_own_line_has_the_tone():
@@ -239,8 +240,7 @@ def test_what_he_notices_of_the_player_and_around_him():
         ("player_drunk", {"level": "drunk"}, "You notice that Bob has been drinking: properly drunk."),
         ("own_needs", {"need": "thirsty"}, "You are thirsty, and you have nothing to drink on you."),
         ("own_needs", {"need": "hungry"}, "You are hungry, and you have nothing to eat on you."),
-        ("own_needs", {"need": "tired"}, "It is late at night, and you are tired."),
-        ("bodies_near", {"count": 3}, "You see dead bodies lying near you: 3."),
+        ("own_needs", {"need": "tired"}, "You are tired: you have been up too long."),
         ("weather", {"what": "thunder"}, "It is thundering."),
         ("weather", {"what": "rain"}, "It has started to rain."),
         ("weather", {"what": "cold"}, "It is cold where you are."),
@@ -275,6 +275,15 @@ def test_a_thought_of_his_own_is_for_him_to_put_in_words():
     assert set(MUSING_WORDS) == set(load_schema("Event", "coa/v1")["$defs"]["musing"]["properties"]["about"]["enum"])
 
 
+def test_a_loud_tv_or_radio_wakes_him_and_he_grumbles():
+    for by, words in {"tv": "TV", "radio": "radio"}.items():
+        text, _ = noticed("woken", {"by": by, "channel": "PawsTV"})
+        assert text == (f"You were asleep, and a loud {words} woke you up. You are going to Bob, if they are in the house. "
+                        "Grumble about it, briefly.")
+    m = mind(FakeLLM(), Limits(events_per_game_hour=9, remarks_per_game_hour=0, calls_per_day=5))
+    assert m.handle(wake("woken", {"by": "tv"})) == [Command("say_line", {"key": "tooLoud", "vars": {}})]
+
+
 def test_a_bite_on_the_player_is_urgent():
     text, m = noticed("player_bitten", {"where": ["Neck"]})
     assert text == "You see a bite on Bob: Neck. You know what a bite can mean."
@@ -293,8 +302,7 @@ def test_over_the_budget_the_line_is_the_one_for_what_it_is():
                             ("player_bloody", {"amount": "lots"}, "playerBloody_calm"),
                             ("treated_player", {"outcome": "no_bandage"}, "treatedPlayer_no_bandage_calm"),
                             ("was_treated", {"where": ["Head"]}, "wasTreated_calm"),
-                            ("musing", {"about": "silly"}, "musing_silly_calm"),
-                            ("bodies_near", {"count": 2}, "bodiesNear_calm")]:
+                            ("musing", {"about": "silly"}, "musing_silly_calm")]:
         assert m.handle(wake(kind, {**data, "tone": "calm"})) == [Command("say_line", {"key": key, "vars": {}})]
 
 

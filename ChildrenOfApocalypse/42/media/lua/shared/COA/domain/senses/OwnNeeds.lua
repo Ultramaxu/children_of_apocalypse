@@ -1,15 +1,13 @@
 -- COA/domain/senses/OwnNeeds.lua
 -- A sense (COA/domain/Senses): what he needs himself and cannot see to:
 -- thirsty or hungry with nothing on him for it (with something, he just has
--- it: Base:needs), or tired: still up late at night. By the hour, not the
--- game's fatigue: he does not really sleep yet, so that would never go down.
+-- it: Base:needs), or tired: up too long (COA/domain/Tiredness).
 -- Told again after cfg.needAgainHours, or when it comes back.
---   w.child = { hunger, thirst, pantry }, w.hour, w.hours
+--   w.child = { hunger, thirst, pantry, tired }, w.hours
 --   data: { need = "thirsty" | "hungry" | "tired" }
 
-require "COA/domain/HouseRules"
-local HouseRules = COA.Domain.HouseRules
-
+COA = COA or {}
+COA.Domain = COA.Domain or {}
 COA.Domain.SenseTypes = COA.Domain.SenseTypes or {}
 
 local NEEDS = { "thirsty", "hungry", "tired" } -- the first that is news goes first
@@ -32,7 +30,7 @@ function OwnNeeds.notice(seen, w, cfg)
   local has = {
     thirsty = pantry and #pantry.drinks == 0 and (ch.thirst or 0) >= cfg.drinkAtThirst,
     hungry = pantry and not hasFood(pantry) and (ch.hunger or 0) >= cfg.eatAtHunger,
-    tired = w.hour and HouseRules.holds({ from = cfg.tiredFromHour, to = cfg.tiredToHour }, w.hour),
+    tired = (ch.tired or 0) >= cfg.tiredAt,
   }
   seen.need = nil
   for _, need in ipairs(NEEDS) do

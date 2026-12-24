@@ -62,6 +62,10 @@
       "then": {"properties": {"data": {"$ref": "#/$defs/player_back"}}}
     },
     {
+      "if": {"properties": {"type": {"const": "woken"}}},
+      "then": {"properties": {"data": {"$ref": "#/$defs/woken"}}}
+    },
+    {
       "if": {"properties": {"type": {"const": "belongings"}}},
       "then": {"properties": {"data": {"$ref": "#/$defs/belongings"}}}
     },
@@ -94,10 +98,6 @@
       "then": {"properties": {"data": {"$ref": "#/$defs/own_needs"}}}
     },
     {
-      "if": {"properties": {"type": {"const": "bodies_near"}}},
-      "then": {"properties": {"data": {"$ref": "#/$defs/bodies_near"}}}
-    },
-    {
       "if": {"properties": {"type": {"const": "weather"}}},
       "then": {"properties": {"data": {"$ref": "#/$defs/weather"}}}
     },
@@ -112,6 +112,18 @@
     {
       "if": {"properties": {"type": {"const": "player_outfit"}}},
       "then": {"properties": {"data": {"$ref": "#/$defs/player_outfit"}}}
+    },
+    {
+      "if": {"properties": {"type": {"const": "heard_broadcast"}}},
+      "then": {"properties": {"data": {"$ref": "#/$defs/heard_broadcast"}}}
+    },
+    {
+      "if": {"properties": {"type": {"const": "free_time"}}},
+      "then": {"properties": {"data": {"$ref": "#/$defs/free_time"}}}
+    },
+    {
+      "if": {"properties": {"type": {"const": "search_over"}}},
+      "then": {"properties": {"data": {"$ref": "#/$defs/search_over"}}}
     },
     {
       "if": {"properties": {"type": {"const": "encounter_over"}}},
@@ -192,6 +204,14 @@
           "properties": {"kills": {"type": "integer"}, "times": {"type": "integer"}, "habit": {"$ref": "#/$defs/habit"}}
         },
         "home_activity": {"type": "string"},
+        "home": {"$ref": "#/$defs/home"},
+        "heard": {"$ref": "#/$defs/heard"},
+        "searching": {
+          "description": "What the child is looking for now; left out otherwise. left: the places to go, once they started.",
+          "type": "object",
+          "required": ["what", "looked"],
+          "properties": {"what": {"type": "string"}, "looked": {"type": "integer"}, "left": {"type": "integer"}}
+        },
         "willingness": {"$ref": "#/$defs/measure"},
         "house_rules": {
           "anyOf": [
@@ -221,12 +241,48 @@
         "health": {"$ref": "#/$defs/measure"},
         "food": {"$ref": "#/$defs/measure"},
         "water": {"$ref": "#/$defs/measure"},
+        "energy": {"$ref": "#/$defs/measure"},
+        "asleep": {"type": "boolean"},
         "outside": {"type": "boolean"},
         "zombies_near": {"$ref": "#/$defs/measure"},
         "bodies_near": {"$ref": "#/$defs/measure"},
         "player_distance": {"$ref": "#/$defs/measure"}
       }
     },
+    "home": {
+      "description": "What there is to do at home (COA/domain/behaviors/cautious_smart/HomeLife); left out when the child is not in it.",
+      "type": "object",
+      "properties": {
+        "activities": {"$ref": "#/$defs/names"},
+        "rooms": {"$ref": "#/$defs/names"},
+        "tvs": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "room": {"type": "string"},
+                  "on": {"type": "boolean"},
+                  "tape": {"description": "It plays a tape, not a channel.", "type": "boolean"},
+                  "channel": {"description": "The one it is on.", "type": "string"},
+                  "showing": {"description": "The channels with something on now.", "$ref": "#/$defs/names"},
+                  "nothing_on": {"description": "The others.", "$ref": "#/$defs/names"}
+                }
+              }
+            },
+            {"$ref": "#/$defs/empty"}
+          ]
+        }
+      }
+    },
+    "heard": {
+      "description": "The last lines the child heard on a TV or a radio nearby, oldest first; left out when there were none lately.",
+      "type": "object",
+      "required": ["source", "lines"],
+      "properties": {"source": {"$ref": "#/$defs/source"}, "channel": {"type": "string"}, "lines": {"$ref": "#/$defs/names"}}
+    },
+    "source": {"enum": ["tv", "radio"]},
     "orders": {
       "type": "object",
       "required": ["kind"],
@@ -387,11 +443,6 @@
       "required": ["need"],
       "properties": {"need": {"enum": ["thirsty", "hungry", "tired"]}, "tone": {"$ref": "#/$defs/tone"}, "minor": {"$ref": "#/$defs/minor"}}
     },
-    "bodies_near": {
-      "type": "object",
-      "required": ["count"],
-      "properties": {"count": {"type": "integer"}, "tone": {"$ref": "#/$defs/tone"}, "minor": {"$ref": "#/$defs/minor"}}
-    },
     "weather": {
       "type": "object",
       "required": ["what"],
@@ -414,6 +465,36 @@
         "took_off": {"$ref": "#/$defs/names"},
         "tone": {"$ref": "#/$defs/tone"},
         "minor": {"$ref": "#/$defs/minor"}
+      }
+    },
+    "woken": {
+      "description": "Asleep, a loud TV or radio near the child woke them.",
+      "type": "object",
+      "required": ["by"],
+      "properties": {"by": {"$ref": "#/$defs/source"}, "channel": {"type": "string"}}
+    },
+    "heard_broadcast": {
+      "type": "object",
+      "required": ["source", "lines"],
+      "properties": {
+        "source": {"$ref": "#/$defs/source"},
+        "channel": {"type": "string"},
+        "lines": {"$ref": "#/$defs/names"},
+        "tone": {"$ref": "#/$defs/tone"},
+        "minor": {"$ref": "#/$defs/minor"}
+      }
+    },
+    "free_time": {"type": "object", "properties": {"minor": {"$ref": "#/$defs/minor"}}},
+    "search_over": {
+      "type": "object",
+      "required": ["what", "outcome", "looked"],
+      "properties": {
+        "what": {"type": "string"},
+        "outcome": {"enum": ["found", "not_found", "not_inside", "scared"]},
+        "looked": {"description": "How many places the child looked in.", "type": "integer"},
+        "items": {"$ref": "#/$defs/names"},
+        "container": {"type": "string"},
+        "room": {"type": "string"}
       }
     },
     "habit": {

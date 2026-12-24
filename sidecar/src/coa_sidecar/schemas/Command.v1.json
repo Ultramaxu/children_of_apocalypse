@@ -44,6 +44,14 @@
       "if": {"properties": {"action": {"const": "treat_player"}}},
       "then": {"properties": {"args": {"$ref": "#/$defs/treat_player"}}}
     },
+    {
+      "if": {"properties": {"action": {"const": "look_for"}}},
+      "then": {"properties": {"args": {"$ref": "#/$defs/look_for"}}}
+    },
+    {
+      "if": {"properties": {"action": {"const": "do_at_home"}}},
+      "then": {"properties": {"args": {"$ref": "#/$defs/do_at_home"}}}
+    },
     {"if": {"properties": {"action": {"const": "goto"}}}, "then": {"properties": {"args": {"$ref": "#/$defs/place"}}}},
     {
       "if": {"properties": {"action": {"const": "set_name"}}},
@@ -122,6 +130,26 @@
     "treat_player": {
       "type": "object",
       "properties": {"part": {"description": "The wound's body part; left out: the worst one the child sees.", "type": "string"}}
+    },
+    "look_for": {
+      "type": "object",
+      "required": ["what", "words"],
+      "properties": {
+        "what": {"description": "In the child's words: a hammer.", "type": "string"},
+        "words": {"description": "Item names, or kinds of items, that would do.", "type": "array", "items": {"type": "string"}},
+        "room": {"description": "Only there, if the building has such a room.", "type": "string"}
+      }
+    },
+    "do_at_home": {
+      "description": "Which activities there are is the game's to say (COA/domain/HouseRules.lua, CHOICES).",
+      "type": "object",
+      "required": ["activity"],
+      "properties": {
+        "activity": {"type": "string"},
+        "room": {"type": "string"},
+        "channel": {"description": "tv: the channel's name, or a part of it.", "type": "string"},
+        "volume": {"description": "tv", "enum": ["quiet", "normal", "loud"]}
+      }
     },
     "set_name": {"type": "object", "required": ["name"], "properties": {"name": {"type": "string"}}},
     "set_home": {

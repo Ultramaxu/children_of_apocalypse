@@ -27,6 +27,11 @@ local ChildBody = {
   bones = {             -- on top of that, by bone
     Bip01_Head = 1.15,  -- children's heads are big for their bodies
   },
+  -- How high a chair's seat and a bed are, where a grown-up's hips are at 0.505.
+  -- A smaller body would sink into them: it is lifted by what it lost. Higher
+  -- if the child still sinks in, lower if there is a gap.
+  seatHeight = 0.24,
+  bedHeight = 0.29,
 
   DEFAULT_SEX = "boy",  -- saves from before the choice
 
@@ -52,11 +57,18 @@ local ChildBody = {
     },
   },
   skinTones = 5,
+  -- Hairstyles the player is not offered: a balding man's.
+  notForChildren = { Baldspot = true, Picard = true, Recede = true },
 }
 
 -- "boy" or "girl"; anything else is the default.
 function ChildBody.sexOr(sex)
   return sex and ChildBody.looks[sex] and sex or ChildBody.DEFAULT_SEX
+end
+
+-- The skin texture of a son or a daughter, by tone (1..skinTones).
+function ChildBody.skin(sex, tone)
+  return string.format(ChildBody.looks[sex].skin, tone)
 end
 
 -- One entry of a list. random: function() -> 0..1.

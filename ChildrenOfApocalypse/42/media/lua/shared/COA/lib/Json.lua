@@ -85,6 +85,10 @@ end
 
 -- Decode ---------------------------------------------------------------------
 
+-- The game's Lua has UTF-16 strings, as \u escapes are: this is one letter there,
+-- and two bytes in Lua 5.1.
+local UTF16 = #"\195\169" == 1
+
 local function utf8(code)
   if code < 0x80 then return string.char(code) end
   if code < 0x800 then
@@ -146,14 +150,14 @@ function Decoder:string()
         local code = tonumber(self.s:sub(self.i + 2, self.i + 5), 16)
         if not code then self:fail("bad \\u escape") end
         self.i = self.i + 6
-        if code >= 0xD800 and code <= 0xDBFF and self.s:sub(self.i, self.i + 1) == "\\u" then
+        if not UTF16 and code >= 0xD800 and code <= 0xDBFF and self.s:sub(self.i, self.i + 1) == "\\u" then
           local low = tonumber(self.s:sub(self.i + 2, self.i + 5), 16)
           if low and low >= 0xDC00 and low <= 0xDFFF then
             code = 0x10000 + (code - 0xD800) * 0x400 + (low - 0xDC00)
             self.i = self.i + 6
           end
         end
-        out[#out + 1] = utf8(code)
+        out[#out + 1] = UTF16 and string.char(code) or utf8(code)
       else
         self:fail("bad escape")
       end

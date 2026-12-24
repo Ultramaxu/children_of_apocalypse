@@ -61,6 +61,8 @@ media/lua/shared/COA/domain/   the child's decisions: orders + world snapshot ->
                                needs, the weather, ...), and whether his alert lets
                                him remark on it; Sight.lua: what he can see
   FirstAid.lua, behaviors/Care.lua  bandaging the player, holding still for them
+  Finding.lua, behaviors/Search.lua  looking for something in the house
+  Television.lua               the TVs: their channels, and what is on
   Templates.lua                templates by name
 media/lua/shared/COA/app/      ChildService: wires the domain to its ports;
                                Notices: what the player is told when loading or saving fails
@@ -68,6 +70,7 @@ media/lua/client/COA/adapters/ Project Zomboid side of the ports:
                                PZWorld (reads the game into a snapshot),
                                PZBody (carries out intents), PZStore (ModData),
                                PZInventory (his items: reads them, dresses him),
+                               PZHouse (the containers of the house, and what is in them),
                                PZNotice (dialogs and passing texts for the player)
 media/lua/client/COA_Child.lua wiring and game events; COA.Child is the API
 media/lua/client/COA_ChildPanel.lua the player's panel (sidebar button): gauges, orders
@@ -81,6 +84,26 @@ tests/                         specs for domain and app, with fake ports
 Run the tests with `lua5.1 tests/run.lua`. New behaviour starts as a failing
 spec in `tests/`, then the domain changes to pass it. Rules that depend on the
 world read it only through the snapshot (`PZWorld`), so they stay testable.
+
+### The game's Lua
+
+The game runs Lua on Kahlua, which is not quite Lua 5.1: a spec can pass on
+`lua5.1` and the code still break in the game. `tools/kahlua.sh` (2 s) runs the
+same specs on the engine in the game's own jar, with the game closed or not: run
+it after any change to the Lua code. What differs, so far:
+
+- no `next`, `xpcall`, `io` or `math.random`;
+- `%` keeps the sign: `-9 % 24` is `-9`, not `15`;
+- strings are UTF-16: `string.char(233)` is `é`, and `é` or `…` written in a
+  Lua file is garbled (the tool refuses those);
+- `gsub` with a function that gives `nil` puts in the capture, not the whole match;
+- after `{ ... }` in a function called with no arguments there, a call that
+  leaves an argument out can get a leftover value instead of `nil`: pass `nil`.
+
+The tool also refuses `getPlayer()`: it is whichever player the game updated last,
+and the child counts as one. `getSpecificPlayer(0)` is always the real player.
+
+It cannot show what the game's own objects do: the specs' fakes stand in for them.
 
 ### Mutation testing
 
@@ -306,7 +329,9 @@ later, and he still remembers both, and acts on them.
       game's own; give him food and drink (right-click, or the child panel)
       and he eats and drinks by himself when he needs to. An inventory
       window: change the child's clothes, give a backpack, manage what is in
-      it *(to test in the game)*. Sleep, fear and
+      it *(to test in the game)*. He tires while he is up and recovers asleep:
+      he says so, goes to bed early or naps when it is too much, and told to stay
+      out late he falls asleep there *(to test in the game)*. Fear and
       boredom still to do
 - [ ] First aid both ways: the child's health window, and the child bandaging
       the player, asked or by choice *(to test in the game)*. Still to do:
@@ -317,15 +342,23 @@ later, and he still remembers both, and acts on them.
       within 20 tiles; the player getting injured; the child getting
       injured; you came back after a long time; a bite on you. And what he
       notices (`COA/domain/Senses.lua`), as calm as he is: your wounds,
-      blood, drink, weapon and clothes, his own needs, bodies, the weather;
-      and thoughts of his own.
-      Still to do: a TV or radio playing
+      blood, drink, weapon and clothes, his own needs, the weather;
+      a TV or radio playing, and thoughts of his own
 - [ ] Simple autonomy at home: wander between rooms, sleep at night, hide
       when there's danger. Built in the domain (cautious_smart home life:
       roam, window, sit, read, TV; bed at night; hiding in the house) with
       **house rules** set in words ("no TV after 10 pm"), which he mostly
-      keeps ([docs/templates.md](docs/templates.md)). Still to do in the
-      body: lying on a bed, the reading animation (he sits for both)
+      keeps ([docs/templates.md](docs/templates.md)). His mind can choose what
+      he does there, from what he remembers or was asked: put on a TV channel,
+      turn it off, read, go to a room, nap *(to test in the game)*. Talked to, he
+      comes and stays beside the player until 30 s after the last word, then goes
+      back to it; and he goes to see what the player is up to, near the house too
+      *(to test in the game)*. He sits on
+      chairs and couches, sleeps lying in the bed, and holds a book when he
+      reads *(to test in the game)*
+- [ ] Errands: "I'm looking for a hammer" sends him through the cupboards
+      until he finds one, and he tells you where it is *(to test in the
+      game)*. Still to do: bringing it to you
 - [x] **Budget:** a cap on LLM calls per in-game hour and per real-time day,
       shown in a debug panel with the cost so far (`coa_sidecar/budget.py`:
       per game hour 4 calls he starts himself on urgent things and 2 on what

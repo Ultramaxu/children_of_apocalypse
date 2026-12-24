@@ -52,7 +52,7 @@ and read their diff.
 | type | data |
 |---|---|
 | `hello` | `{ game_session, child, context }`: the game started (child: see heartbeat; context: `{ save_id, world_hours, player_name, player_first_name, town, child_sex }`: which save and how old it is in game hours, and what the persona template needs) |
-| `heartbeat` | every 10 s: `{ present, template, orders, pos, alert, hope, time, world_hours, places, health, food, water, outside, zombies_near, bodies_near, player_distance }` (or `{ present = false }`); `bodies_near`: the dead bodies he sees now (they do not raise his alert); `world_hours` stamps his memories, the model doesn't see it; `places`: `{ home = { name, distance, direction }?, avoid = [ { name, radius, distance, direction } ], known = [ { id, what, rooms?, x, y, z, distance, direction? } ] }`, distances and directions from the player; `known` ids: `here`, `building:<id>`, `note:<n>`; `player_look`: `{ wearing = { name, ... }, holding = name? }` (the player as he last saw them: clothes, never underwear, and the weapon in hand); `carrying`: `{ wearing, food, drink, other = { name, ... }, bag = name? }` (what the child has on them; the same things counted, "Nails x20", rotten food marked, at most 12 names a list); `first_aid`: `{ your_wounds, player_wounds? = { "Neck (bitten, bleeding)", ... }, your_bandages, player_bandages }` (the child's wounds, the player's that he sees, left out when they are out of sight, and how many clean bandages each has); `player_clearing`: `{ kills, times?, habit? = "first", "again" or "used_to_it" }` while the player is killing zombies and a minute after: how many, how many times he has seen them do it, how used to it he is; `willingness`: how ready he is to go along with what he is told, 0..100 (his obedience; cautious_smart only); home life: `home_activity` (roam, window, sit, read, tv, idle, sleep, hide), `house_rules` (`[ { id, text } ]`), `secrets` (`[ { rule, activity, at } ]`: rules he broke unseen) |
+| `heartbeat` | every 10 s: `{ present, template, orders, pos, alert, hope, time, world_hours, places, health, food, water, energy, asleep?, outside, zombies_near, bodies_near, player_distance }` (or `{ present = false }`); `bodies_near`: the dead bodies he sees now (they are nothing to him: only for when the player asks); `world_hours` stamps his memories, the model doesn't see it; `places`: `{ home = { name, distance, direction }?, avoid = [ { name, radius, distance, direction } ], known = [ { id, what, rooms?, x, y, z, distance, direction? } ] }`, distances and directions from the player; `known` ids: `here`, `building:<id>`, `note:<n>`; `player_look`: `{ wearing = { name, ... }, holding = name? }` (the player as he last saw them: clothes, never underwear, and the weapon in hand); `carrying`: `{ wearing, food, drink, other = { name, ... }, bag = name? }` (what the child has on them; the same things counted, "Nails x20", rotten food marked, at most 12 names a list); `first_aid`: `{ your_wounds, player_wounds? = { "Neck (bitten, bleeding)", ... }, your_bandages, player_bandages }` (the child's wounds, the player's that he sees, left out when they are out of sight, and how many clean bandages each has); `player_clearing`: `{ kills, times?, habit? = "first", "again" or "used_to_it" }` while the player is killing zombies and a minute after: how many, how many times he has seen them do it, how used to it he is; `energy`: how rested he is, 100 less his tiredness (docs/templates.md); `asleep`: `true` while he sleeps, else left out; `willingness`: how ready he is to go along with what he is told, 0..100 (his obedience; cautious_smart only); home life: `home_activity` (roam, window, sit, read, tv, see_player, idle, sleep, hide, or talk: beside the player, talking), `house_rules` (`[ { id, text } ]`), `secrets` (`[ { rule, activity, at } ]`: rules he broke unseen); `home` (only when he is in it, or just out of it with the player): `{ activities, rooms, tvs = [ { room, on, tape, channel, showing, nothing_on } ] }`, what there is to do there, with the channels that have something on now and those that don't; `heard`: `{ source, channel, lines }`, the last he heard on a TV or a radio, for 3 minutes; `searching`: `{ what, looked, left? }` while he looks for something |
 | `ping` | from the debug panel's "Ping mind" |
 | `player_said` | `{ text, state }`: the player talked to him (the talk box); `state` as in heartbeat |
 | `look_at` | `{ image, distance, state }`: the player pointed at something for him to look at (the child panel's **Look at this**). `image`: the id of its picture, 800x800 screen pixels around the click, the world without the UI (Java `LookCapture`). The sidecar fetches it with `GET /image?id=N&wait=S`: `{ id, media_type = "image/jpeg", data = base64 }`, waiting up to `S` seconds (at most 10) while it is taken, or 404; the game keeps the last 8. `distance`: tiles from him to the spot. The mind's call is talk (the player asked); with no mind, or no picture, he says a line of his own (`lookAt`) |
@@ -73,24 +73,27 @@ and read their diff.
 | `player_wounded` | `{ where = { name, ... }, tone }`: he sees the player bleed, by body part (not a bite, nor under a bandage or clothes) |
 | `player_bloody` | `{ amount = "some" or "lots", tone }`: blood on the player, theirs or not |
 | `player_drunk` | `{ level = "tipsy" or "drunk", tone }` |
-| `own_needs` | `{ need = "thirsty", "hungry" or "tired", tone }`: thirsty or hungry with nothing on him for it; tired: up late |
-| `bodies_near` | `{ count, tone }`: dead bodies he had not seen before; how many he sees |
+| `own_needs` | `{ need = "thirsty", "hungry" or "tired", tone }`: thirsty or hungry with nothing on him for it; tired: up too long |
 | `weather` | `{ what = "thunder", "rain" or "cold", tone }` |
 | `musing` | `{ about = "world", "before", "player", "future", "here" or "silly", tone }`: a thought of his own crosses his mind; the words are the mind's |
+| `woken` | `{ by = "tv" or "radio", channel? }`: asleep, a loud one near him woke him, at most every 5 minutes; he comes to the player if they are in the house |
+| `heard_broadcast` | `{ source = "tv" or "radio", channel?, lines = { text, ... }, tone }`: what he hears on a TV or a radio near him, every 5 lines: the last 8, oldest first |
+| `free_time` | `{}`: at home, with nothing given to do, at most every 2 game hours: the mind may choose what he does (`do_at_home`). Only while a mind is online; the dice choose meanwhile |
+| `search_over` | `{ what, outcome, looked, items?, container?, room? }`: how looking for something went (`look_for`): `found` (then what, in which container, in which room), `not_found`, `not_inside` (he is in no building), `scared`; `looked`: how many places. The player asked for it, so the mind's call for it counts as talk, with no hourly cap |
 | `encounter_over` | `{ seconds, zombies, kills?, times?, habit? }`: safe again after zombies (a fight or a flee): how long, how many around him at most, and, if the player was killing them, what `player_clearing` says (below 3 kills: only `kills`). The mind may say something, or not; like the wakeups, only while a mind is online, else he may say a line |
 | `broke_rule` | `{ id, rule, activity, caught = true }`: the player saw him break a house rule (`activity` `sleep`: up past bedtime). Like the wakeups: only while a mind is online, else he says a line |
 
-`belongings`, `own_needs`, `bodies_near`, `weather`, `musing`, `treated_player`, `was_treated` and the `player_...` ones
+`belongings`, `own_needs`, `weather`, `musing`, `heard_broadcast`, `treated_player`, `was_treated` and the `player_...` ones
 with a `tone` are what he notices
 (`COA/domain/Senses.lua`). His alert decides whether he remarks on it at all,
 and the `tone`: `calm`, `uneasy`, `scared` or `panicked`, which the mind is
 told in words. With no mind online, or over its budget, he says his own line
 for that tone (`playerArmed_uneasy`, ...); `belongings` has none. Their calls
 are "remarks", with an hourly budget apart from the urgent events'. `minor =
-true` marks small talk (`player_armed`, `player_outfit`, `weather`, `musing`): it leaves
+true` marks small talk (`player_armed`, `player_outfit`, `weather`, `musing`, `heard_broadcast`, `free_time`): it leaves
 the hour's last remark for the others.
 
-`zombies_many`, `player_hurt`, `child_hurt`, `player_bitten` and `player_back` wake the mind whatever his alert (`COA/domain/Wakeups.lua`; the numbers are his
+`zombies_many`, `player_hurt`, `child_hurt`, `player_bitten`, `player_back` and `woken` wake the mind whatever his alert (`COA/domain/Wakeups.lua`; the numbers are his
 template's config). They are sent only while a mind is online; with none,
 he says a line of his own. The mind makes an LLM call for each, within its
 budget (`coa_sidecar/budget.py`); over it, it sends `say_line` instead.
@@ -118,6 +121,8 @@ budget (`coa_sidecar/budget.py`); over it, it sends `say_line` instead.
 | `follow`, `stay`, `hide` | `{}` |
 | `eat`, `drink` | `{}`: eat or drink some of what he carries now (with nothing, he says so) |
 | `treat_player` | `{ part? }`: go to the player and bandage that wound (a body part as in `first_aid`, or one the player told him of), else the worst he sees. How it went comes as `treated_player` |
+| `look_for` | `{ what, words = { word, ... }, room? }`: look for it in the containers of the building he is in, one after the other. `words`: item names or kinds that would do. How it went comes as `search_over` |
+| `do_at_home` | `{ activity, room?, channel?, volume? }`: do that at home now: `roam`, `window`, `sit`, `read`, `tv`, `tv_off`, `sleep` or `see_player` (to the player, near the house too; `home.activities` has it when they are near enough); `channel` (a name, or a part of it) and `volume` (`quiet`, `normal`, `loud`) for `tv`. He stays, if he was not staying. It fails when he is not in his home |
 | `goto` | `{ x, y, z }` |
 | `set_name` | `{ name }`: his name (shown in the chat log, given to his body) |
 | `set_home` | `{ name, x, y, z }`: home is the building there (any floor), or that spot; a house mark on the player's map |

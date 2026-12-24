@@ -75,7 +75,12 @@ public final class ChildBodies {
         // getIsoGameCharacter is null for players not bound to a character (props, UI models).
         IsoGameCharacter character = player.getIsoGameCharacter();
         if (character == null || !player.isReady() || !player.hasSkinningData()) return Optional.empty();
-        return Optional.ofNullable(proportions.get(character)).map(p -> p.shrink(new PlayerBones(player)));
+        return Optional.ofNullable(proportions.get(character)).map(p -> p.shrink(new PlayerBones(player), on(character)));
+    }
+
+    private static Proportions.On on(IsoGameCharacter character) {
+        if (character.isOnBed()) return Proportions.On.BED;
+        return character.isSittingOnFurniture() ? Proportions.On.SEAT : Proportions.On.GROUND;
     }
 
     /** On leaving updateModelTransforms: the adult scales back, for the next frame's blend. */
@@ -118,6 +123,20 @@ public final class ChildBodies {
             BoneTransform t = player.getBoneTransformAt(i);
             t.getPRS(pos, rot, scale);
             scale.set(x, y, z);
+            t.set(pos, rot, scale);
+        }
+
+        @Override public void position(int i, float[] out) {
+            player.getBoneTransformAt(i).getPRS(pos, rot, scale);
+            out[0] = pos.x;
+            out[1] = pos.y;
+            out[2] = pos.z;
+        }
+
+        @Override public void setPosition(int i, float x, float y, float z) {
+            BoneTransform t = player.getBoneTransformAt(i);
+            t.getPRS(pos, rot, scale);
+            pos.set(x, y, z);
             t.set(pos, rot, scale);
         }
     }

@@ -87,12 +87,12 @@ function COATalkBox.send(text)
   text = tostring(text or ""):gsub("^%s+", ""):gsub("%s+$", "")
   COATalkBox.close()
   if text == "" then return end
-  getPlayer():Say(text)
+  getSpecificPlayer(0):Say(text)
   if COA.ChatLog then COA.ChatLog.add("You", text) end
   local status = COA.Child.status()
   if not status.present then return end
+  COA.Child.playerTalked()
   if COA.Bridge and COA.Bridge.mindOnline() then
-    COA.Child.playerTalked()
     COA.Bridge.emit("player_said", { text = text, state = status })
     COA.Child.say("...")
   else

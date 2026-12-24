@@ -34,7 +34,7 @@ local REFUSALS = {
 local function inventory() return COA.Child.inventory end
 local function child() return COA.Child.body:npc() end
 
-local function refuse(why) getPlayer():Say(string.format(REFUSALS[why], COA.Child.name())) end
+local function refuse(why) getSpecificPlayer(0):Say(string.format(REFUSALS[why], COA.Child.name())) end
 
 function B.near(player, npc)
   local dx, dy = player:getX() - npc:getX(), player:getY() - npc:getY()
@@ -52,7 +52,7 @@ end
 -- Go stand beside the child (queued, when not there yet). Returns whether
 -- the rest can be queued.
 function B.approach()
-  local player, npc = getPlayer(), child()
+  local player, npc = getSpecificPlayer(0), child()
   if not npc then return false end
   if B.beside(player, npc) then return true end
   if B.near(player, npc) then
@@ -133,7 +133,7 @@ end
 -- Orders ----------------------------------------------------------------------
 
 local function transfer(item, to)
-  ISTimedActionQueue.add(ISInventoryTransferUtil.newInventoryTransferAction(getPlayer(), item, item:getContainer(), to))
+  ISTimedActionQueue.add(ISInventoryTransferUtil.newInventoryTransferAction(getSpecificPlayer(0), item, item:getContainer(), to))
 end
 
 -- Give the child these (the game's items): into the bag, else the pockets.
@@ -170,7 +170,7 @@ function B.wear(items)
     if ok and item:isFavorite() and not inventory():describe(item).his then ok, why = nil, "favorite" end
     if ok then
       if ready == nil then ready = B.approach() end
-      if ready then ISTimedActionQueue.add(COADressAction:new(getPlayer(), child(), item, true)) end
+      if ready then ISTimedActionQueue.add(COADressAction:new(getSpecificPlayer(0), child(), item, true)) end
     elseif why == "notClothes" then
       rest[#rest + 1] = item
     else
@@ -181,13 +181,13 @@ function B.wear(items)
 end
 
 function B.takeOff(item)
-  if B.approach() then ISTimedActionQueue.add(COADressAction:new(getPlayer(), child(), item, false)) end
+  if B.approach() then ISTimedActionQueue.add(COADressAction:new(getSpecificPlayer(0), child(), item, false)) end
 end
 
 -- Take these from the child.
 function B.take(items)
   if #items == 0 or not B.approach() then return end
-  for _, item in ipairs(items) do transfer(item, getPlayer():getInventory()) end
+  for _, item in ipairs(items) do transfer(item, getSpecificPlayer(0):getInventory()) end
 end
 
 -- where: "bag" | "pockets", the child's.
@@ -216,7 +216,7 @@ end
 Events.OnRefreshInventoryWindowContainers.Add(function(page, stage)
   if stage ~= "beforeFloor" or page.onCharacter or page.player ~= 0 then return end
   local npc = COA.Child and child()
-  if not npc or not B.beside(getPlayer(), npc) then return end
+  if not npc or not B.beside(getSpecificPlayer(0), npc) then return end
   for _, bag in ipairs(inventory():bags()) do
     local title = COA.Child.name() .. ": " .. bag:getName()
     local button = page:addContainerButton(bag:getInventory(), bag:getTex(), title, title)
@@ -234,7 +234,7 @@ Events.OnTick.Add(function()
   local now = getTimestampMs()
   if now < nextCheck then return end
   nextCheck = now + CHECK_MS
-  local player, npc = getPlayer(), COA.Child and child()
+  local player, npc = getSpecificPlayer(0), COA.Child and child()
   local beside = player ~= nil and npc ~= nil and B.beside(player, npc)
   if beside ~= wasBeside then
     wasBeside = beside

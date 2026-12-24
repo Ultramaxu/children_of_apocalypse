@@ -28,6 +28,10 @@ attack flags onto the NPC every frame). B42 animals (`IsoAnimal`) are also
   with the PZ adapters in `COA/adapters/`).
 
 - Survives save and load with position and injuries (`NpcStore.java`).
+- The game takes him out of the world with the area he is in, once the player is
+  far enough (`IsoChunk.removeFromWorld`). `PZBody:keepIfLost` then keeps him in
+  `NpcStore`'s pending bodies: saved with the game, rebuilt when the player is
+  near, or next to them with **Bring here** (`PZBody:bringNearPlayer`).
 
 - Spawns with a body (random survivor: skin, hair; no clothes yet).
 - Walks along paths with the normal walk animation.

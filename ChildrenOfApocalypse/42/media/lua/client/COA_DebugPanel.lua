@@ -17,7 +17,7 @@ local BUTTONS = {
   { "Follow me",              function() COA.Child.follow() end },
   { "Stay here",              function() COA.Child.stay() end },
   { "Mark this spot",         function()
-      local p = getPlayer()
+      local p = getSpecificPlayer(0)
       mark = { math.floor(p:getX()), math.floor(p:getY()), math.floor(p:getZ()) }
     end },
   { "Go to mark",             function() if mark then COA.Child.goTo(mark[1], mark[2], mark[3]) end end },

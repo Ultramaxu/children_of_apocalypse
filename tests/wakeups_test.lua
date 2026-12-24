@@ -138,7 +138,7 @@ end)
 describe("wakeups: his own line when no mind answers", function()
   it("has a line for each", function()
     eq(Wakeups.LINES, { zombies_many = "zombiesMany", player_hurt = "playerHurt", child_hurt = "childHurt",
-                        player_bitten = "playerBitten", player_back = "playerBack" })
+                        player_bitten = "playerBitten", player_back = "playerBack", woken = "tooLoud" })
     for _, key in pairs(Wakeups.LINES) do truthy(Templates.basic.LINES[key], key) end
   end)
 end)

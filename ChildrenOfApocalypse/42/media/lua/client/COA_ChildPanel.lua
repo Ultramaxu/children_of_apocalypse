@@ -1,9 +1,10 @@
 -- COA_ChildPanel.lua
 -- The player's view of the child: a button in the left sidebar (below the
--- vanilla ones) toggles a panel with his gauges (health, food, water, alert,
--- hope), his basic orders (follow, stay here, hide, go home), setting home
--- where you stand, giving him food or drink (COA_Feed), his inventory
--- (COA_InventoryWindow), first aid both ways (COA_FirstAid), showing him
+-- vanilla ones) toggles a panel with his gauges (health, food, water,
+-- energy, alert, hope), his basic orders (follow, stay here, hide, go home), bringing him
+-- next to you, setting home where you stand, giving him food or drink (COA_Feed), his inventory
+-- (COA_InventoryWindow), first aid both ways (COA_FirstAid), hair and skin
+-- (COA_Looks), showing him
 -- something (COA_Look), Talk and the chat log. Reads and orders through
 -- COA.Child and COA.Places only.
 
@@ -19,6 +20,7 @@ local GAUGES = {
   { key = "health", label = "Health", color = { 0.80, 0.25, 0.25 } },
   { key = "food",   label = "Food",   color = { 0.85, 0.55, 0.20 } },
   { key = "water",  label = "Water",  color = { 0.30, 0.55, 0.90 } },
+  { key = "energy", label = "Energy", color = { 0.65, 0.50, 0.90 } },
   { key = "alert",  label = "Alert",  color = { 0.95, 0.80, 0.20 } },
   { key = "hope",   label = "Hope",   color = { 0.40, 0.80, 0.40 } },
 }
@@ -28,8 +30,9 @@ local ORDERS = {
   { "Stay here", function() COA.Child.stay() end },
   { "Hide",      function() COA.Child.hide() end },
   { "Go home",   function() if COA.Places then COA.Places.goHome() end end },
+  { "Bring here", function() COA.Child.bring() end },
   { "Set home here", function()
-      local p = getPlayer()
+      local p = getSpecificPlayer(0)
       if p and COA.Places then
         COA.Places.setHome("Home", math.floor(p:getX()), math.floor(p:getY()), math.floor(p:getZ()))
       end
@@ -39,6 +42,7 @@ local ORDERS = {
   { "Health",    function() if COA.FirstAid then COA.FirstAid.check() end end },
   { "Treat me",  function() if COA.FirstAid then COA.FirstAid.treatMe() end end },
   { "Look at this", function() if COA.Look then COA.Look.start() end end },
+  { "Looks...",  function() if COA.Looks then COA.Looks.openMenu() end end },
   { "Talk (T)",  function() if COATalkBox then COATalkBox.open() end end },
   { "Chat log",  function() if COA.ChatLog then COA.ChatLog.toggle() end end },
 }
@@ -68,7 +72,8 @@ function COAChildPanel:render()
   if self.isCollapsed then return end
   local g = COA.Child.gauges()
   if not g then
-    self:drawText("No child with you.", PAD, self.gaugesY, 1, 1, 1, 1, UIFont.Small)
+    self:drawText(COA.Child.away() and COA.Child.name() .. " is too far away." or "No child with you.", PAD, self.gaugesY, 1, 1, 1, 1, UIFont.Small)
+    self:drawText("Bring here: next to you, wherever they are.", PAD, self.gaugesY + ROW_H, 1, 1, 1, 1, UIFont.Small)
     return
   end
   local barX, barW = PAD + LABEL_W, self.width - PAD * 2 - LABEL_W - 40

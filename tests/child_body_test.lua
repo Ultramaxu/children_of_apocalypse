@@ -20,6 +20,11 @@ describe("child body proportions", function()
       truthy(positive(f), bone .. " = " .. tostring(f))
     end
   end)
+
+  it("knows how high a seat and a bed are: below a standing grown-up's hips, the bed no lower", function()
+    truthy(positive(ChildBody.seatHeight) and ChildBody.seatHeight <= ChildBody.bedHeight, "seat")
+    truthy(ChildBody.bedHeight < 0.505, "bed")
+  end)
 end)
 
 describe("a son or a daughter", function()

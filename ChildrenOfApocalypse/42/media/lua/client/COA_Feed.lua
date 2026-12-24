@@ -4,13 +4,15 @@
 -- you hand over the one you pick (COA.Belongings.give). He eats or drinks by
 -- himself when hungry or thirsty (COA/domain behaviors Base:needs). The
 -- right-click menu also opens his inventory, where anything can be given
--- (COA_InventoryWindow), and has first aid (COA_FirstAid).
+-- (COA_InventoryWindow), has first aid (COA_FirstAid),
+-- and changes his hair and skin (COA_Looks).
 
 require "ISUI/ISContextMenu"
 require "COA/adapters/PZWorld"
 require "COA_Belongings"
 require "COA_InventoryWindow"
 require "COA_FirstAid"
+require "COA_Looks"
 
 COA = COA or {}
 
@@ -57,7 +59,7 @@ end
 
 -- The child panel's Give button: the same list, at the mouse.
 function F.openMenu()
-  local player = getPlayer()
+  local player = getSpecificPlayer(0)
   if not player or not COA.Child.body:npc() then return end
   local context = ISContextMenu.get(player:getPlayerNum(), getMouseX(), getMouseY())
   F.addOptions(context, player)
@@ -77,4 +79,7 @@ Events.OnFillWorldObjectContextMenu.Add(function(playerNum, context, worldObject
   context:addOption(COA.Child.name() .. "'s things", nil, COAInventoryWindow.open)
   context:addOption("Check " .. COA.Child.name() .. "'s health", nil, COA.FirstAid.check)
   context:addOption("Ask " .. COA.Child.name() .. " to treat me", nil, COA.FirstAid.treatMe)
+  local looks = ISContextMenu:getNew(context)
+  context:addSubMenu(context:addOption(COA.Child.name() .. "'s looks"), looks)
+  COA.Looks.addOptions(looks)
 end)
