@@ -2,6 +2,7 @@
 -- actions, up again before he walks, and on the ground when it cannot be.
 -- With fakes of the game.
 package.path = "ChildrenOfApocalypse/42/media/lua/client/?.lua;" .. package.path
+local Bed = require "COA/domain/Bed"
 local describe, it, eq, truthy = T.describe, T.it, T.eq, T.truthy
 
 local SEAT = { kind = "seat", x = 8, y = 20, z = 0 }
@@ -16,11 +17,17 @@ local function seating(o, fn)
   local before = {}
   local g = { queue = {}, events = {}, vars = {}, log = {}, now = 0, rests = nil, faced = 0, sneaking = nil, cleared = 0, reset = 0 }
   local furniture = {
-    name = "chair", getProperties = always({ get = function(_, k) return k == "CustomName" and (o.name or "Chair") or nil end }),
+    name = "chair", getProperties = always({
+      get = function(_, k) return k == "CustomName" and (o.name or "Chair") or k == "Facing" and o.facing ~= false and "S" or nil end,
+      has = function(_, flag) return flag == "bed flag" end }),
+    getX = always(BED.x), getY = always(BED.y), getZ = always(0),
     isFurnitureOccupied = function() return g.occupied or false end,
-    getSprite = always({ getSpriteGrid = always(o.grid ~= false and {} or nil) }),
+    getSprite = always({ getSpriteGrid = always(o.grid ~= false and {
+      getSpriteGridPosX = always(0), getSpriteGridPosY = always(1), getWidth = always(1), getHeight = always(2) } or nil) }),
   }
   local other = { getProperties = always(nil) }
+  local head = { name = "head", getProperties = always({ get = always(nil), has = always(true) }),
+                 getX = always(BED.x), getY = always(BED.y - 1), getZ = always(0) }
   local npc = {
     isOnBed = function() return g.rests == "bed" end,
     isSittingOnFurniture = function() return g.rests == "seat" end,
@@ -34,7 +41,7 @@ local function seating(o, fn)
     getVariableBoolean = function(_, k) return g.vars[k] == true end,
     getVariableString = function(_, k) return g.vars[k] end,
     setSneaking = function(_, v) g.sneaking = v end, setSprinting = function() end,
-    faceLocationF = function() g.faced = g.faced + 1 end,
+    faceLocationF = function(_, x, y) g.faced, g.looks = g.faced + 1, { x, y } end,
     getX = always(8.5), getY = always(21.5), getZ = always(0),
   }
   local function action(name, more)
@@ -47,7 +54,15 @@ local function seating(o, fn)
   local globals = {
     coaNpcOffBed = function(who) g.freed, g.rests = who, nil end,
     getTimestampMs = function() return g.now end,
-    getCell = always({ getGridSquare = function() if not o.unloaded then return square end end }),
+    getCell = always({ getGridSquare = function(_, x, y)
+      if o.unloaded then return nil end
+      if x == BED.x and y == BED.y - 1 then return { getObjects = always(list(o.half and { other } or { other, head })) } end
+      if o.name ~= "Bed" or x < BED.x - 1 or x == BED.x and y == BED.y then return square end
+      if x == BED.x + 1 and y == BED.y then return nil end -- the edge of what is loaded
+      return { isFree = always(not o.crammed and not (x == BED.x + 1)),
+               isBlockedTo = function(_, to) return x == BED.x - 1 and to ~= square end } -- a wall by his head
+    end }),
+    IsoFlagType = { bed = "bed flag" },
     instanceof = always(false),
     PlayerSitOnGroundState = { instance = always({}) },
     CharacterActionAnims = { Read = "Read" },
@@ -58,19 +73,20 @@ local function seating(o, fn)
     },
     ISWalkToTimedAction = { new = function() return action("walk") end },
     ISWaitWhileGettingUp = { new = function() return action("get up", { forceComplete = function(a) a.over = true end }) end },
-    ISPathFindAction = { pathToSitOnFurniture = function(_, who, what, any)
+    ISGetOnBedAction = { new = function(_, who, what)
+      truthy(who == npc, "he does")
+      return action("get in bed", { bed = what })
+    end },
+    ISPathFindAction = { pathToNearest = function(_, who, spots)
+      truthy(who == npc, "he walks")
+      return action("path", { spots = spots })
+    end, pathToSitOnFurniture = function(_, who, what, any)
       truthy(who == npc and what == furniture and any, "the path to it")
       return action("path", { setOnComplete = function(a, f) a.done = f end })
     end },
     ISRestAction = { new = function(_, who, what, animated)
       truthy(who == npc and what == furniture and animated, "to rest on it")
       return action("sit down", { forceProgressBar = true })
-    end },
-    ISWorldObjectContextMenu = { onGetOnBed = function(who, what)
-      truthy(who == npc and what == furniture, "in that bed")
-      if o.broken then error("no such half of the bed") end
-      g.queue[#g.queue + 1] = action("path")
-      g.queue[#g.queue + 1] = action("get in bed")
     end },
     ISBaseTimedAction = { new = function() return action("read", {
       setAnimVariable = function(_, k, v) g.vars[k] = v end,
@@ -372,11 +388,29 @@ describe("PZBody: in bed", function()
     end)
   end)
 
-  it("the game fails to: on the ground, and the log says so", function()
-    seating({ name = "Bed", broken = true }, function(g)
+  it("by the way the bed itself faces, from its head, whatever half he was sent to", function()
+    seating({ name = "Bed" }, function(g)
       g.apply(sleep())
-      eq({ g.names(), g.events, #g.log }, { {}, { "EventSitOnGround" }, 1 })
+      local s = Bed.spots("S", BED.x, BED.y - 1)
+      eq(g.queue[1].spots, { s[3].x, s[3].y, BED.z, s[5].x, s[5].y, BED.z }, "not through a wall, nor where something stands")
+      local a = g.queue[2]
+      eq(a.bed.name, "head")
+      a:setBeforeSitDirection() -- he stands at 8.5, 21.5
+      local way, x, y = Bed.wayIn("S", BED.x, BED.y - 1, 8.5, 21.5)
+      eq({ g.vars.OnBedDirection, g.looks }, { way, { x, y } })
+      a:setWhileSittingDirection()
+      eq(g.looks, { Bed.ahead("S", 8.5, 21.5) })
     end)
+  end)
+
+  it("half of it gone, facing nowhere, or no room by it: on the ground, and the log says so", function()
+    for what, o in pairs({ half = { half = true }, nowhere = { facing = false }, no_room = { crammed = true } }) do
+      o.name = "Bed"
+      seating(o, function(g)
+        g.apply(sleep())
+        eq({ g.names(), g.events, #g.log }, { {}, { "EventSitOnGround" }, 1 }, what)
+      end)
+    end
   end)
 end)
 

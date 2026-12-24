@@ -341,7 +341,8 @@ is for a nap by day: at night, or too tired, he goes to bed.
 a seat or a bed, and its tile), as well as his posture. The body (`PZBody:settle`)
 gets him on it with the game's own actions, the ones "Rest" uses for a seat, and
 for a bed `ISGetOnBedAction`, which the game ships with its animations but never
-uses. If it is gone, taken, out of reach, or the game has no way onto it, he sits on
+uses. How the bed lies, and where to get in from, is ours (`COA/domain/Bed.lua`): the
+game's own `onGetOnBed` goes by the side one sits on, and fails for many beds. If it is gone, taken, out of reach, or the game has no way onto it, he sits on
 the ground there. He is up before he walks off. Reading, he holds a book, for show:
 it is no item. To watch TV he takes the nearest seat in front of it that does not
 look away, up to `tvSeatTiles` from it, else the ground. A smaller body would sink

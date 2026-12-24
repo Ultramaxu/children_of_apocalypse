@@ -12,8 +12,8 @@
 --   anything, is forceGetUp.
 -- - Sitting on furniture is what "Rest" does: ISPathFindAction to where the seat
 --   is sat on from, then ISRestAction. Lying in a bed is ISGetOnBedAction, which
---   the game has with its animations but never uses. He walks off only once he
---   is up (getUp).
+--   the game has with its animations but never uses; where from, and which way
+--   round, is ours (COA/domain/Bed). He walks off only once he is up (getUp).
 -- - Reading is an action of ours: the game's reading animation, and its book's
 --   model in his hands. There is no real book.
 -- - Climbing through a window: vanilla's walkAdjWindowOrDoor + ISClimbThroughWindow.
@@ -27,6 +27,7 @@
 -- - The look goes on the descriptor before the body is made (IsoPlayer.new
 --   copies it); clothes are real items, worn, so they save with the body.
 
+require "COA/domain/Bed"
 require "COA/domain/ChildBody"
 require "COA/adapters/PZWorld"
 
@@ -383,6 +384,58 @@ local function furnitureAt(on)
   return nil
 end
 
+-- The piece of a bed standing there, or nil.
+local function bedPieceAt(x, y, z)
+  local sq = getCell():getGridSquare(x, y, z)
+  local objects = sq and sq:getObjects()
+  for i = 0, (objects and objects:size() or 0) - 1 do
+    local props = objects:get(i):getProperties()
+    if props and props:has(IsoFlagType.bed) then return objects:get(i) end
+  end
+  return nil
+end
+
+-- Of the places to get in from, those he can stand at with no wall between it and the
+-- bed: { x, y, z, x, y, z, ... }, as the game's pathfinder wants it.
+local function openSpots(spots, z)
+  local out, cell = {}, getCell()
+  for _, s in ipairs(spots) do
+    local sq, bed = cell:getGridSquare(math.floor(s.x), math.floor(s.y), z), cell:getGridSquare(s.bx, s.by, z)
+    if sq and sq:isFree(false) and not sq:isBlockedTo(bed) then
+      out[#out + 1] = s.x
+      out[#out + 1] = s.y
+      out[#out + 1] = z
+    end
+  end
+  return out
+end
+
+-- Up to that bed and into it, with the game's own action but our directions
+-- (COA/domain/Bed). False: half of it is gone, it faces nowhere, or there is no room
+-- to stand by it.
+local function getInBed(npc, piece)
+  local Bed = COA.Domain.Bed
+  local facing, sprite = COA.Adapters.PZWorld.prop(piece, "Facing"), piece:getSprite()
+  local grid = sprite:getSpriteGrid()
+  local dx, dy = Bed.toHead(facing, { col = grid:getSpriteGridPosX(sprite), row = grid:getSpriteGridPosY(sprite),
+                                      cols = grid:getWidth(), rows = grid:getHeight() })
+  if not dx then return false end
+  local hx, hy, z = piece:getX() + dx, piece:getY() + dy, piece:getZ()
+  local head = bedPieceAt(hx, hy, z)
+  local spots = openSpots(Bed.spots(facing, hx, hy), z)
+  if not head or #spots == 0 then return false end
+  local action = ISGetOnBedAction:new(npc, head)
+  function action.setBeforeSitDirection()
+    local way, x, y = Bed.wayIn(facing, hx, hy, npc:getX(), npc:getY())
+    npc:setVariable("OnBedDirection", way)
+    npc:faceLocationF(x, y)
+  end
+  function action.setWhileSittingDirection() npc:faceLocationF(Bed.ahead(facing, npc:getX(), npc:getY())) end
+  ISTimedActionQueue.add(ISPathFindAction:pathToNearest(npc, spots))
+  ISTimedActionQueue.add(action)
+  return true
+end
+
 -- Up to that seat or bed, and on it. False: it is gone, taken, or the game has
 -- no way onto it.
 local function getOn(npc, on, lying)
@@ -391,7 +444,7 @@ local function getOn(npc, on, lying)
   ISTimedActionQueue.clear(npc)
   if onFurniture(npc) or onGround(npc) then getUp(npc) end
   if lying and on.kind == "bed" and thing:getSprite():getSpriteGrid() then -- a couch has a grid too
-    return (pcall(ISWorldObjectContextMenu.onGetOnBed, npc, thing))
+    return getInBed(npc, thing)
   end
   if SeatingManager.getInstance():getTilePositionCount(thing) == 0 then return false end
   local path = ISPathFindAction:pathToSitOnFurniture(npc, thing, true)
@@ -429,7 +482,7 @@ function PZBody:settle(now)
       failed = now - s.busyAt >= BETWEEN_MS or (not s.there and now - s.since >= GET_ON_MS)
     end
     if not failed then return end
-    self.log("cannot stay on the " .. s.on.kind .. " at " .. s.on.x .. "," .. s.on.y .. ": on the ground")
+    self.log("cannot stay on the " .. s.on.kind .. " at " .. s.on.x .. "," .. s.on.y .. "," .. s.on.z .. ": on the ground")
     ISTimedActionQueue.clear(npc)
     self.seating, self.toGround = nil, true
   end
