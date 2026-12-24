@@ -362,6 +362,16 @@ describe("PZBody: in bed", function()
     end)
   end)
 
+  it("asleep on a couch, he sits on it: it is no bed, though it is of several pieces too", function()
+    local nap = { posture = "sleep", on = SEAT }
+    seating({ name = "Couch" }, function(g) eq(g.apply(nap), { "path" }) end)
+    seating({ name = "Couch" }, function(g)
+      settled(g, nap, "seat")
+      eq({ g.vars.OnBedAnim, g.events, #g.log }, { nil, {}, 0 })
+      eq(g.apply(nap, 60000), {}, "and stays there")
+    end)
+  end)
+
   it("the game fails to: on the ground, and the log says so", function()
     seating({ name = "Bed", broken = true }, function(g)
       g.apply(sleep())

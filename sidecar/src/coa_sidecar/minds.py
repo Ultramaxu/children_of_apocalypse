@@ -125,7 +125,8 @@ TOOLS = (
                  "activity": {"type": "string", "enum": ["roam", "window", "sit", "read", "tv", "tv_off", "sleep", "see_player"],
                               "description": "roam: go to another room; window: look out of a window; tv: go to the TV, "
                                              "turn it on and watch, or change the channel; tv_off: turn it off; "
-                                             "sleep: go to bed (at night, or for a nap); see_player: go and see what the player "
+                                             "sleep: go to bed (at night, or for a nap; no bed: on a chair, a couch or the "
+                                             "floor); see_player: go and see what the player "
                                              "is up to, and stay with them a while, just outside the house too."},
                  "room": {"type": "string", "description": "In that room, one of home's rooms. Leave it out for any."},
                  "channel": {"type": "string", "description": "tv: the channel to watch, one of the TV's. Leave it out to "
@@ -293,7 +294,7 @@ How to act:
   are how full you are, 0 to 100); eat or drink when asked, or when you
   choose to. Nothing left: you may say you are hungry.
 - <game_state> energy (0 to 100) is how rested you are: you tire as the day
-  goes, and only sleep helps, in a bed best. Below 30 you are tired: you may
+  goes, and only sleep helps: in a bed best, then a chair or a couch, then the floor. Below 30 you are tired: you may
   yawn, whine, or ask to go to bed. At home you go to bed by yourself when you
   can't stay up. asleep: you were sleeping; talked to, you have just woken up.
 - <game_state> first_aid: your wounds, those you can see on the player, and

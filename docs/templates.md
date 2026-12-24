@@ -210,7 +210,7 @@ nothing. For now he eats and drinks instantly, without the animation.
 `COA/domain/Tiredness.lua`, 0 (rested) to 100, saved with his mood. Ours, not the
 game's fatigue, which would also change what he hears and sees. Each game hour
 awake adds `tiredPerHour` (5); each one asleep takes off `restPerHourBed` (8) in a
-bed, `restPerHourGround` (5) on the ground. By the world's hours, so sleeping
+bed, `restPerHourSeat` (6) on a chair or a couch, `restPerHourGround` (5) on the ground. By the world's hours, so sleeping
 through the night with the player counts in full. A new child, or one from an
 older save, starts as if he got up at `wakeHour`. The basic child, who never
 sleeps, does not tire (`MOOD_RULES.tires`).
@@ -239,11 +239,11 @@ word. Otherwise his eyes are shut (`COA/domain/Asleep.lua`, on the snapshot): no
 zombies seen, nothing noticed about the player, nothing heard on TV; a crowd, a
 bite or the player coming back is news once he is awake.
 
-Asleep is the posture `sleep`, once he is there (`c.sleeping`: `bed` or `ground`),
+Asleep is the posture `sleep`, once he is there (`c.sleeping`: `bed`, `seat` or `ground`),
 and he makes no remarks. On the ground he sleeps sitting up: the game has the clip
 (`Bob_SitGround_SleepIdle`) but nothing that plays it, so the mod adds that
 (`media/AnimSets/player/sitonground-sitting/COA_sit_asleep.xml`, on the variable
-`COAAsleep`).
+`COAAsleep`). On a seat there is no such clip: he just sits still.
 
 ## Home life and house rules (cautious_smart)
 
@@ -256,7 +256,7 @@ stay
 ├─ at home?  → home life
 │              ├─ a zombie about (heard, seen, or panicked)? → hide in the house, crouched
 │              ├─ talking with the player?                   → to them, and beside them
-│              ├─ night (bedtime to 7:00), or too tired?     → to the nearest bed, asleep in it
+│              ├─ night (bedtime to 7:00), or too tired?     → to the nearest bed (else seat), asleep
 │              └─ otherwise                                  → one activity after another
 └─ otherwise → stay as above
 ```
@@ -267,7 +267,13 @@ room (25%), look out of a **window** (20%), **sit** (20%), **read**,
 sitting (20%), watch **TV** (15%: sits facing it, turns it on, and off
 when done), see what the player is up to (**see_player**, 20%). The odds are
 weights: they need not add up to 100. One the house has no place for is skipped; sit and read happen
-where he is if there is no seat, and so does a nap he is asked for if there is no bed.
+where he is if there is no seat, and so does a nap he is asked for if there is nothing to sleep on.
+
+**What he sleeps on**: the nearest bed on his floor (any, else); with no bed in the
+house, the nearest seat with a back (`back` in the layout: a chair, a couch or an
+armchair, not a stool, a bench or an ottoman); with none either, the ground where
+he is. Told to nap in a room with a couch and no bed, he takes that couch. That
+is for a nap by day: at night, or too tired, he goes to bed.
 
 **On chairs and in beds**: once there, the intent says what he is on (`intent.on`,
 a seat or a bed, and its tile), as well as his posture. The body (`PZBody:settle`)

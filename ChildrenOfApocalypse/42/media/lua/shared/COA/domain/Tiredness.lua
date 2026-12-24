@@ -1,7 +1,8 @@
 -- COA/domain/Tiredness.lua
 -- How tired the child is (docs/templates.md): 0 (rested) to 100. It builds up
--- while he is awake (cfg.tiredPerHour) and goes down while he sleeps, faster in
--- a bed (restPerHourBed) than on the ground (restPerHourGround). Pure Lua.
+-- while he is awake (cfg.tiredPerHour) and goes down while he sleeps, fastest in
+-- a bed (restPerHourBed), then on a seat (restPerHourSeat), slowest on the ground
+-- (restPerHourGround). Pure Lua.
 -- Our own, not the game's fatigue: that one also changes what he hears and sees.
 -- What it does to him is up to the behaviours, and to senses/OwnNeeds.
 --
@@ -23,7 +24,10 @@ function Tiredness.new(level)
   return { level = level, at = nil }
 end
 
--- One tick. sleeping: what he sleeps on, "bed" | "ground", or nil: awake.
+-- By what he sleeps on, the setting for how much it rests him.
+local REST = { bed = "restPerHourBed", seat = "restPerHourSeat", ground = "restPerHourGround" }
+
+-- One tick. sleeping: what he sleeps on, "bed" | "seat" | "ground", or nil: awake.
 function Tiredness.update(t, w, sleeping, cfg)
   if not t.level then
     if not w.hour then return end
@@ -32,8 +36,7 @@ function Tiredness.update(t, w, sleeping, cfg)
   if not w.hours then return end
   local passed = math.max(0, w.hours - (t.at or w.hours))
   t.at = w.hours
-  local perHour = cfg.tiredPerHour
-  if sleeping then perHour = sleeping == "bed" and -cfg.restPerHourBed or -cfg.restPerHourGround end
+  local perHour = sleeping and -cfg[REST[sleeping]] or cfg.tiredPerHour
   t.level = math.max(0, math.min(Tiredness.MAX, t.level + passed * perHour))
 end
 

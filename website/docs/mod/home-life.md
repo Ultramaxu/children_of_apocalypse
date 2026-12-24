@@ -13,7 +13,7 @@ windows, seats, beds and TVs are read from the game.)
 |---|---|
 | A zombie about (heard, seen, or he is very scared) | Hides in the house, crouched. |
 | You talk to him | Comes to you, and [stays beside you](#when-you-talk-to-him). |
-| Night (from his bedtime, 21:00, to 7:00), or [too tired](#getting-tired) to stay up | Goes to the nearest bed on his floor and sleeps in it (with none, on the floor). |
+| Night (from his bedtime, 21:00, to 7:00), or [too tired](#getting-tired) to stay up | Goes to the nearest bed on his floor and sleeps in it. With no bed in the house, on a chair or a couch; with none, on the floor. |
 | Otherwise | Does one thing after another, 1 to 3 minutes each. |
 
 The things he does by day, and how often (weights: a higher one comes up more):
@@ -32,8 +32,8 @@ a zombie close interrupts whatever he is doing.
 
 ## Getting tired
 
-He tires while he is up and recovers while he sleeps, faster in a bed than on the
-floor. The child panel shows it as **Energy**. A normal day and a night in bed
+He tires while he is up and recovers while he sleeps, fastest in a bed, slowest on the
+floor, with a chair or a couch in between. The child panel shows it as **Energy**. A normal day and a night in bed
 keep him going; otherwise:
 
 - Up too long, he says so, and again every few hours.
@@ -83,7 +83,8 @@ in. With a zombie about he runs home and hides. "Stay inside" is a
 Talk to him, and what he does at home can come from that: "why don't you read
 something?", "go play in the bedroom", "put on PawsTV, but quiet", "turn that
 off", "take a nap", "come and see what I'm doing". He goes at once, and keeps at it for 3 to 6 minutes.
-With no bed in the house, he naps on the floor.
+"Take a nap in the living room" puts him on the couch there, if the room has no bed.
+With no bed in the house he naps on a chair or a couch, and with none, on the floor.
 
 Every couple of game hours, with nothing to do, he also **chooses for himself**,
 from what he remembers. Promise him some TV, and that may well be what he does

@@ -420,6 +420,7 @@ local LAYOUT_MS = 30000
 local MAX_FLOORS = 8
 local SEAT_NAMES = { Chair = true, Chairs = true, Couch = true, Sofa = true, Armchair = true, Stool = true,
                      Bench = true, Ottoman = true }
+local NO_BACK = { Stool = true, Bench = true, Ottoman = true } -- not to sleep on
 
 -- A tile property (B42: get, nil if the tile has none). No pcall here: the
 -- game logs every error a pcall catches, with its stack, and this runs for
@@ -522,7 +523,8 @@ local function scanLayout(b)
                 if farFromAll(out.beds, x, y, z, 2) then out.beds[#out.beds + 1] = { x = x, y = y, z = z, room = room } end
               elseif SEAT_NAMES[name] then
                 local looks = FRONT[prop(o, "Facing") or ""] or {}
-                out.seats[#out.seats + 1] = { x = x, y = y, z = z, room = room, faceX = looks[1], faceY = looks[2] }
+                out.seats[#out.seats + 1] = { x = x, y = y, z = z, room = room, faceX = looks[1], faceY = looks[2],
+                                              back = not NO_BACK[name] or nil }
               end
             end
           end

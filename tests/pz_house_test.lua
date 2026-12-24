@@ -169,7 +169,7 @@ describe("PZWorld: TVs", function()
 end)
 
 describe("PZWorld: the seats and beds of his house", function()
-  it("each seat, and which way it looks, if the game says; a bed once, not each of its halves", function()
+  it("each seat, which way it looks, if the game says, and whether it has a back; a bed once, not each of its halves", function()
     local function thing(name, facing)
       return { getProperties = always({ get = function(_, k) return ({ CustomName = name, Facing = facing })[k] end }) }
     end
@@ -184,8 +184,8 @@ describe("PZWorld: the seats and beds of his house", function()
            getZomboidRadio = always({ getScriptManager = always({ getCurrentTimeStamp = always(0), getChannelsList = always(list({})) }) }) },
       function()
         local layout = PZWorld.new():homeLayout({ bounds = { x1 = 0, y1 = 0, x2 = 3, y2 = 3 } })
-        eq(layout.seats, { { x = 0, y = 0, z = 0, room = "den", faceX = 0, faceY = -1 },
-                           { x = 1, y = 0, z = 0, room = "den", faceX = 1, faceY = 0 }, { x = 2, y = 0, z = 0, room = "den" } })
+        eq(layout.seats, { { x = 0, y = 0, z = 0, room = "den", faceX = 0, faceY = -1, back = true },
+                           { x = 1, y = 0, z = 0, room = "den", faceX = 1, faceY = 0, back = true }, { x = 2, y = 0, z = 0, room = "den" } })
         eq(layout.beds, { { x = 0, y = 2, z = 0, room = "den" } })
       end)
   end)

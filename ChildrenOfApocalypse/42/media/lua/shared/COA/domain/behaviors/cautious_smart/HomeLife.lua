@@ -4,7 +4,8 @@
 --   a zombie about   hides in the house, crouched           (hideAtHome)
 --   talked to        comes to the player, and stays beside them   (converse)
 --   night, or too tired to stay up
---                    sleeps in the nearest bed               (sleepTime, needsNap, sleep)
+--                    sleeps in the nearest bed, or with none
+--                    on the nearest chair or couch           (sleepTime, needsNap, sleep)
 --   otherwise        one activity after another: roam to another room, look
 --                    out of a window, sit, read, watch TV, see what the
 --                    player is up to                        (homeActivityTick)
@@ -15,8 +16,8 @@
 -- night, and is taken up again after danger. Now and then, before the dice, he
 -- has time to himself: news free_time, for his mind to choose.
 -- A talk (Child:talkedTo) only pauses what he does: after it he goes back to it.
--- He sits on the house's seats and sleeps in its beds (intent.on); with none, on
--- the ground.
+-- He sits on the house's seats and sleeps in its beds, else on a seat with a back
+-- (intent.on); with none, on the ground.
 -- House rules (COA/domain/HouseRules) forbid or favour activities and set
 -- his bedtime; whether he keeps them is Obedience's.
 
@@ -213,6 +214,13 @@ local function tvSeat(c, seats, tv)
   return best
 end
 
+-- The seats he can sleep on: with a back.
+local function toSleepOn(seats)
+  local out = {}
+  for _, s in ipairs(seats or {}) do if s.back then out[#out + 1] = s end end
+  return out
+end
+
 -- Where he can do each activity: name -> { target, ... }.
 -- A target: { x, y, z, room?, on?, face?, device?, playing? }; or the player,
 -- { player = true }. on: "seat" or "bed", what stands there to get on.
@@ -233,6 +241,7 @@ function HomeLife:homeTargets(c, w)
     window = spots(h.windows, function(e)
       return { x = e.x, y = e.y, z = e.z, room = e.room, face = { x = e.faceX, y = e.faceY } } end),
   }
+  for _, s in ipairs(spots(toSleepOn(h.seats), furniture("seat"))) do targets.sleep[#targets.sleep + 1] = s end
   for _, r in ipairs(h.rooms or {}) do
     if r.name ~= w.child.room then targets.roam[#targets.roam + 1] = { x = r.x, y = r.y, z = r.z, room = r.name } end
   end
@@ -274,7 +283,8 @@ local function anyOf(c, list)
 end
 
 -- What his mind chose, as an option (homeOptions'); nil: there is no place for it.
--- In the room he is to do it in, if it has one; the TV that is on, if one is.
+-- In the room he is to do it in, if it has one; the TV that is on, if one is; to
+-- sleep, a bed before a seat.
 function HomeLife:wishOption(c, w)
   local wish = c.wish
   local list = self:homeTargets(c, w)[wish.name]
@@ -286,7 +296,7 @@ function HomeLife:wishOption(c, w)
   end
   local found = wish.room and only(function(t) return string.lower(t.room):find(string.lower(wish.room), 1, true) end)
   if wish.name == "roam" and wish.room and not found then list = {} end -- he is there
-  only(function(t) return t.playing end)
+  only(function(t) return t.playing or t.on == "bed" end)
   local target = anyOf(c, list)
   if not target and not HERE[wish.name] and wish.name ~= "roam" then return nil end
   local room = target and target.room or w.child.room
@@ -560,8 +570,18 @@ function HomeLife:tvToTurnOff(c, w)
   return not watched and tv or nil
 end
 
--- Night, or a nap: to the nearest bed on his floor (any, else), and sleep there; no
--- bed, where he is.
+-- The nearest of these on his floor (any, else), to get on as kind; nil: there is none.
+local function nearest(w, list, kind)
+  local best, bestD
+  for _, b in ipairs(list or {}) do
+    local d = Geo.dist(b.x, b.y, w.child.x, w.child.y) + (b.z == math.floor(w.child.z) and 0 or 1000)
+    if not bestD or d < bestD then best, bestD = b, d end
+  end
+  return best and { x = best.x, y = best.y, z = best.z, on = kind }
+end
+
+-- Night, or a nap: to a bed, and sleep there; with none, on a seat with a back; with
+-- none either, where he is.
 function HomeLife:sleep(c, w, intent, st)
   c.homeActivity = "sleep"
   if c.wish then -- it was to sleep (upForWish)
@@ -584,12 +604,8 @@ function HomeLife:sleep(c, w, intent, st)
     self:news(c, "rule_secret", { id = late.rule.id, rule = late.rule.text, activity = "sleep" })
   end
   if not st.name then
-    local best, bestD
-    for _, b in ipairs(w.home.beds or {}) do
-      local d = Geo.dist(b.x, b.y, w.child.x, w.child.y) + (b.z == math.floor(w.child.z) and 0 or 1000)
-      if not bestD or d < bestD then best, bestD = b, d end
-    end
-    intent.move = begin(st, w, { name = "sleep", target = best and { x = best.x, y = best.y, z = best.z, on = "bed" } })
+    local target = nearest(w, w.home.beds, "bed") or nearest(w, toSleepOn(w.home.seats), "seat")
+    intent.move = begin(st, w, { name = "sleep", target = target })
   end
   if st.phase == "going" then
     intent.posture = "stand"

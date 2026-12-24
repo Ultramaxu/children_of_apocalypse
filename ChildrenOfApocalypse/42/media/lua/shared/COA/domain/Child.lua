@@ -39,7 +39,8 @@
 --     houseRules = { rules, nextId },                 -- COA/domain/HouseRules
 --     home = nil | { rooms = { { name, x, y, z } },   -- his home's layout (home life)
 --                    windows = { { x, y, z, faceX, faceY, room } }, -- inside square, and outside
---                    seats = { { x, y, z, room, faceX?, faceY? } }, -- where it looks, as (1, 0)
+--                    seats = { { x, y, z, room, faceX?, faceY?, back? } }, -- where it looks, as (1, 0);
+--                                                    -- back = true: it has one (he can sleep on it)
 --                    beds = { { x, y, z, room } },
 --                    tvs = { ... } },                -- COA/domain/Television
 --     house = nil | { spots = { { id, x, y, z, spotX, spotY, what, room } } }, -- while he looks for
@@ -121,7 +122,7 @@ function Child.new(opts)
   c.moodData = Mood.new(opts.mood)
   c.clearing = Clearing.new(opts.mood and opts.mood.clearings)
   c.tired = Tiredness.new(opts.mood and opts.mood.tired)
-  c.sleeping = nil -- what he sleeps on, "bed" | "ground"; nil: awake
+  c.sleeping = nil -- what he sleeps on, "bed" | "seat" | "ground"; nil: awake
   c:order(Child.restoreOrders(opts.orders))
   return c
 end

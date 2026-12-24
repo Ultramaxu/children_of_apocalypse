@@ -390,7 +390,7 @@ local function getOn(npc, on, lying)
   if not thing or thing:isFurnitureOccupied(npc) then return false end
   ISTimedActionQueue.clear(npc)
   if onFurniture(npc) or onGround(npc) then getUp(npc) end
-  if lying and thing:getSprite():getSpriteGrid() then
+  if lying and on.kind == "bed" and thing:getSprite():getSpriteGrid() then -- a couch has a grid too
     return (pcall(ISWorldObjectContextMenu.onGetOnBed, npc, thing))
   end
   if SeatingManager.getInstance():getTilePositionCount(thing) == 0 then return false end
