@@ -77,7 +77,7 @@ describe("ChildService: something to do at home", function()
     local g = setup()
     eq(g.s:homeChoices(), nil)
     g.s:tick()
-    eq(g.s:homeChoices().activities, { "read", "roam", "sit" })
+    eq(g.s:homeChoices().activities, { "read", "roam", "sit", "sleep" })
   end)
 
   it("with time to himself, he asks the mind, if there is one: small talk", function()

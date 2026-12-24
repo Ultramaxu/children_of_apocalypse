@@ -199,6 +199,17 @@ describe("home life: what his mind chose", function()
     eq({ c.homeActivity, c.wish }, { "sleep", nil })
   end)
 
+  it("a nap with no bed in the house: on the ground where he is, for as long as any wish", function()
+    local house = layout()
+    house.beds, house.seats = {}, {}
+    local c = child()
+    c:wishFor({ name = "sleep" })
+    local i = c:decide(world({ home = house }))
+    eq({ i.posture, i.on, i.move, c.homeActivity }, { "sleep", nil, nil, "sleep" })
+    i = c:decide(world({ home = house, now = CFG.chosenMinMs - 1 }))
+    eq({ i.posture, c.wish and c.wish.name }, { "sleep", "sleep" })
+  end)
+
   it("a rule on the room he goes to counts, not one on the room he leaves", function()
     local function caught(room)
       local c = child()
@@ -397,7 +408,7 @@ describe("home life: what there is to do, for the mind", function()
 
   it("only what the house has: a TV without power is none", function()
     local bare = { rooms = {}, windows = {}, seats = {}, beds = {}, tvs = { tv({ powered = false }) } }
-    eq(child():homeChoices(world({ home = bare })), { activities = { "read", "roam", "sit" }, rooms = {}, tvs = {} })
+    eq(child():homeChoices(world({ home = bare })), { activities = { "read", "roam", "sit", "sleep" }, rooms = {}, tvs = {} })
   end)
 
   it("none away from home, nor for the basic child", function()

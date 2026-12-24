@@ -267,7 +267,7 @@ room (25%), look out of a **window** (20%), **sit** (20%), **read**,
 sitting (20%), watch **TV** (15%: sits facing it, turns it on, and off
 when done), see what the player is up to (**see_player**, 20%). The odds are
 weights: they need not add up to 100. One the house has no place for is skipped; sit and read happen
-where he is if there is no seat.
+where he is if there is no seat, and so does a nap he is asked for if there is no bed.
 
 **On chairs and in beds**: once there, the intent says what he is on (`intent.on`,
 a seat or a bed, and its tile), as well as his posture. The body (`PZBody:settle`)

@@ -194,7 +194,7 @@ function HomeLife:stayingUpLate(c, w)
   return l and l.rule and w.hour ~= nil and l.hours > 0 and l or nil
 end
 
-local HERE = { sit = true, read = true } -- these he can do where he is
+local HERE = { sit = true, read = true, sleep = true } -- these he can do where he is
 
 -- The seat to watch that TV from: in its room, in front of it, near enough, and
 -- not looking away; the nearest. nil: none.

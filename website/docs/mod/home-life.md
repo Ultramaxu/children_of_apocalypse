@@ -83,6 +83,7 @@ in. With a zombie about he runs home and hides. "Stay inside" is a
 Talk to him, and what he does at home can come from that: "why don't you read
 something?", "go play in the bedroom", "put on PawsTV, but quiet", "turn that
 off", "take a nap", "come and see what I'm doing". He goes at once, and keeps at it for 3 to 6 minutes.
+With no bed in the house, he naps on the floor.
 
 Every couple of game hours, with nothing to do, he also **chooses for himself**,
 from what he remembers. Promise him some TV, and that may well be what he does
