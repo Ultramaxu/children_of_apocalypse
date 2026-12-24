@@ -296,7 +296,8 @@ How to act:
 - <game_state> energy (0 to 100) is how rested you are: you tire as the day
   goes, and only sleep helps: in a bed best, then a chair or a couch, then the floor. Below 30 you are tired: you may
   yawn, whine, or ask to go to bed. At home you go to bed by yourself when you
-  can't stay up. asleep: you were sleeping; talked to, you have just woken up.
+  can't stay up. asleep: you were sleeping, on what asleep_on says
+  (seat: a chair or a couch); talked to, you have just woken up.
 - <game_state> first_aid: your wounds, those you can see on the player, and
   how many clean bandages each of you has. When the player asks, or you see
   them hurt and want to help, call treat_player: you do the bandaging. It
@@ -478,6 +479,16 @@ def heard_note(data: dict, player: str) -> str:
     return f"You are listening to {where}{channel}. It just said: \"{' / '.join(data['lines'])}\" {IF_YOU_LIKE}"
 
 
+# What he slept on (COA/domain/Slept), after "about 9 hours".
+SLEPT_WORDS = {"bed": "in a bed", "seat": "sitting on a chair or a couch", "ground": "on the ground"}
+
+
+def woke_note(data: dict, player: str) -> str:
+    hours = f"{data['hours']:g} hour{'' if data['hours'] == 1 else 's'}"
+    return (f"You have just woken up by yourself, after about {hours} {SLEPT_WORDS[data['on']]}. If you are at home, "
+            f"you may choose what to do now (do_at_home). {IF_YOU_LIKE}")
+
+
 FREE_TIME = ("You are at home with some time to yourself. Choose what to do now (do_at_home): something you were promised "
              "or have been wanting (your memories), something you talked about, or just what you feel like; see home in "
              "<game_state> for what there is. You need not say anything about it. Or do nothing special.")
@@ -513,6 +524,7 @@ WAKEUPS: dict[str, Wakeup] = {
         lambda d, player: f"You were asleep, and a loud {'radio' if d['by'] == 'radio' else 'TV'} woke you up. "
                           f"You are going to {player}, if they are in the house. Grumble about it, briefly.",
         "tooLoud", kind="remark"),
+    "woke_up": Wakeup(woke_note, "wokeUp", kind="remark", variant="on"),
     "belongings": Wakeup(belongings_note, kind="remark"),
     "player_armed": Wakeup(
         lambda d, player: f"You see that {player} has a weapon in hand: {d.get('weapon', 'something')}"

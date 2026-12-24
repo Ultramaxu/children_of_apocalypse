@@ -43,6 +43,7 @@ these values, so tuning them does not break the tests.)
 | `noiseVolume` / `noiseAgainMs` | 0.7 / 300000 | Asleep, a TV or radio this loud (0 to 1) within `hearBroadcastTiles` wakes him, at most this often. |
 | `hurtWakesTiles` | 15 | Asleep, you getting hurt this close wakes him. |
 | `clearingKills` / `clearingGapMs` / `clearingUsedTo` | 3 / 60000 / 4 | You clear zombies out: this many kills, with no longer than this between two. From this many times on he is used to it. |
+| `wokeUpMinHours` | 0.5 | Waking up by himself after this many game hours asleep, he may say something about it. |
 | `musingEveryHours` | 3 | A thought of his own crosses his mind this often (game hours). |
 | `hearBroadcastTiles` / `broadcastLines` | 8 / 5 | He follows a TV or a radio from this close, and may remark on it every this many lines. |
 | `broadcastKeepLines` / `broadcastKeepMs` | 8 / 180000 | The last lines he heard, and for how long, that the mind knows (at least `broadcastLines`). |

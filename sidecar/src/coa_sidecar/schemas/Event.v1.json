@@ -66,6 +66,10 @@
       "then": {"properties": {"data": {"$ref": "#/$defs/woken"}}}
     },
     {
+      "if": {"properties": {"type": {"const": "woke_up"}}},
+      "then": {"properties": {"data": {"$ref": "#/$defs/woke_up"}}}
+    },
+    {
       "if": {"properties": {"type": {"const": "belongings"}}},
       "then": {"properties": {"data": {"$ref": "#/$defs/belongings"}}}
     },
@@ -243,6 +247,7 @@
         "water": {"$ref": "#/$defs/measure"},
         "energy": {"$ref": "#/$defs/measure"},
         "asleep": {"type": "boolean"},
+        "asleep_on": {"$ref": "#/$defs/sleeps_on"},
         "outside": {"type": "boolean"},
         "zombies_near": {"$ref": "#/$defs/measure"},
         "bodies_near": {"$ref": "#/$defs/measure"},
@@ -472,6 +477,21 @@
       "type": "object",
       "required": ["by"],
       "properties": {"by": {"$ref": "#/$defs/source"}, "channel": {"type": "string"}}
+    },
+    "sleeps_on": {
+      "description": "What the child sleeps on; seat: a chair or a couch.",
+      "enum": ["bed", "seat", "ground"]
+    },
+    "woke_up": {
+      "description": "The child woke up without being woken: in the morning, or rested.",
+      "type": "object",
+      "required": ["hours", "on"],
+      "properties": {
+        "hours": {"description": "How long the child slept, in game hours, to the nearest half.", "type": "number"},
+        "on": {"$ref": "#/$defs/sleeps_on"},
+        "tone": {"$ref": "#/$defs/tone"},
+        "minor": {"$ref": "#/$defs/minor"}
+      }
     },
     "heard_broadcast": {
       "type": "object",

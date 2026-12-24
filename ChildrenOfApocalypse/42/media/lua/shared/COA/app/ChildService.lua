@@ -26,7 +26,7 @@
 --           the tone (COA/domain/Senses), and minor if it is small talk:
 --           treated_player { outcome, where? }, was_treated { where },
 --           player_wounded { where }, player_bloody { amount }, player_drunk { level },
---           own_needs { need }, weather { what }, musing { about },
+--           own_needs { need }, weather { what }, musing { about }, woke_up { hours, on },
 --           player_armed { weapon, kind }, player_outfit { put_on?, took_off? }
 --           (with no mind online he says a line), belongings { given?, taken?, put_on?, took_off? }
 --           (what the player gave him, took, put on him or took off him),
@@ -294,6 +294,8 @@ function ChildService:passNews(snap)
       end
     elseif n.type == "treated_player" then
       Senses.treated(self.senses, n.data) -- he tells it next tick
+    elseif n.type == "woke_up" then
+      Senses.wokeUp(self.senses, n.data)
     elseif n.type == "encounter_over" then
       if self.mind.online() then
         self.events:emit("encounter_over", { seconds = n.data.seconds, zombies = n.data.zombies,
@@ -367,9 +369,11 @@ function ChildService:mood()
   return self.child:mood()
 end
 
--- How tired he is, 0..100, or nil (Child:tiredness), and whether he is asleep.
+-- How tired he is, 0..100, or nil (Child:tiredness), whether he is asleep, and on what:
+-- "bed" | "seat" | "ground", or nil.
 function ChildService:tiredness() return self.child:tiredness() end
 function ChildService:asleep() return self.child.sleeping ~= nil end
+function ChildService:asleepOn() return self.child.sleeping end
 
 function ChildService:saveOrders()
   local o = self.child:orders()

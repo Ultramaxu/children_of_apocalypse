@@ -272,6 +272,7 @@ function C.status()
     status.player_clearing = service:playerClearing()
     status.home_activity = service:homeActivity()
     status.asleep = service:asleep() or nil
+    status.asleep_on = service:asleepOn()
     status.home = service:homeChoices()   -- what there is to do there; nil when he is not at home
     status.heard = service:heard()        -- on a TV or a radio, lately
     status.searching = service:searchState()

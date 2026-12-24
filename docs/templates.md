@@ -239,6 +239,11 @@ word. Otherwise his eyes are shut (`COA/domain/Asleep.lua`, on the snapshot): no
 zombies seen, nothing noticed about the player, nothing heard on TV; a crowd, a
 bite or the player coming back is news once he is awake.
 
+**Waking up by himself**, in the morning or rested, after `wokeUpMinHours` (0.5) or
+more, is small talk (`woke_up`, `COA/domain/Slept.lua`): how long he slept, and on
+what. What woke him early is no such news: the mind hears of that itself. He is not
+asked what to do with his time (`free_time`) as he gets up: `woke_up` does that too.
+
 Asleep is the posture `sleep`, once he is there (`c.sleeping`: `bed`, `seat` or `ground`),
 and he makes no remarks. On the ground he sleeps sitting up: the game has the clip
 (`Bob_SitGround_SleepIdle`) but nothing that plays it, so the mod adds that

@@ -1,6 +1,6 @@
 """TalkingMind: events that wake him, and the budget that keeps them in check."""
 from coa_sidecar.budget import Budget, InMemoryBudgetStore, Limits
-from coa_sidecar.minds import IF_YOU_LIKE, MUSE, MUSING_WORDS, TIRED_LINE, TONES, WAKEUPS, Command, TalkingMind
+from coa_sidecar.minds import IF_YOU_LIKE, MUSE, MUSING_WORDS, SLEPT_WORDS, TIRED_LINE, TONES, WAKEUPS, Command, TalkingMind
 from coa_sidecar.schema import load_schema
 from fakes import event
 from test_talking_mind import FakeLLM, said, talks
@@ -200,7 +200,8 @@ REMARKS = {"belongings": {"given": ["Hat"]}, "player_armed": {"weapon": "Axe"}, 
            "player_wounded": {"where": ["Head"]}, "player_bloody": {"amount": "some"}, "player_drunk": {"level": "tipsy"},
            "treated_player": {"outcome": "done", "where": "Neck"}, "was_treated": {"where": ["Neck"]},
            "own_needs": {"need": "hungry"}, "weather": {"what": "rain"}, "musing": {"about": "world"},
-           "heard_broadcast": {"source": "tv", "lines": ["Hi."]}, "free_time": {}, "woken": {"by": "tv"}}
+           "heard_broadcast": {"source": "tv", "lines": ["Hi."]}, "free_time": {}, "woken": {"by": "tv"},
+           "woke_up": {"hours": 8, "on": "bed"}}
 
 
 def test_what_he_notices_is_a_remark_with_a_budget_of_its_own():
@@ -284,6 +285,15 @@ def test_a_loud_tv_or_radio_wakes_him_and_he_grumbles():
     assert m.handle(wake("woken", {"by": "tv"})) == [Command("say_line", {"key": "tooLoud", "vars": {}})]
 
 
+def test_waking_up_by_himself_he_knows_how_he_slept_and_may_choose_what_to_do():
+    for on, hours, words in [("bed", 9, "about 9 hours in a bed"), ("seat", 1.5, "about 1.5 hours sitting on a chair or a couch"),
+                             ("ground", 1, "about 1 hour on the ground")]:
+        text, _ = noticed("woke_up", {"on": on, "hours": hours, "tone": "calm"})
+        assert text == (f"You have just woken up by yourself, after {words}. If you are at home, you may choose what to do "
+                        f"now (do_at_home). {IF_YOU_LIKE} {TONES['calm']}")
+    assert set(SLEPT_WORDS) == set(load_schema("Event", "coa/v1")["$defs"]["sleeps_on"]["enum"])
+
+
 def test_a_bite_on_the_player_is_urgent():
     text, m = noticed("player_bitten", {"where": ["Neck"]})
     assert text == "You see a bite on Bob: Neck. You know what a bite can mean."
@@ -302,7 +312,8 @@ def test_over_the_budget_the_line_is_the_one_for_what_it_is():
                             ("player_bloody", {"amount": "lots"}, "playerBloody_calm"),
                             ("treated_player", {"outcome": "no_bandage"}, "treatedPlayer_no_bandage_calm"),
                             ("was_treated", {"where": ["Head"]}, "wasTreated_calm"),
-                            ("musing", {"about": "silly"}, "musing_silly_calm")]:
+                            ("musing", {"about": "silly"}, "musing_silly_calm"),
+                            ("woke_up", {"hours": 8, "on": "ground"}, "wokeUp_ground_calm")]:
         assert m.handle(wake(kind, {**data, "tone": "calm"})) == [Command("say_line", {"key": key, "vars": {}})]
 
 

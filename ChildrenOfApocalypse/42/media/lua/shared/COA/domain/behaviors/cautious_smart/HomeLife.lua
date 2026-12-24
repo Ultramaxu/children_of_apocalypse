@@ -487,8 +487,10 @@ function HomeLife:takeUpWish(c, w, intent, st)
 end
 
 -- Time to himself: what he does next is his mind's to choose, if it will; the
--- dice choose meanwhile.
+-- dice choose meanwhile. Not as he gets up (c.sleeping: until just now): that is news
+-- of its own, woke_up.
 function HomeLife:freeTime(c, w)
+  if c.sleeping then return end
   if not w.hours or (c.freeAt and w.hours - c.freeAt < c.cfg.freeTimeEveryHours) then return end
   c.freeAt = w.hours
   self:news(c, "free_time", {})

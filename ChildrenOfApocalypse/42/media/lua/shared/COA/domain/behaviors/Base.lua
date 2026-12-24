@@ -110,6 +110,7 @@ Base.config = {
   restPerHourGround = 5,    -- ...or on the ground
   tiredAt = 70,             -- from this on he says he is tired
   needAgainHours = 4,       -- hungry, thirsty or tired still: said again after this many game hours
+  wokeUpMinHours = 0.5,     -- waking up by himself is worth a word after this many game hours asleep
   musingEveryHours = 3,     -- a thought of his own crosses his mind this often (game hours)
   hearBroadcastTiles = 8,   -- he follows what a TV or a radio says from this close...
   broadcastLines = 5,       -- ...and may remark on it every this many lines
@@ -135,6 +136,8 @@ Base.config = {
                 chance = { calm = 0.5, uneasy = 0.6, scared = 0.3 } },
     musing = { minor = true, quietMs = 5000, cooldownMs = 90000, keepMs = 600000,
                chance = { calm = 0.7 } },
+    woke_up = { minor = true, quietMs = 3000, cooldownMs = 90000, keepMs = 300000,
+                chance = { calm = 1, uneasy = 0.5 } },
     heard_broadcast = { minor = true, quietMs = 0, cooldownMs = 90000, keepMs = 60000,
                         chance = { calm = 0.6, uneasy = 0.4 } },
     belongings = { quietMs = 3000, cooldownMs = 0, keepMs = 300000,
@@ -200,6 +203,12 @@ Base.LINES = {
   ownNeeds_hungry_uneasy = { "My tummy hurts. I'm hungry.", "When do we eat?" },
   ownNeeds_tired_calm = { "I'm tired.", "Can we sleep soon?" },
   ownNeeds_tired_uneasy = { "Can we stop somewhere? I'm tired.", "I can't keep my eyes open..." },
+  wokeUp_bed_calm = { "Mmh... I'm up.", "I had a weird dream.", "Is there breakfast?" },
+  wokeUp_bed_uneasy = { "Did I miss anything?", "Is everything okay?" },
+  wokeUp_seat_calm = { "Ow. My neck.", "I slept sitting up." },
+  wokeUp_seat_uneasy = { "How long was I asleep?", "I didn't mean to fall asleep." },
+  wokeUp_ground_calm = { "The floor is so hard.", "My back hurts." },
+  wokeUp_ground_uneasy = { "Are we still safe here?", "I'm cold. Did you sleep?" },
   heardBroadcast_tv_calm = { "I like this one.", "Is this a rerun?" },
   heardBroadcast_tv_uneasy = { "Can they hear the TV from outside?", "Maybe turn it down a little." },
   heardBroadcast_radio_calm = { "Who's that talking?", "Do you think they can hear us too?" },
@@ -290,6 +299,10 @@ end
 -- (e.g. injuries). The basic child does not.
 function Base:beforeTree(c, w) end
 
+-- After the tree each tick: what came of it (e.g. he has just woken up). The basic
+-- child has nothing to tell.
+function Base:afterTree(c, w) end
+
 -- Which mood rules apply. The basic child: none rise his alert (it only decays),
 -- and he does not tire (he never sleeps).
 Base.MOOD_RULES = { sightings = false, damage = false, hardship = false, thunder = false, tires = false }
@@ -360,6 +373,7 @@ function Base:decide(c, w)
   if not intent.posture then intent.posture = self:posture(c, w) end
   if intent.posture ~= "sit" and intent.posture ~= "sleep" then c.stance = intent.posture else c.stance = "stand" end
   c.sleeping = intent.posture == "sleep" and (intent.on and intent.on.kind or "ground") or nil -- what he sleeps on
+  self:afterTree(c, w)
   self:needs(c, w, intent)
   return intent
 end

@@ -244,6 +244,9 @@ local function everyEvent(game)
   settle("weather")                                -- weather
   snap.hours = snap.hours + cfg.musingEveryHours
   settle("musing")                                 -- musing
+  service.child.news = { { type = "woke_up", data = { hours = 8.5, on = "seat" } } }
+  service:passNews(snap)
+  settle("woke_up")                                -- woke_up
   B.emit("heartbeat", C.status())                  -- with how the player looks
   local child = service.child
   child.behavior:watchCaught(child, snap, {}, rule, "tv")
