@@ -73,8 +73,9 @@ function Bed.place(x, y, z, half, head, spots)
 end
 
 -- He is at x, y, z. Still on the bed (or where he got in from): nothing. Else x, y, z to
--- put him back at: where he last was on it. lying: he is in it, no longer getting in or
--- out, so he belongs in the middle of its head half.
+-- put him back at: along its edge if he can go on there, or where he last was on it.
+-- lying: he is in it, no longer getting in or out, so he belongs in the middle of its
+-- head half.
 function Bed.keepOn(bed, x, y, z, lying)
   if lying then
     local lx, ly = bed.lie[1], bed.lie[2]
@@ -85,7 +86,16 @@ function Bed.keepOn(bed, x, y, z, lying)
     bed.last = { x, y }
     return
   end
-  if bed.last then return bed.last[1], bed.last[2], bed.z end
+  local last = bed.last
+  if not last then return end
+  if z >= bed.z then
+    if bed.on[tile(x, last[2])] then
+      last[1] = x
+    elseif bed.on[tile(last[1], y)] then
+      last[2] = y
+    end
+  end
+  return last[1], last[2], bed.z
 end
 
 COA.Domain.Bed = Bed

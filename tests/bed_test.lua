@@ -79,7 +79,7 @@ describe("bed: he stays on it", function()
   end)
 
   it("off it, through a wall or down a hole: back to where he last was on it", function()
-    for _, at in ipairs({ { 9.99, 20.5, 1 }, { 12.5, 21.1, 1 }, { 10.5, 19.9, 1 }, { 10.5, 22, 1 }, { 13, 20.5, 1 }, { 10.4, 20.5, 0.98 } }) do
+    for _, at in ipairs({ { 9.99, 19.9, 1 }, { 13, 22, 1 }, { 10.3, 20.5, 0.98 } }) do
       local b = bed()
       Bed.keepOn(b, 11.5, 20.5, 1)
       Bed.keepOn(b, 10.4, 20.6, 1)
@@ -92,6 +92,22 @@ describe("bed: he stays on it", function()
     local b = bed()
     Bed.keepOn(b, 12.3, 20.5, 1)
     eq({ Bed.keepOn(b, 13.1, 20.5, 1) }, { 12.3, 20.5, 1 })
+  end)
+
+  it("off it on one side only: he goes on along its edge", function()
+    for _, c in ipairs({ { 9.99, 20.5, 10.4, 20.5 }, { 10.5, 19.9, 10.5, 20.6 }, { 10.5, 22, 10.5, 20.6 }, { 13, 20.5, 10.4, 20.5 } }) do
+      local b = bed()
+      Bed.keepOn(b, 10.4, 20.6, 1)
+      eq({ Bed.keepOn(b, c[1], c[2], 1) }, { c[3], c[4], 1 }, c[1] .. "," .. c[2])
+      eq({ Bed.keepOn(b, 0, 0, 1) }, { c[3], c[4], 1 }, "and that is where he last was")
+    end
+  end)
+
+  it("round the corner, from beside its foot to its head: across first, then up", function()
+    local b = Bed.place(10, 20, 1, { col = 0, row = 0, cols = 1, rows = 2 }, { x = 10, y = 20 }, { { x = 11.3, y = 21.5 } })
+    Bed.keepOn(b, 11.1, 21.1, 1)
+    eq({ Bed.keepOn(b, 11.05, 20.95, 1) }, { 11.05, 21.1, 1 })
+    eq({ Bed.keepOn(b, 10.95, 20.95, 1) }, {})
   end)
 
   it("once in it, beside it or half off it won't do: he lies in the middle of its head half", function()
