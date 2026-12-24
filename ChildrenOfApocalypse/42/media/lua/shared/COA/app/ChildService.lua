@@ -34,6 +34,8 @@
 --           free_time {} (at home, with nothing to do: his mind may choose),
 --           search_over { what, outcome, looked, items?, container?, room? }
 --           (he looked for something; with no mind online he says how it went),
+--           got_supplies { what, outcome, room? } (at home, he saw to his water: asked to, or
+--           of his own accord, then small talk),
 --           encounter_over { seconds, zombies, kills?, times?, habit? } (safe
 --           again after zombies, and what the player did of it, COA/domain/Clearing;
 --           with no mind online he may remark on it himself)
@@ -309,6 +311,14 @@ function ChildService:passNews(snap)
       else
         self:sayLine("searchOver_" .. n.data.outcome, { item = n.data.items and n.data.items[1], container = n.data.container })
       end
+    elseif n.type == "got_supplies" then
+      local asked = n.data.asked
+      n.data.asked = nil
+      if asked then
+        self.events:emit("got_supplies", n.data) -- only a mind asks it of him
+      elseif n.data.outcome == "got" then
+        Senses.gotSupplies(self.senses, n.data)
+      end
     elseif n.type == "free_time" then
       if self.mind.online() then
         self.events:emit("free_time", { minor = true })
@@ -483,6 +493,7 @@ function ChildService:tick()
     snap.house = spots and { spots = spots } or nil
   end
   snap.child.tired = self.child:tiredness()
+  snap.child.getting, snap.child.lookedFor = self.child:getting(), self.child.lookedFor
   snap.looked, self.looked = self.looked, nil
   self.lastSnap = snap
   self:checkAreas(snap)

@@ -247,6 +247,10 @@ local function everyEvent(game)
   service.child.news = { { type = "woke_up", data = { hours = 8.5, on = "seat" } } }
   service:passNews(snap)
   settle("woke_up")                                -- woke_up
+  service.child.news = { { type = "got_supplies", data = { what = "water", outcome = "got", room = "kitchen", asked = false } },
+                         { type = "got_supplies", data = { what = "water", outcome = "none", asked = true } } }
+  service:passNews(snap)
+  settle("got_supplies")                           -- got_supplies: told to, and of his own accord
   B.emit("heartbeat", C.status())                  -- with how the player looks
   local child = service.child
   child.behavior:watchCaught(child, snap, {}, rule, "tv")

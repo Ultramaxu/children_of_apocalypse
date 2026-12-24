@@ -90,10 +90,12 @@ TOOLS = (
                  "text": {"type": "string", "description": "The rule in a few words, as agreed, e.g. "
                                                            "\"no TV after 10 pm\"."},
                  "kind": {"type": "string", "enum": ["forbid", "prefer", "bedtime"]},
-                 "activity": {"type": "string", "enum": ["roam", "window", "sit", "read", "tv", "see_player", "harmonica"],
+                 "activity": {"type": "string", "enum": ["roam", "window", "sit", "read", "tv", "see_player", "harmonica",
+                                                         "get_water"],
                               "description": "roam: wander between rooms; window: look out of the windows; "
                                              "see_player: go to the player to see what they are up to, out of "
-                                             "the house too (forbid it for \"stay inside\")."},
+                                             "the house too (forbid it for \"stay inside\"); get_water: take water "
+                                             "from the tap by yourself."},
                  "room": {"type": "string", "description": "A room's name, e.g. \"basement\", \"bedroom\"."},
                  "from": {"type": "number", "description": "The hour of the day it starts holding (0-24); "
                                                            "with to. Leave both out for always."},
@@ -122,12 +124,15 @@ TOOLS = (
               "required": ["what", "words"], "additionalProperties": False}),
     ToolSpec("do_at_home", "Do something at home, now (what there is: home in <game_state>). You keep at it for a while.",
              {"type": "object", "properties": {
-                 "activity": {"type": "string", "enum": ["roam", "window", "sit", "read", "tv", "tv_off", "sleep", "see_player"],
+                 "activity": {"type": "string", "enum": ["roam", "window", "sit", "read", "tv", "tv_off", "sleep", "see_player",
+                                                         "get_water"],
                               "description": "roam: go to another room; window: look out of a window; tv: go to the TV, "
                                              "turn it on and watch, or change the channel; tv_off: turn it off; "
                                              "sleep: go to bed (at night, or for a nap; no bed: on a chair, a couch or the "
                                              "floor); see_player: go and see what the player "
-                                             "is up to, and stay with them a while, just outside the house too."},
+                                             "is up to, and stay with them a while, just outside the house too; "
+                                             "get_water: go to a tap, fill the bottles you carry, and drink if you are "
+                                             "thirsty (you will hear how it went)."},
                  "room": {"type": "string", "description": "In that room, one of home's rooms. Leave it out for any."},
                  "channel": {"type": "string", "description": "tv: the channel to watch, one of the TV's. Leave it out to "
                                                               "find something that is on."},
@@ -140,15 +145,15 @@ TOOLS = (
 )
 
 # What the game's house rules can say (COA/domain/HouseRules.lua).
-HOUSE_ACTIVITIES = {"roam", "window", "sit", "read", "tv", "see_player", "harmonica"}
+HOUSE_ACTIVITIES = {"roam", "window", "sit", "read", "tv", "see_player", "harmonica", "get_water"}
 
 # What he can choose to do at home (HouseRules.CHOICES).
-HOME_CHOICES = {"roam", "window", "sit", "read", "tv", "tv_off", "sleep", "see_player"}
+HOME_CHOICES = {"roam", "window", "sit", "read", "tv", "tv_off", "sleep", "see_player", "get_water"}
 
 # What he was doing, in words, when caught breaking a rule.
 DOING_WORDS = {"tv": "watching TV", "sleep": "still up after bedtime", "read": "reading", "roam": "wandering around",
                "window": "at the window", "sit": "sitting around", "harmonica": "playing the harmonica",
-               "see_player": "out with the player"}
+               "see_player": "out with the player", "get_water": "taking water"}
 
 
 def house_rule_problem(args: dict) -> str | None:
@@ -192,6 +197,8 @@ def do_at_home(args: dict, home: dict | None) -> tuple[Command | None, str, bool
         return None, "there is no TV that works in your home", True
     if activity == "see_player" and activity not in (home.get("activities") or []):
         return None, "the player is too far from the house to go to them", True
+    if activity == "get_water" and activity not in (home.get("activities") or []):
+        return None, "no clean water runs in your home", True
     channels = [name for tv in tvs for key in ("showing", "nothing_on") for name in tv.get(key) or []]
     result = "done"
     if channel and not any(channel in name.lower() or name.lower() in channel for name in channels):
@@ -292,7 +299,9 @@ How to act:
   things, take them, and dress you. You eat and
   drink by yourself when hungry or thirsty (food and water in <game_state>
   are how full you are, 0 to 100); eat or drink when asked, or when you
-  choose to. Nothing left: you may say you are hungry.
+  choose to. At home you also fill your bottles at the tap by yourself when they
+  run low; told to, or wanting to, call do_at_home get_water. Nothing left: you
+  may say you are hungry.
 - <game_state> energy (0 to 100) is how rested you are: you tire as the day
   goes, and only sleep helps: in a bed best, then a chair or a couch, then the floor. Below 30 you are tired: you may
   yawn, whine, or ask to go to bed. At home you go to bed by yourself when you
@@ -400,7 +409,26 @@ NEED_WORDS = {
     "hungry": "You are hungry, and you have nothing to eat on you.",
     "tired": "You are tired: you have been up too long.",
 }
+# He went for it at home, in vain.
+LOOKED_WORDS = {"thirsty": "You went to get water at home, and there was none."}
 DRUNK_WORDS = {"tipsy": "a bit tipsy", "drunk": "properly drunk"}
+
+
+def needs_note(data: dict, player: str) -> str:
+    looked = f" {LOOKED_WORDS[data['need']]}" if data.get("looked") else ""
+    return f"{NEED_WORDS[data['need']]}{looked} {IF_YOU_LIKE}"
+
+
+# How seeing to what he needs went (COA/domain/behaviors/cautious_smart/Supplies): what, then outcome.
+SUPPLIES_WORDS = {
+    "water": {"got": "You have been to the tap{room}: you have water now.",
+              "none": "You went to get water{room}, but you could not get any."},
+}
+
+
+def supplies_note(data: dict, player: str) -> str:
+    room = f" ({data['room']})" if data.get("room") else ""
+    return f"{SUPPLIES_WORDS[data['what']][data['outcome']].format(room=room)} {IF_YOU_LIKE}"
 
 
 def bloody_note(data: dict, player: str) -> str:
@@ -542,8 +570,8 @@ WAKEUPS: dict[str, Wakeup] = {
     "player_drunk": Wakeup(
         lambda d, player: f"You notice that {player} has been drinking: {DRUNK_WORDS[d['level']]}. {IF_YOU_LIKE}",
         "playerDrunk", kind="remark", variant="level"),
-    "own_needs": Wakeup(lambda d, player: f"{NEED_WORDS[d['need']]} {IF_YOU_LIKE}", "ownNeeds",
-                        kind="remark", variant="need"),
+    "own_needs": Wakeup(needs_note, "ownNeeds", kind="remark", variant="need"),
+    "got_supplies": Wakeup(supplies_note, "gotSupplies", kind="remark", variant="outcome"),
     "weather": Wakeup(lambda d, player: f"{WEATHER_WORDS[d['what']]} {IF_YOU_LIKE}", "weather",
                       kind="remark", variant="what"),
     "musing": Wakeup(

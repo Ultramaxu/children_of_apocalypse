@@ -2,9 +2,10 @@
 -- A sense (COA/domain/Senses): what he needs himself and cannot see to:
 -- thirsty or hungry with nothing on him for it (with something, he just has
 -- it: Base:needs), or tired: up too long (COA/domain/Tiredness).
+-- Not while he sees to it himself (w.child.getting); looked: he has, in vain.
 -- Told again after cfg.needAgainHours, or when it comes back.
---   w.child = { hunger, thirst, pantry, tired }, w.hours
---   data: { need = "thirsty" | "hungry" | "tired" }
+--   w.child = { hunger, thirst, pantry, tired, getting, lookedFor }, w.hours
+--   data: { need = "thirsty" | "hungry" | "tired", looked = true | nil }
 
 COA = COA or {}
 COA.Domain = COA.Domain or {}
@@ -28,7 +29,7 @@ function OwnNeeds.notice(seen, w, cfg)
   local ch, pantry = w.child, w.child.pantry
   if not w.hours then return nil end
   local has = {
-    thirsty = pantry and #pantry.drinks == 0 and (ch.thirst or 0) >= cfg.drinkAtThirst,
+    thirsty = pantry and ch.getting ~= "get_water" and #pantry.drinks == 0 and (ch.thirst or 0) >= cfg.drinkAtThirst,
     hungry = pantry and not hasFood(pantry) and (ch.hunger or 0) >= cfg.eatAtHunger,
     tired = (ch.tired or 0) >= cfg.tiredAt,
   }
@@ -42,7 +43,7 @@ function OwnNeeds.notice(seen, w, cfg)
     end
   end
   if not seen.need then return nil end
-  return { need = seen.need }, seen.need
+  return { need = seen.need, looked = ch.lookedFor and ch.lookedFor[seen.need] }, seen.need
 end
 
 function OwnNeeds.accept(seen, w)

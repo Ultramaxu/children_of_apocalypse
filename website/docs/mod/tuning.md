@@ -77,6 +77,8 @@ these values, so tuning them does not break the tests.)
 | `freeTimeEveryHours` | 2 | With nothing to do at home, his mind may choose at most this often (game hours; an LLM call). |
 | `tvZapMs` | 20000 | Watching TV with nothing on, he looks for another channel this often. |
 | `tvSeatTiles` | 6 | Watching TV, he takes a seat at most this far from it, else he sits on the floor. |
+| `refillBelow` / `supplyAgainHours` | 0.3 / 2 | At home, all his bottles this empty (0 to 1), he goes and [fills them](feeding.md#helping-himself-at-home); by himself at most this often (game hours). |
+| `fillReachTiles` / `fillSettleMs` / `fillGiveUpMs` | 2 / 1500 / 60000 | At the tap: he fills from this close; is done this long after his hands stop; gives up after this long. |
 | `preferBoost` | 3 | A favoured activity's odds, times this. |
 | `obedience` / `lowHope` / `lowHopeObedienceDrop` | 0.85 / 30 / 0.2 | Keeps a house rule this often; less by this when hope is under this. |
 | `lateMaxMinutes` | 60 | Breaking bedtime, up to this much later. |

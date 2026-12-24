@@ -148,20 +148,33 @@ local function isDrink(item)
   return fluid ~= nil and fluid:isCategory(FluidCategory.Beverage)
 end
 
+-- To carry water in: empty, or with nothing but clean water in it, and not too big for
+-- a child (a bucket, a petrol can).
+local BOTTLE_LITRES = 3
+
+local function isBottle(item)
+  local fc = item:getFluidContainer()
+  if not fc or fc:getCapacity() > BOTTLE_LITRES or not fc:canAddFluid(Fluid.Water) then return false end
+  return fc:isEmpty() or (fc:isAllCategory(FluidCategory.Water) and not fc:isTainted() and not fc:isPoisonous())
+end
+
 local function pantryOf(npc)
-  local foods, drinks = {}, {}
+  local foods, drinks, bottles = {}, {}, {}
   local items = npc:getInventory():getAllEvalRecurse(function(item)
-    return instanceof(item, "Food") or isDrink(item)
+    return instanceof(item, "Food") or isDrink(item) or isBottle(item)
   end)
   for i = 0, items:size() - 1 do
     local item = items:get(i)
     if instanceof(item, "Food") then
       foods[#foods + 1] = { id = item:getID(), name = item:getDisplayName(), rotten = item:isRotten() }
-    else
+    elseif isDrink(item) then
       drinks[#drinks + 1] = { id = item:getID(), name = item:getDisplayName() }
     end
+    if not instanceof(item, "Food") and isBottle(item) then
+      bottles[#bottles + 1] = { id = item:getID(), name = item:getDisplayName(), filled = item:getFluidContainer():getFilledRatio() }
+    end
   end
-  return { foods = foods, drinks = drinks }
+  return { foods = foods, drinks = drinks, bottles = bottles }
 end
 
 PZWorld.isDrink = isDrink
@@ -491,9 +504,24 @@ local function windowSpot(cell, sq, win)
   return nil
 end
 
+-- Clean water runs from it. Not from a toilet, whatever the game says.
+local function isTap(o)
+  return o:hasWater() and not o:isTaintedWater() and prop(o, "CustomName") ~= "Toilet"
+end
+
+-- The tap there, or nil: gone, or dry by now.
+function PZWorld.tapAt(x, y, z)
+  local sq = getCell():getGridSquare(x, y, z)
+  local objects = sq and sq:getObjects()
+  for i = 0, (objects and objects:size() or 0) - 1 do
+    if isTap(objects:get(i)) then return objects:get(i) end
+  end
+  return nil
+end
+
 local function scanLayout(b)
   local cell = getCell()
-  local out = { rooms = {}, windows = {}, seats = {}, beds = {}, tvs = {} }
+  local out = { rooms = {}, windows = {}, seats = {}, beds = {}, tvs = {}, water = {} }
   local roomSquares = {}
   for z = 0, MAX_FLOORS - 1 do
     local any = false
@@ -525,6 +553,9 @@ local function scanLayout(b)
                 local looks = FRONT[prop(o, "Facing") or ""] or {}
                 out.seats[#out.seats + 1] = { x = x, y = y, z = z, room = room, faceX = looks[1], faceY = looks[2],
                                               back = not NO_BACK[name] or nil }
+              elseif isTap(o) then
+                local sx, sy = spotNear(cell, x, y, z, room, 1)
+                out.water[#out.water + 1] = { x = x, y = y, z = z, spotX = sx, spotY = sy, room = room }
               end
             end
           end

@@ -6,7 +6,8 @@ title: Feeding him
 # Feeding him
 
 His **food** and **water** gauges go down like yours. He eats and drinks what
-he carries, by himself, when he needs to; you give him the food and drink.
+he carries, by himself, when he needs to; you give him the food and drink. At home he
+also [fills his own bottles](#helping-himself-at-home).
 
 ## Giving
 
@@ -30,6 +31,23 @@ ones the vanilla Drink menu offers).
 
 Thirst first, one at a time, each at most once a minute; not while he is
 panicking. He **never eats rotten food**, and says so.
+
+## Helping himself at home
+
+In [his home](home-life.md) he looks after his water himself:
+
+- **His bottles are nearly empty** (30% or less, all of them): he goes to the nearest
+  tap and fills them, and drinks if he is thirsty. Give him a bottle, even an empty one.
+- **He has no bottle**, and is thirsty: he drinks from the tap.
+
+It takes a tap that still runs, or a sink or dispenser with clean water left in it, inside
+the house. He does not touch tainted water, toilets or the rain barrel outside, and does
+not fill anything over 3 litres. If there is none he tries again 2 game hours later.
+He may mention that he helped himself, or that he looked and there was none. Tell him
+"go fill your bottles" and he does it now. Don't want him to? Make it a
+[house rule](home-life.md#house-rules): "Ask before you take water."
+
+Away from home he does not go looking by himself: he tells you he is thirsty.
 
 ## Asking him
 

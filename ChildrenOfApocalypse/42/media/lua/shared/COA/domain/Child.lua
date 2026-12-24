@@ -29,7 +29,10 @@
 --                cared,                             -- the player checks or treats him now
 --                room,                              -- the room he is in (lower case), nil outside
 --                hunger, thirst,                    -- the game's, 0..1 (0: full)
---                pantry = nil | { foods = { { id, name, rotten } }, drinks = { { id, name } } },
+--                pantry = nil | { foods = { { id, name, rotten } }, drinks = { { id, name } },
+--                                 bottles = { { id, name, filled } } }, -- to carry water in; filled: 0..1
+--                getting = nil | "get_water",       -- what he needs and sees to now (Child:getting)
+--                lookedFor = { thirsty },           -- true: he went for it in vain
 --                hurt = { { source }, ... },        -- damage this tick: "zombie" | "other"
 --                path = { { x, y, z }, ... } },     -- his current path (empty: none yet)
 --     firstAid = { his, yours },                      -- bandages (COA/domain/FirstAid)
@@ -42,6 +45,7 @@
 --                    seats = { { x, y, z, room, faceX?, faceY?, back? } }, -- where it looks, as (1, 0);
 --                                                    -- back = true: it has one (he can sleep on it)
 --                    beds = { { x, y, z, room } },
+--                    water = { { x, y, z, spotX, spotY, room } }, -- taps that run, and where to stand
 --                    tvs = { ... } },                -- COA/domain/Television
 --     house = nil | { spots = { { id, x, y, z, spotX, spotY, what, room } } }, -- while he looks for
 --                                                    -- something: the containers of the building he is in,
@@ -80,6 +84,8 @@
 --                                                    -- false), that channel, that loud (0..1)
 --     look    = nil | id,                            -- open that container (of w.house)
 --     consume = nil | { kind = "eat" | "drink", id, portion }, -- that item of his, that much
+--     fill    = nil | { x, y, z, ids, drink },       -- at the tap there: fill those items of his,
+--                                                    -- drink = true: after he drank from it
 --     treat   = nil | { index, id, from, reach },    -- bandage that wound of the player's with
 --                                                    -- that item, from = "his" | "yours",
 --                                                    -- while they are within reach (tiles)
@@ -122,6 +128,7 @@ function Child.new(opts)
   c.moodData = Mood.new(opts.mood)
   c.clearing = Clearing.new(opts.mood and opts.mood.clearings)
   c.tired = Tiredness.new(opts.mood and opts.mood.tired)
+  c.wentFor, c.lookedFor = {}, {} -- at home, for his own needs (cautious_smart: Supplies)
   c.sleeping = nil -- what he sleeps on, "bed" | "seat" | "ground"; nil: awake
   c:order(Child.restoreOrders(opts.orders))
   return c
@@ -199,6 +206,12 @@ end
 function Child:wishFor(o)
   self.wish = Geo.copy(o)
   if self.talk then self.talk.wish = self.wish end
+end
+
+-- What he needs and is seeing to now ("get_water"), or nil.
+function Child:getting()
+  local wish = self.wish
+  return wish and self.behavior:isSupply(wish.name) and wish.name or nil
 end
 
 -- The player says something to him. At home, he comes and stays beside them until

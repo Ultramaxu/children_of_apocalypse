@@ -73,25 +73,26 @@ and read their diff.
 | `player_wounded` | `{ where = { name, ... }, tone }`: he sees the player bleed, by body part (not a bite, nor under a bandage or clothes) |
 | `player_bloody` | `{ amount = "some" or "lots", tone }`: blood on the player, theirs or not |
 | `player_drunk` | `{ level = "tipsy" or "drunk", tone }` |
-| `own_needs` | `{ need = "thirsty", "hungry" or "tired", tone }`: thirsty or hungry with nothing on him for it; tired: up too long |
+| `own_needs` | `{ need = "thirsty", "hungry" or "tired", tone }`: thirsty or hungry with nothing on him for it (`looked = true`: he went for it at home, in vain); tired: up too long |
 | `weather` | `{ what = "thunder", "rain" or "cold", tone }` |
 | `musing` | `{ about = "world", "before", "player", "future", "here" or "silly", tone }`: a thought of his own crosses his mind; the words are the mind's |
 | `woken` | `{ by = "tv" or "radio", channel? }`: asleep, a loud one near him woke him, at most every 5 minutes; he comes to the player if they are in the house |
 | `woke_up` | `{ hours, on = "bed", "seat" or "ground", tone }`: he woke up by himself, in the morning or rested, after half a game hour or more: how long he slept, to the nearest half hour, and on what (`seat`: a chair or a couch; `asleep_on` in the heartbeat is the same, while he sleeps). Not when something woke him: a talk, orders, a zombie, a scare, a loud TV. It takes the place of a `free_time` |
 | `heard_broadcast` | `{ source = "tv" or "radio", channel?, lines = { text, ... }, tone }`: what he hears on a TV or a radio near him, every 5 lines: the last 8, oldest first |
+| `got_supplies` | `{ what = "water", outcome = "got" or "none", room?, tone? }`: at home, he went to the tap: told to (`do_at_home`; no `tone`), or of his own accord (then only `got`, with a `tone`, as small talk) |
 | `free_time` | `{}`: at home, with nothing given to do, at most every 2 game hours: the mind may choose what he does (`do_at_home`). Only while a mind is online; the dice choose meanwhile |
 | `search_over` | `{ what, outcome, looked, items?, container?, room? }`: how looking for something went (`look_for`): `found` (then what, in which container, in which room), `not_found`, `not_inside` (he is in no building), `scared`; `looked`: how many places. The player asked for it, so the mind's call for it counts as talk, with no hourly cap |
 | `encounter_over` | `{ seconds, zombies, kills?, times?, habit? }`: safe again after zombies (a fight or a flee): how long, how many around him at most, and, if the player was killing them, what `player_clearing` says (below 3 kills: only `kills`). The mind may say something, or not; like the wakeups, only while a mind is online, else he may say a line |
 | `broke_rule` | `{ id, rule, activity, caught = true }`: the player saw him break a house rule (`activity` `sleep`: up past bedtime). Like the wakeups: only while a mind is online, else he says a line |
 
-`belongings`, `own_needs`, `woke_up`, `weather`, `musing`, `heard_broadcast`, `treated_player`, `was_treated` and the `player_...` ones
+`belongings`, `own_needs`, `woke_up`, `got_supplies`, `weather`, `musing`, `heard_broadcast`, `treated_player`, `was_treated` and the `player_...` ones
 with a `tone` are what he notices
 (`COA/domain/Senses.lua`). His alert decides whether he remarks on it at all,
 and the `tone`: `calm`, `uneasy`, `scared` or `panicked`, which the mind is
 told in words. With no mind online, or over its budget, he says his own line
 for that tone (`playerArmed_uneasy`, ...); `belongings` has none. Their calls
 are "remarks", with an hourly budget apart from the urgent events'. `minor =
-true` marks small talk (`player_armed`, `player_outfit`, `weather`, `musing`, `heard_broadcast`, `woke_up`, `free_time`): it leaves
+true` marks small talk (`player_armed`, `player_outfit`, `weather`, `musing`, `heard_broadcast`, `woke_up`, `got_supplies` of his own accord, `free_time`): it leaves
 the hour's last remark for the others.
 
 `zombies_many`, `player_hurt`, `child_hurt`, `player_bitten`, `player_back` and `woken` wake the mind whatever his alert (`COA/domain/Wakeups.lua`; the numbers are his
@@ -123,7 +124,7 @@ budget (`coa_sidecar/budget.py`); over it, it sends `say_line` instead.
 | `eat`, `drink` | `{}`: eat or drink some of what he carries now (with nothing, he says so) |
 | `treat_player` | `{ part? }`: go to the player and bandage that wound (a body part as in `first_aid`, or one the player told him of), else the worst he sees. How it went comes as `treated_player` |
 | `look_for` | `{ what, words = { word, ... }, room? }`: look for it in the containers of the building he is in, one after the other. `words`: item names or kinds that would do. How it went comes as `search_over` |
-| `do_at_home` | `{ activity, room?, channel?, volume? }`: do that at home now: `roam`, `window`, `sit`, `read`, `tv`, `tv_off`, `sleep` or `see_player` (to the player, near the house too; `home.activities` has it when they are near enough); `channel` (a name, or a part of it) and `volume` (`quiet`, `normal`, `loud`) for `tv`. He stays, if he was not staying. It fails when he is not in his home |
+| `do_at_home` | `{ activity, room?, channel?, volume? }`: do that at home now: `roam`, `window`, `sit`, `read`, `tv`, `tv_off`, `sleep`, `see_player` (to the player, near the house too; `home.activities` has it when they are near enough), or `get_water` (fill his bottles at a tap, when `home.activities` has it: how it went comes as `got_supplies`); `channel` (a name, or a part of it) and `volume` (`quiet`, `normal`, `loud`) for `tv`. He stays, if he was not staying. It fails when he is not in his home |
 | `goto` | `{ x, y, z }` |
 | `set_name` | `{ name }`: his name (shown in the chat log, given to his body) |
 | `set_home` | `{ name, x, y, z }`: home is the building there (any floor), or that spot; a house mark on the player's map |

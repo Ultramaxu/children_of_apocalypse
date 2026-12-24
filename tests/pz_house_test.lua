@@ -169,12 +169,15 @@ describe("PZWorld: TVs", function()
 end)
 
 describe("PZWorld: the seats and beds of his house", function()
-  it("each seat, which way it looks, if the game says, and whether it has a back; a bed once, not each of its halves", function()
-    local function thing(name, facing)
-      return { getProperties = always({ get = function(_, k) return ({ CustomName = name, Facing = facing })[k] end }) }
+  it("each seat, which way it looks, if the game says, and whether it has a back; a bed once, not each of its halves; the taps", function()
+    local function thing(name, facing, water)
+      return { getProperties = always({ get = function(_, k) return ({ CustomName = name, Facing = facing })[k] end }),
+               hasWater = always(water ~= nil), isTaintedWater = always(water == "tainted") }
     end
     local THINGS = { ["0,0"] = thing("Chair", "N"), ["1,0"] = thing("Couch", "E"), ["2,0"] = thing("Stool"),
-                     ["0,2"] = thing("Bed", "S"), ["0,3"] = thing("Bed", "S"), ["2,2"] = thing("Fridge", "S") }
+                     ["0,2"] = thing("Bed", "S"), ["0,3"] = thing("Bed", "S"), ["2,2"] = thing("Fridge", "S"),
+                     ["3,0"] = thing("Sink", "S", "clean"), ["3,3"] = thing("Toilet", "S", "clean"), ["3,2"] = thing("Rain Barrel", "S", "tainted"),
+                     ["3,1"] = thing("Sink", "S") }
     local cell = { getGridSquare = function(_, x, y, z)
       if z > 0 then return nil end
       return { getX = always(x), getY = always(y), getZ = always(z), isFree = always(true),
@@ -187,6 +190,10 @@ describe("PZWorld: the seats and beds of his house", function()
         eq(layout.seats, { { x = 0, y = 0, z = 0, room = "den", faceX = 0, faceY = -1, back = true },
                            { x = 1, y = 0, z = 0, room = "den", faceX = 1, faceY = 0, back = true }, { x = 2, y = 0, z = 0, room = "den" } })
         eq(layout.beds, { { x = 0, y = 2, z = 0, room = "den" } })
+        eq(#layout.water, 1, "a tap that runs, with clean water; not the toilet")
+        local tap = layout.water[1]
+        eq({ tap.x, tap.y, tap.z, tap.room }, { 3, 0, 0, "den" })
+        eq(math.max(math.abs(tap.spotX - 3), math.abs(tap.spotY)), 1, "where to stand")
       end)
   end)
 end)

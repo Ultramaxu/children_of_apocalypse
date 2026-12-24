@@ -41,6 +41,7 @@ require "COA/domain/senses/BelongingsChanged"
 require "COA/domain/senses/PlayerDrunk"
 require "COA/domain/senses/OwnNeeds"
 require "COA/domain/senses/WokeUp"
+require "COA/domain/senses/GotSupplies"
 require "COA/domain/senses/PlayerArmed"
 require "COA/domain/senses/PlayerOutfit"
 require "COA/domain/senses/Broadcast"
@@ -54,7 +55,7 @@ local Senses = {}
 -- In order: the first with something to say goes first, the minor ones last.
 Senses.LIST = {
   All.TreatedPlayer, All.WasTreated, All.PlayerWounded, All.PlayerBloody, All.BelongingsChanged, All.PlayerDrunk, All.OwnNeeds,
-  All.WokeUp, All.PlayerArmed, All.PlayerOutfit, All.Broadcast, All.Weather, All.Musing,
+  All.WokeUp, All.GotSupplies, All.PlayerArmed, All.PlayerOutfit, All.Broadcast, All.Weather, All.Musing,
 }
 
 local NO_REACTION = { quietMs = 0, keepMs = 0, chance = {} }
@@ -150,6 +151,11 @@ end
 -- He has just woken up by himself (COA/domain/senses/WokeUp): { hours, on }.
 function Senses.wokeUp(s, data)
   s.of.woke_up.seen.news = data
+end
+
+-- He got himself something he needed (COA/domain/senses/GotSupplies).
+function Senses.gotSupplies(s, data)
+  s.of.got_supplies.seen.news = data
 end
 
 -- What he heard lately on a TV or a radio: { source, channel, lines }, or nil.

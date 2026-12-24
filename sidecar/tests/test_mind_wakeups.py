@@ -201,7 +201,7 @@ REMARKS = {"belongings": {"given": ["Hat"]}, "player_armed": {"weapon": "Axe"}, 
            "treated_player": {"outcome": "done", "where": "Neck"}, "was_treated": {"where": ["Neck"]},
            "own_needs": {"need": "hungry"}, "weather": {"what": "rain"}, "musing": {"about": "world"},
            "heard_broadcast": {"source": "tv", "lines": ["Hi."]}, "free_time": {}, "woken": {"by": "tv"},
-           "woke_up": {"hours": 8, "on": "bed"}}
+           "woke_up": {"hours": 8, "on": "bed"}, "got_supplies": {"what": "water", "outcome": "got"}}
 
 
 def test_what_he_notices_is_a_remark_with_a_budget_of_its_own():
@@ -241,6 +241,11 @@ def test_what_he_notices_of_the_player_and_around_him():
         ("player_drunk", {"level": "drunk"}, "You notice that Bob has been drinking: properly drunk."),
         ("own_needs", {"need": "thirsty"}, "You are thirsty, and you have nothing to drink on you."),
         ("own_needs", {"need": "hungry"}, "You are hungry, and you have nothing to eat on you."),
+        ("own_needs", {"need": "thirsty", "looked": True},
+         "You are thirsty, and you have nothing to drink on you. You went to get water at home, and there was none."),
+        ("got_supplies", {"what": "water", "outcome": "got", "room": "kitchen"},
+         "You have been to the tap (kitchen): you have water now."),
+        ("got_supplies", {"what": "water", "outcome": "none"}, "You went to get water, but you could not get any."),
         ("own_needs", {"need": "tired"}, "You are tired: you have been up too long."),
         ("weather", {"what": "thunder"}, "It is thundering."),
         ("weather", {"what": "rain"}, "It has started to rain."),
@@ -313,7 +318,8 @@ def test_over_the_budget_the_line_is_the_one_for_what_it_is():
                             ("treated_player", {"outcome": "no_bandage"}, "treatedPlayer_no_bandage_calm"),
                             ("was_treated", {"where": ["Head"]}, "wasTreated_calm"),
                             ("musing", {"about": "silly"}, "musing_silly_calm"),
-                            ("woke_up", {"hours": 8, "on": "ground"}, "wokeUp_ground_calm")]:
+                            ("woke_up", {"hours": 8, "on": "ground"}, "wokeUp_ground_calm"),
+                            ("got_supplies", {"what": "water", "outcome": "got"}, "gotSupplies_got_calm")]:
         assert m.handle(wake(kind, {**data, "tone": "calm"})) == [Command("say_line", {"key": key, "vars": {}})]
 
 

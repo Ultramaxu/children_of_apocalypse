@@ -138,6 +138,8 @@ Base.config = {
                chance = { calm = 0.7 } },
     woke_up = { minor = true, quietMs = 3000, cooldownMs = 90000, keepMs = 300000,
                 chance = { calm = 1, uneasy = 0.5 } },
+    got_supplies = { minor = true, quietMs = 3000, cooldownMs = 90000, keepMs = 60000,
+                     chance = { calm = 0.5, uneasy = 0.2 } },
     heard_broadcast = { minor = true, quietMs = 0, cooldownMs = 90000, keepMs = 60000,
                         chance = { calm = 0.6, uneasy = 0.4 } },
     belongings = { quietMs = 3000, cooldownMs = 0, keepMs = 300000,
@@ -209,6 +211,10 @@ Base.LINES = {
   wokeUp_seat_uneasy = { "How long was I asleep?", "I didn't mean to fall asleep." },
   wokeUp_ground_calm = { "The floor is so hard.", "My back hurts." },
   wokeUp_ground_uneasy = { "Are we still safe here?", "I'm cold. Did you sleep?" },
+  gotSupplies_got = { "I got some.", "Okay, I've got some now." }, -- told to see to his water himself...
+  gotSupplies_none = { "There isn't any.", "There's nothing left." },
+  gotSupplies_got_calm = { "I helped myself.", "There. All set." }, -- ...or of his own accord
+  gotSupplies_got_uneasy = { "I took some. Just in case.", "We should save some." },
   heardBroadcast_tv_calm = { "I like this one.", "Is this a rerun?" },
   heardBroadcast_tv_uneasy = { "Can they hear the TV from outside?", "Maybe turn it down a little." },
   heardBroadcast_radio_calm = { "Who's that talking?", "Do you think they can hear us too?" },
@@ -409,6 +415,10 @@ function Base:needs(c, w, intent)
   if try("drink", p.drinks, w.child.thirst, cfg.drinkAtThirst, cfg.drinkPortion, "noDrink") then return end
   try("eat", p.foods, w.child.hunger, cfg.eatAtHunger, cfg.eatPortion, "noFood")
 end
+
+-- Is that something he does for his own needs (cautious_smart: Supplies)? The basic
+-- child does nothing for them by himself.
+function Base:isSupply(name) return false end
 
 -- Posture. Following: the player's stance. Staying: whatever he was in.
 function Base:posture(c, w)

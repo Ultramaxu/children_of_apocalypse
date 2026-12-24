@@ -38,6 +38,7 @@ local inventory = COA.Adapters.PZInventory.new(body)
 
 body.toHand = function(id, from) return inventory:toHand(id, from) end
 body.handBack = function(id) inventory:handBack(id) end
+body.putAway = function(item) inventory:putAway(item) end
 
 local service = COA.App.ChildService.new({
   world = world,

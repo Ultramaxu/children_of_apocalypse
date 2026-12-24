@@ -70,6 +70,10 @@
       "then": {"properties": {"data": {"$ref": "#/$defs/woke_up"}}}
     },
     {
+      "if": {"properties": {"type": {"const": "got_supplies"}}},
+      "then": {"properties": {"data": {"$ref": "#/$defs/got_supplies"}}}
+    },
+    {
       "if": {"properties": {"type": {"const": "belongings"}}},
       "then": {"properties": {"data": {"$ref": "#/$defs/belongings"}}}
     },
@@ -446,7 +450,7 @@
     "own_needs": {
       "type": "object",
       "required": ["need"],
-      "properties": {"need": {"enum": ["thirsty", "hungry", "tired"]}, "tone": {"$ref": "#/$defs/tone"}, "minor": {"$ref": "#/$defs/minor"}}
+      "properties": {"need": {"enum": ["thirsty", "hungry", "tired"]}, "looked": {"description": "true: the child went for some at home, in vain.", "type": "boolean"}, "tone": {"$ref": "#/$defs/tone"}, "minor": {"$ref": "#/$defs/minor"}}
     },
     "weather": {
       "type": "object",
@@ -489,6 +493,18 @@
       "properties": {
         "hours": {"description": "How long the child slept, in game hours, to the nearest half.", "type": "number"},
         "on": {"$ref": "#/$defs/sleeps_on"},
+        "tone": {"$ref": "#/$defs/tone"},
+        "minor": {"$ref": "#/$defs/minor"}
+      }
+    },
+    "got_supplies": {
+      "description": "At home, the child saw to what they need. With a tone: of their own accord; without: they were told to.",
+      "type": "object",
+      "required": ["what", "outcome"],
+      "properties": {
+        "what": {"enum": ["water"]},
+        "outcome": {"enum": ["got", "none"]},
+        "room": {"type": "string"},
         "tone": {"$ref": "#/$defs/tone"},
         "minor": {"$ref": "#/$defs/minor"}
       }

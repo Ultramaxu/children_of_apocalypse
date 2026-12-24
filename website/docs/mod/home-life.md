@@ -27,6 +27,9 @@ The things he does by day, and how often (weights: a higher one comes up more):
 | **tv** | 15 | Sits in front of a TV, on a chair or couch if one is there, turns it on and finds a channel with something on (it needs power). |
 | **see_player** | 20 | Comes to see what you are up to, and stays with you a while. [Near the house](#just-outside-the-house) too. |
 
+Before these come his own needs: his bottles nearly empty, he goes and
+[fills them at a tap](feeding.md#helping-himself-at-home).
+
 Something the house has no place for is skipped. Fleeing still comes first:
 a zombie close interrupts whatever he is doing.
 
@@ -120,11 +123,13 @@ refuse; only if he agrees does it become a rule, saved with the game:
 | "Stay away from the windows at night." | Forbids **window** at night. |
 | "No harmonica, it draws them." | Forbids **harmonica**, always (he does not play one yet). |
 | "Stay inside." | Forbids **see_player**, always: he no longer goes to see what you are up to, nor comes out to talk. |
+| "Ask before you take water." | Forbids **get_water**, always: he does not go to the tap by himself. |
 | "Read something in the afternoon." | Favours **read** from 14:00 to 17:00 (three times the odds). |
 | "Bed by nine." | Bedtime **21:00**. |
 | "You can watch TV tonight." | Drops that rule. |
 
-A rule can name an activity (roam, window, sit, read, tv, see_player, harmonica), a room,
+A rule can name an activity (roam, window, sit, read, tv, see_player, harmonica,
+get_water), a room,
 both, and hours (or none, for always). Only what fits that shape is enforced;
 anything else he will remember and talk about, but not keep by himself.
 

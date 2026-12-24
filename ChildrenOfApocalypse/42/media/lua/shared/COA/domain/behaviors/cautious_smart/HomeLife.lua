@@ -15,6 +15,7 @@
 -- or he felt like it), else the dice. A wish lasts longer, keeps him up at
 -- night, and is taken up again after danger. Now and then, before the dice, he
 -- has time to himself: news free_time, for his mind to choose.
+-- Before the dice too: what he needs himself, water (Supplies).
 -- A talk (Child:talkedTo) only pauses what he does: after it he goes back to it.
 -- He sits on the house's seats and sleeps in its beds, else on a seat with a back
 -- (intent.on); with none, on the ground.
@@ -148,6 +149,7 @@ end
 
 -- Interrupted: by a talk, he keeps it for after (resume); by anything else, it is over.
 function HomeLife:leaveActivity(c, st)
+  st.filling = nil -- at the tap (Supplies): he does it over
   if c.pausing then
     c.paused = { st = st, from = c.pausing }
   else
@@ -223,7 +225,7 @@ end
 
 -- Where he can do each activity: name -> { target, ... }.
 -- A target: { x, y, z, room?, on?, face?, device?, playing? }; or the player,
--- { player = true }. on: "seat" or "bed", what stands there to get on.
+-- { player = true }. tap: where the water is. on: "seat" or "bed", what stands there to get on.
 function HomeLife:homeTargets(c, w)
   local h = w.home
   local function spots(list, f)
@@ -241,6 +243,8 @@ function HomeLife:homeTargets(c, w)
     window = spots(h.windows, function(e)
       return { x = e.x, y = e.y, z = e.z, room = e.room, face = { x = e.faceX, y = e.faceY } } end),
   }
+  targets.get_water = spots(h.water, function(e)
+    return { x = e.spotX, y = e.spotY, z = e.z, room = e.room, tap = { x = e.x, y = e.y, z = e.z } } end)
   for _, s in ipairs(spots(toSleepOn(h.seats), furniture("seat"))) do targets.sleep[#targets.sleep + 1] = s end
   for _, r in ipairs(h.rooms or {}) do
     if r.name ~= w.child.room then targets.roam[#targets.roam + 1] = { x = r.x, y = r.y, z = r.z, room = r.name } end
@@ -262,7 +266,7 @@ function HomeLife:homeChoices(c, w)
   if not self:livesHere(c, w) then return nil end
   local targets, tvs = self:homeTargets(c, w), {}
   local out = { activities = {}, rooms = {} }
-  for _, name in ipairs({ "read", "roam", "see_player", "sit", "sleep", "tv", "window" }) do
+  for _, name in ipairs({ "get_water", "read", "roam", "see_player", "sit", "sleep", "tv", "window" }) do
     if HERE[name] or name == "roam" or #targets[name] > 0 then out.activities[#out.activities + 1] = name end
   end
   local seen = {}
@@ -278,13 +282,24 @@ function HomeLife:homeChoices(c, w)
   return out
 end
 
+-- The nearest target on his floor (any, else); nil: there is none.
+local function nearestTo(w, list)
+  local best, bestD
+  for _, t in ipairs(list) do
+    local d = Geo.dist(t.x, t.y, w.child.x, w.child.y) + (t.z == math.floor(w.child.z) and 0 or 1000)
+    if not bestD or d < bestD then best, bestD = t, d end
+  end
+  return best
+end
+
 local function anyOf(c, list)
   return list[math.min(#list, math.floor(c.random() * #list) + 1)]
 end
 
 -- What his mind chose, as an option (homeOptions'); nil: there is no place for it.
 -- In the room he is to do it in, if it has one; the TV that is on, if one is; to
--- sleep, a bed before a seat.
+-- sleep, a bed before a seat; for water, the nearest tap, not in a room he is to keep
+-- out of.
 function HomeLife:wishOption(c, w)
   local wish = c.wish
   local list = self:homeTargets(c, w)[wish.name]
@@ -297,7 +312,9 @@ function HomeLife:wishOption(c, w)
   local found = wish.room and only(function(t) return string.lower(t.room):find(string.lower(wish.room), 1, true) end)
   if wish.name == "roam" and wish.room and not found then list = {} end -- he is there
   only(function(t) return t.playing or t.on == "bed" end)
-  local target = anyOf(c, list)
+  local supply = self:isSupply(wish.name)
+  if supply then only(function(t) return not HouseRules.forbidding(w.houseRules, nil, t.room, w.hour) end) end
+  local target = supply and nearestTo(w, list) or anyOf(c, list)
   if not target and not HERE[wish.name] and wish.name ~= "roam" then return nil end
   local room = target and target.room or w.child.room
   return { name = wish.name, target = target, breaking = HouseRules.forbidding(w.houseRules, wish.name, room, w.hour) }
@@ -346,6 +363,7 @@ local DOING = {
   tv = { posture = "sit" },
   tv_off = { posture = "stand" },
   see_player = { posture = "stand" },
+  get_water = { posture = "stand" },
   sleep = { posture = "sleep" },
 }
 
@@ -457,6 +475,7 @@ function HomeLife:doing(c, w, intent, st)
     return not self:playerNear(c, w)
   end
   if st.name == "tv" then return self:watchTv(c, w, intent, st) end
+  if st.name == "get_water" then return self:getWater(c, w, intent, st) end
   if st.name == "tv_off" then
     intent.device = work(st, { on = false })
     return true
@@ -465,8 +484,9 @@ function HomeLife:doing(c, w, intent, st)
 end
 
 -- How long it lasts, from now: longer when his mind chose it.
-local function lasting(c, w, st)
+function HomeLife:lasting(c, w, st)
   local cfg = c.cfg
+  if self:isSupply(st.name) then return math.huge end -- that ends by itself
   local min, max = cfg.homeActivityMinMs, cfg.homeActivityMaxMs
   if st.wish then min, max = cfg.chosenMinMs, cfg.chosenMaxMs end
   return w.now + min + c.random() * (max - min)
@@ -478,7 +498,7 @@ function HomeLife:takeUpWish(c, w, intent, st)
   local wish = c.wish
   if wish.name == "tv" and st.name == "tv" and st.phase == "doing" and not wish.room then
     st.wish, st.zapAt = wish, nil
-    st.untilT = lasting(c, w, st)
+    st.untilT = self:lasting(c, w, st)
     return
   end
   if wish.name ~= "tv_off" then self:leaveTv(c, w, intent, st) end
@@ -528,6 +548,7 @@ function HomeLife:homeActivityTick(c, w, intent, st)
   if c.paused then intent.move = resume(c, w, st) end
   local late = self:stayingUpLate(c, w)
   if late then self:watchCaught(c, w, late, late.rule, "sleep") end
+  self:seeToNeeds(c, w)
   if st.name and c.wish and st.wish ~= c.wish then self:takeUpWish(c, w, intent, st) end
   if not st.name then
     intent.move = self:nextActivity(c, w, st)
@@ -544,7 +565,7 @@ function HomeLife:homeActivityTick(c, w, intent, st)
   end
   if st.phase == "arrived" then
     st.phase = "doing"
-    st.untilT = st.left and w.now + st.left or lasting(c, w, st)
+    st.untilT = st.left and w.now + st.left or self:lasting(c, w, st)
   end
   local done = w.now >= st.untilT
   if done then
@@ -572,13 +593,9 @@ function HomeLife:tvToTurnOff(c, w)
   return not watched and tv or nil
 end
 
--- The nearest of these on his floor (any, else), to get on as kind; nil: there is none.
+-- The nearest of these, to get on as kind; nil: there is none.
 local function nearest(w, list, kind)
-  local best, bestD
-  for _, b in ipairs(list or {}) do
-    local d = Geo.dist(b.x, b.y, w.child.x, w.child.y) + (b.z == math.floor(w.child.z) and 0 or 1000)
-    if not bestD or d < bestD then best, bestD = b, d end
-  end
+  local best = nearestTo(w, list or {})
   return best and { x = best.x, y = best.y, z = best.z, on = kind }
 end
 

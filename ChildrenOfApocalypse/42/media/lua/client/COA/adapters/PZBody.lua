@@ -700,6 +700,7 @@ function PZBody:apply(intent)
   end
   if intent.device then self:useDevice(intent.device) end
   if intent.consume then self:consume(intent.consume) end
+  if intent.fill then self:fill(intent.fill) end
   if intent.treat then self:treat(intent.treat) end
   if intent.say then self:say(intent.say) end
 end
@@ -714,6 +715,30 @@ function PZBody:consume(c)
   if c.kind == "eat" then npc:Eat(item, c.portion) else npc:DrinkFluid(item, c.portion) end
   self.log(c.kind .. ": " .. tostring(item:getDisplayName()))
   if self.onConsumed then self.onConsumed() end
+end
+
+-- At a tap: f = { x, y, z, ids, drink } (COA/domain/Child). He drinks from it, then
+-- fills those items of his, with the game's own action. To set (PZInventory):
+-- toHand, as for a bandage, and putAway(item), back in his bag. Untested in the game.
+function PZBody:fill(f)
+  local npc, tap = self.body, COA.Adapters.PZWorld.tapAt(f.x, f.y, f.z)
+  if not tap then return end
+  ISTimedActionQueue.clear(npc)
+  local function take(item)
+    local action = ISTakeWaterAction:new(npc, item, tap, false)
+    function action.perform(a)
+      ISTakeWaterAction.perform(a)
+      if item then self.putAway(item) end
+      if self.onConsumed then self.onConsumed() end
+    end
+    ISTimedActionQueue.add(action)
+  end
+  if f.drink then take(nil) end -- nil: the game's way to say from the tap
+  for _, id in ipairs(f.ids) do
+    local item = self.toHand(id, "his")
+    if item and tap:canTransferFluidTo(item:getFluidContainer()) then take(item) end
+  end
+  self.log("at the tap: " .. #f.ids .. " to fill")
 end
 
 -- Bandage the player: t = { index, id, from, reach } (COA/domain/Child). To

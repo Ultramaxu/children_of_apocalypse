@@ -94,7 +94,7 @@ describe("house rules: edges", function()
   local function try(rule) local _, _, err = HouseRules.with(HouseRules.normalize(nil), rule); return err end
 
   it("knows every activity of home life", function()
-    for _, a in ipairs({ "roam", "window", "sit", "read", "tv", "see_player", "harmonica" }) do
+    for _, a in ipairs({ "roam", "window", "sit", "read", "tv", "see_player", "harmonica", "get_water" }) do
       eq(try({ kind = "forbid", text = a, activity = a }), nil, a)
     end
   end)
