@@ -147,7 +147,9 @@ sense is a file in `COA/domain/senses/`):
 - **his own needs**: thirsty or hungry with nothing on him, or up late;
 - **dead bodies** he had not seen before (his alert stays as it is);
 - **a thought of his own**: every `musingEveryHours`, with the player in sight.
-- **the weather**: thunder, rain, cold.
+- **the weather**: thunder, rain, cold;
+- **the TV or the radio**: every `broadcastLines` lines he hears within
+  `hearBroadcastTiles`.
 
 For what is on the player he must see them: a clear line, the same floor,
 within `noticeTiles`. What changed out of his sight he notices when he sees
@@ -223,6 +225,34 @@ room (25%), look out of a **window** (20%), **sit** (20%), **read**,
 sitting (20%), watch **TV** (15%: sits facing it, turns it on, and off
 when done). One the house has no place for is skipped; sit and read happen
 where he is if there is no seat.
+
+**What his mind chooses** (`Child:wishFor`, the tool `do_at_home`) replaces the
+dice: one of those activities, `tv_off` or `sleep` (a nap), in a room, on a
+channel, so loud. It starts at once, lasts longer (`chosenMinMs` to
+`chosenMaxMs`), keeps him up past his bedtime, and goes on after danger; new
+orders end it. The mind picks when the player asks for something, or by itself:
+before the dice, at most every `freeTimeEveryHours`, it is told he has time to
+himself (`free_time`), and it knows his memories and promises. The dice go on
+meanwhile, so nothing waits for it.
+
+**Watching TV** (`COA/domain/Television.lua`): he sits in front of it, turns it
+on if it is off, and finds a channel with something on, unless he wants a given
+one. Every `tvZapMs` he looks again: the show is over, he zaps; nothing on
+anywhere, he says so and gets up. A TV that was on already is someone else's: by
+the dice, he leaves its channel alone, and never turns it off. His own he turns
+off when done, unless the player is there watching.
+
+## Looking for something (every template)
+
+`COA/domain/behaviors/Search.lua`, a branch below his reflexes and first aid
+and above his orders. Asked to (the tool `look_for`), he goes from container to
+container in the building he is in, the nearest first, his floor before the
+others, and looks into each for `searchLookMs`. What counts as found is in
+`COA/domain/Finding.lua`: whole words of the item's name, its English type or
+its category. He stops at the first one that has it, tells where it is, and
+leaves it there; then he is back to his orders. Danger interrupts it, new orders
+end it. The first time a container is opened the game fills it, as when the
+player opens it.
 
 **House rules** (`COA/domain/HouseRules.lua`) come from the player in
 words: the mind agrees to one (or not) and calls `set_house_rule`. A rule

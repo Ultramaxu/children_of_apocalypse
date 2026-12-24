@@ -9,31 +9,35 @@
 {"session": "side1", "id": 9, "action": "drink", "args": {}}
 {"session": "side1", "id": 10, "action": "treat_player", "args": {"part": "Neck"}}
 {"session": "side1", "id": 11, "action": "treat_player", "args": {}}
-{"session": "side1", "id": 12, "action": "set_home", "args": {"name": "home", "x": 14, "y": 20, "z": 0}}
-{"session": "side1", "id": 13, "action": "go_home", "args": {}}
-{"session": "side1", "id": 14, "action": "avoid", "args": {"name": "the shed", "x": 30, "y": 40, "z": 0, "radius": 15}}
-{"session": "side1", "id": 15, "action": "unavoid", "args": {"name": "the shed"}}
-{"session": "side1", "id": 16, "action": "house_rule", "args": {"text": "no TV after 10 pm", "kind": "forbid", "activity": "tv", "room": "bedroom", "from": 22, "to": 7}}
-{"session": "side1", "id": 17, "action": "house_rule", "args": {"text": "in bed by 9:30 pm", "kind": "bedtime", "at": 21.5}}
-{"session": "side1", "id": 18, "action": "drop_house_rule", "args": {"id": "r1"}}
-{"session": "side1", "id": 19, "action": "mind_status", "args": {"events_this_hour": 0, "events_per_game_hour": 0, "remarks_this_hour": 0, "remarks_per_game_hour": 0, "calls_today": 1, "calls_per_day": 10, "cost_today_usd": 0.001, "cost_session_usd": 0.001}}
-{"session": "side1", "id": 20, "action": "say_line", "args": {"key": "avoidArea", "vars": {"place": "the mall"}}}
-{"session": "side1", "id": 21, "action": "say_line", "args": {"key": "zombiesMany", "vars": {}}}
-{"session": "side1", "id": 22, "action": "say_line", "args": {"key": "playerHurt", "vars": {}}}
-{"session": "side1", "id": 23, "action": "say_line", "args": {"key": "childHurt", "vars": {}}}
-{"session": "side1", "id": 24, "action": "say_line", "args": {"key": "caught", "vars": {}}}
-{"session": "side1", "id": 25, "action": "say_line", "args": {"key": "playerArmed_calm", "vars": {"weapon": "Axe"}}}
-{"session": "side1", "id": 26, "action": "say_line", "args": {"key": "playerOutfit_calm", "vars": {}}}
-{"session": "side1", "id": 27, "action": "say_line", "args": {"key": "treatedPlayer_no_bandage_calm", "vars": {}}}
-{"session": "side1", "id": 28, "action": "say_line", "args": {"key": "wasTreated_calm", "vars": {}}}
-{"session": "side1", "id": 29, "action": "say_line", "args": {"key": "playerWounded_calm", "vars": {}}}
-{"session": "side1", "id": 30, "action": "say_line", "args": {"key": "playerBloody_calm", "vars": {}}}
-{"session": "side1", "id": 31, "action": "say_line", "args": {"key": "playerDrunk_drunk_calm", "vars": {}}}
-{"session": "side1", "id": 32, "action": "say_line", "args": {"key": "ownNeeds_hungry_calm", "vars": {}}}
-{"session": "side1", "id": 33, "action": "say_line", "args": {"key": "bodiesNear_calm", "vars": {}}}
-{"session": "side1", "id": 34, "action": "say_line", "args": {"key": "weather_rain_calm", "vars": {}}}
-{"session": "side1", "id": 35, "action": "say_line", "args": {"key": "musing_world_calm", "vars": {}}}
-{"session": "side1", "id": 36, "action": "say_line", "args": {"key": "playerBitten", "vars": {}}}
-{"session": "side1", "id": 37, "action": "say_line", "args": {"key": "fightOver_first", "vars": {}}}
-{"session": "side1", "id": 38, "action": "say_line", "args": {"key": "playerBack", "vars": {}}}
-{"session": "side1", "id": 39, "action": "memory_trouble", "args": {"what": "read", "error": "damaged"}}
+{"session": "side1", "id": 12, "action": "look_for", "args": {"what": "a hammer", "room": "kitchen", "words": ["hammer"]}}
+{"session": "side1", "id": 13, "action": "do_at_home", "args": {"activity": "tv", "room": "livingroom", "channel": "PawsTV", "volume": "quiet"}}
+{"session": "side1", "id": 14, "action": "set_home", "args": {"name": "home", "x": 14, "y": 20, "z": 0}}
+{"session": "side1", "id": 15, "action": "go_home", "args": {}}
+{"session": "side1", "id": 16, "action": "avoid", "args": {"name": "the shed", "x": 30, "y": 40, "z": 0, "radius": 15}}
+{"session": "side1", "id": 17, "action": "unavoid", "args": {"name": "the shed"}}
+{"session": "side1", "id": 18, "action": "house_rule", "args": {"text": "no TV after 10 pm", "kind": "forbid", "activity": "tv", "room": "bedroom", "from": 22, "to": 7}}
+{"session": "side1", "id": 19, "action": "house_rule", "args": {"text": "in bed by 9:30 pm", "kind": "bedtime", "at": 21.5}}
+{"session": "side1", "id": 20, "action": "drop_house_rule", "args": {"id": "r1"}}
+{"session": "side1", "id": 21, "action": "mind_status", "args": {"events_this_hour": 0, "events_per_game_hour": 0, "remarks_this_hour": 0, "remarks_per_game_hour": 0, "calls_today": 1, "calls_per_day": 10, "cost_today_usd": 0.001, "cost_session_usd": 0.001}}
+{"session": "side1", "id": 22, "action": "say_line", "args": {"key": "avoidArea", "vars": {"place": "the mall"}}}
+{"session": "side1", "id": 23, "action": "say_line", "args": {"key": "zombiesMany", "vars": {}}}
+{"session": "side1", "id": 24, "action": "say_line", "args": {"key": "playerHurt", "vars": {}}}
+{"session": "side1", "id": 25, "action": "say_line", "args": {"key": "childHurt", "vars": {}}}
+{"session": "side1", "id": 26, "action": "say_line", "args": {"key": "caught", "vars": {}}}
+{"session": "side1", "id": 27, "action": "say_line", "args": {"key": "playerArmed_calm", "vars": {"weapon": "Axe"}}}
+{"session": "side1", "id": 28, "action": "say_line", "args": {"key": "playerOutfit_calm", "vars": {}}}
+{"session": "side1", "id": 29, "action": "say_line", "args": {"key": "treatedPlayer_no_bandage_calm", "vars": {}}}
+{"session": "side1", "id": 30, "action": "say_line", "args": {"key": "wasTreated_calm", "vars": {}}}
+{"session": "side1", "id": 31, "action": "say_line", "args": {"key": "playerWounded_calm", "vars": {}}}
+{"session": "side1", "id": 32, "action": "say_line", "args": {"key": "playerBloody_calm", "vars": {}}}
+{"session": "side1", "id": 33, "action": "say_line", "args": {"key": "playerDrunk_drunk_calm", "vars": {}}}
+{"session": "side1", "id": 34, "action": "say_line", "args": {"key": "ownNeeds_hungry_calm", "vars": {}}}
+{"session": "side1", "id": 35, "action": "say_line", "args": {"key": "bodiesNear_calm", "vars": {}}}
+{"session": "side1", "id": 36, "action": "say_line", "args": {"key": "weather_rain_calm", "vars": {}}}
+{"session": "side1", "id": 37, "action": "say_line", "args": {"key": "musing_world_calm", "vars": {}}}
+{"session": "side1", "id": 38, "action": "say_line", "args": {"key": "heardBroadcast_tv_calm", "vars": {}}}
+{"session": "side1", "id": 39, "action": "say_line", "args": {"key": "playerBitten", "vars": {}}}
+{"session": "side1", "id": 40, "action": "say_line", "args": {"key": "fightOver_first", "vars": {}}}
+{"session": "side1", "id": 41, "action": "say_line", "args": {"key": "playerBack", "vars": {}}}
+{"session": "side1", "id": 42, "action": "mind_status", "args": {"events_this_hour": 0, "events_per_game_hour": 0, "remarks_this_hour": 0, "remarks_per_game_hour": 0, "calls_today": 2, "calls_per_day": 10, "cost_today_usd": 0.002, "cost_session_usd": 0.002}}
+{"session": "side1", "id": 43, "action": "memory_trouble", "args": {"what": "read", "error": "damaged"}}

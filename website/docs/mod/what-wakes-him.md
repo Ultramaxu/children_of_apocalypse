@@ -20,6 +20,7 @@ says a line of his own instead, where there is one.
 | **Safe again** | A fight or a flight from zombies is over. See [below](#he-gets-used-to-you-fighting). | "Is it over?", "You're clearing them out again?" (half the time) |
 | **An area to avoid** | He comes into one (once per visit). | "We said we'd stay away from the mall." |
 | **Caught breaking a house rule** | You see him (within 6 tiles). | "I wasn't doing anything!" |
+| **He looked for something** | He found it, or not. See [looking for things](home-life.md#looking-for-things). | "Found it! Hammer, in the Drawer." |
 
 The mind may also decide nothing needs saying.
 
@@ -51,6 +52,8 @@ from 80 he says nothing (but how treating you went). In a fight, running away or
 | *Small talk:* **you are armed** | A weapon in your hands he does not know, or has not seen for 30 minutes. | 60% / 80% / 30% | "Do you know how to use that?", "Is something out there?", "Please don't miss." |
 | *Small talk:* **your clothes** | You put something on, or took off a hat, a mask or a bag. | 70% / 30% / waits | "You look different." |
 | *Small talk:* **the weather** | Thunder, rain, or cold (below 3 °C where he is), after 6 game hours without. | 50% / 60% / 30% | "I don't like thunder." |
+| *Small talk:* **a TV or a radio** | Every 5 lines he hears within 8 tiles. | 60% / 40% / waits | "I like this one.", "Is this a rerun?" |
+| *Small talk:* **time to himself** | At home, nothing to do, every 2 game hours at most. | always | None: his mind chooses [what to do](home-life.md#doing-what-you-ask-or-what-he-wants), or the dice. |
 | *Small talk:* **a thought of his own** | Every 3 game hours or so, calm, with you in sight. | 70% / waits / waits | "Do you think they know they're dead?" |
 
 He has to see you for what is on you: within 10 tiles, on the same floor, with

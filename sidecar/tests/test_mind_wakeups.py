@@ -199,7 +199,8 @@ def test_a_tone_this_side_does_not_know_is_left_out():
 REMARKS = {"belongings": {"given": ["Hat"]}, "player_armed": {"weapon": "Axe"}, "player_outfit": {"put_on": ["Hat"]},
            "player_wounded": {"where": ["Head"]}, "player_bloody": {"amount": "some"}, "player_drunk": {"level": "tipsy"},
            "treated_player": {"outcome": "done", "where": "Neck"}, "was_treated": {"where": ["Neck"]},
-           "own_needs": {"need": "hungry"}, "bodies_near": {"count": 1}, "weather": {"what": "rain"}, "musing": {"about": "world"}}
+           "own_needs": {"need": "hungry"}, "bodies_near": {"count": 1}, "weather": {"what": "rain"}, "musing": {"about": "world"},
+           "heard_broadcast": {"source": "tv", "lines": ["Hi."]}, "free_time": {}}
 
 
 def test_what_he_notices_is_a_remark_with_a_budget_of_its_own():
@@ -215,9 +216,9 @@ def test_what_he_notices_is_a_remark_with_a_budget_of_its_own():
         assert len(talks(llm)) == 2, "urgent things still reach the mind"
 
 
-def test_every_other_wakeup_is_an_urgent_event():
+def test_every_other_wakeup_is_an_urgent_event_or_an_answer():
     assert {kind for kind, w in WAKEUPS.items() if w.kind == "remark"} == set(REMARKS)
-    assert {w.kind for w in WAKEUPS.values()} == {"event", "remark"}
+    assert {w.kind for w in WAKEUPS.values()} == {"event", "remark", "talk"}
 
 
 def test_over_the_budget_his_own_line_has_the_tone():

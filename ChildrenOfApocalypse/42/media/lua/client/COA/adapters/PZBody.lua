@@ -21,6 +21,7 @@
 --   copies it); clothes are real items, worn, so they save with the body.
 
 require "COA/domain/ChildBody"
+require "COA/adapters/PZWorld"
 
 COA = COA or {}
 COA.Adapters = COA.Adapters or {}
@@ -511,18 +512,24 @@ function PZBody:treat(t)
   self.log("bandaging the player with " .. tostring(item:getDisplayName()))
 end
 
--- Turn a TV on or off (it plays only with power). Untested in the game.
+-- Work a TV, with its sounds (vanilla ISRadioAction): on or off (only with
+-- power), another channel, that loud. What is left out stays as it is.
+-- Changing channels and the volume is untested in the game.
 function PZBody:useDevice(d)
   local ok, err = pcall(function()
-    local sq = getCell():getGridSquare(d.x, d.y, d.z)
-    if not sq then return end
-    local objects = sq:getObjects()
-    for i = 0, objects:size() - 1 do
-      local o = objects:get(i)
-      if instanceof(o, "IsoTelevision") then
-        o:getDeviceData():setIsTurnedOn(d.on == true)
-        return
-      end
+    local tv = COA.Adapters.PZWorld.tvAt(d.x, d.y, d.z)
+    if not tv then return end
+    local data = tv:getDeviceData()
+    if d.on ~= nil and d.on ~= data:getIsTurnedOn() and (not d.on or data:canBePoweredHere()) then
+      data:playSoundSend(d.on and "TelevisionOn" or "TelevisionOff", false)
+      data:setIsTurnedOn(d.on)
+      self.log("TV " .. (d.on and "on" or "off"))
+    end
+    if d.volume then data:setDeviceVolume(d.volume) end
+    if d.channel then
+      data:playSoundSend("TelevisionZap", false)
+      data:setChannel(d.channel)
+      self.log("TV channel " .. d.channel)
     end
   end)
   if not ok then self.log("device: " .. tostring(err)) end

@@ -16,6 +16,7 @@ require "COA/adapters/PZWorld"
 require "COA/adapters/PZStore"
 require "COA/adapters/PZInventory"
 require "COA/adapters/PZNotice"
+require "COA/adapters/PZHouse"
 require "COA/domain/Belongings"
 
 COA = COA or {}
@@ -31,6 +32,7 @@ local store = COA.Adapters.PZStore.new(log)
 
 local world = COA.Adapters.PZWorld.new(body)
 world:watchThunder()
+world:watchDevices()
 body.onConsumed = function() world:pantryChanged() end
 local inventory = COA.Adapters.PZInventory.new(body)
 
@@ -41,6 +43,7 @@ local service = COA.App.ChildService.new({
   world = world,
   body = body,
   store = store,
+  house = COA.Adapters.PZHouse.new(body),
   log = log,
   -- Is a mind there to react to what happens? (COA_Bridge, loaded later.)
   mind = { online = function() return COA.Bridge ~= nil and COA.Bridge.mindOnline() end },
@@ -94,6 +97,19 @@ function C.eatNow(kind, id) try("eatNow", function() service:eatNow(kind, id) en
 -- treat_player); any: hidden ones too (the player asks, and shows him).
 function C.treatPlayer(part, any)
   try("treatPlayer", function() service:treatPlayer({ part = part, any = any }) end)
+end
+
+-- Look for something in the building he is in (the mind's look_for): what, in
+-- the player's words; words to know it by; room, if only there.
+function C.lookFor(what, words, room)
+  try("lookFor", function() service:lookFor({ what = what, words = words, room = room }) end)
+end
+
+-- Something to do at home (the mind's do_at_home). What he can't do is an
+-- error, which goes back to the mind.
+function C.doAtHome(o)
+  local ok, err = service:doAtHome(o)
+  if not ok then error("do at home: " .. err) end
 end
 
 -- The player talks to him (COA_Talk).
@@ -255,6 +271,9 @@ function C.status()
     status.first_aid = service:firstAid()
     status.player_clearing = service:playerClearing()
     status.home_activity = service:homeActivity()
+    status.home = service:homeChoices()   -- what there is to do there; nil when he is not at home
+    status.heard = service:heard()        -- on a TV or a radio, lately
+    status.searching = service:searchState()
     local o = service:obedience() -- how willing he is to go along, 0..100 (none: the basic child)
     if o then status.willingness = math.floor(math.max(0, math.min(1, o)) * 100 + 0.5) end
     status.house_rules = COA.Domain.HouseRules.forMind(service:houseRules())
@@ -314,7 +333,8 @@ function C.statusLines()
     local i = service.lastIntent or {}
     lines[#lines + 1] = string.format("pos %.1f, %.1f, %d   dist %.1f", npc:getX(), npc:getY(), math.floor(npc:getZ()), dist)
     lines[#lines + 1] = string.format("%s: orders %s   activity %s", tostring(service.template and service.template.name),
-      tostring(service:orders().kind), service.child.treating and "first aid" or tostring(service.child.activity or "-"))
+      tostring(service:orders().kind), service.child.treating and "first aid"
+      or service.child.searching and "searching" or tostring(service:homeActivity() or service.child.activity or "-"))
     lines[#lines + 1] = string.format("posture %s   gait %s", tostring(i.posture), tostring(i.gait))
     local m = service:mood()
     lines[#lines + 1] = string.format("health %.2f   state %s", npc:getHealth(), npc:getActionStateName())

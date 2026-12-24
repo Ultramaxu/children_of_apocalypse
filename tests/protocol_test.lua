@@ -51,7 +51,7 @@ local FAKED = { "COA", "Events", "getPlayer", "getTimestampMs", "getGameTime", "
                 "ZombRandFloat", "isGamePaused", "coaBridgeStart", "coaBridgePush", "coaBridgeNextCommand",
                 "coaBridgeMindOnline", "coaMapNotes", "coaMapMark", "print" }
 local MODULES = { "COA/adapters/PZBody", "COA/adapters/PZWorld", "COA/adapters/PZStore", "COA/adapters/PZInventory",
-                  "COA/adapters/PZNotice", "COA_Child", "COA_Bridge", "COA_Places" }
+                  "COA/adapters/PZNotice", "COA/adapters/PZHouse", "COA_Child", "COA_Bridge", "COA_Places" }
 
 local function noList() return { size = function() return 0 end } end
 
@@ -128,11 +128,12 @@ local function inGame(fn)
                despawn = function() game.present = false end, release = function() game.present = false end,
                say = function(_, text) table.insert(game.said, text) end }
     end },
-    PZWorld = { new = function() return { pantryChanged = nothing, watchThunder = nothing, snapshot = function() return game.snap end } end },
+    PZWorld = { new = function() return { pantryChanged = nothing, watchThunder = nothing, watchDevices = nothing, homeLayout = function() return game.layout end, snapshot = function() return game.snap end } end },
     PZStore = { new = function() return store end },
     PZInventory = { new = function()
       return { watchTransfers = nothing, limitLoad = nothing, things = function() return things end }
     end },
+    PZHouse = { new = function() return { spots = nothing } end },
     PZNotice = { box = function(text) table.insert(game.boxes, text) end, hint = function(text) table.insert(game.hints, text) end },
   } }, { __index = globals.COA })
   for _, name in ipairs(MODULES) do package.loaded[name] = name:find("adapters", 1, true) and true or nil end
@@ -156,6 +157,11 @@ local function command(game, action, args, problem)
   table.insert(game.inbox, { problem = problem, json = Json.encode({ session = "s1", id = game.commandId, action = action, args = args or {} }) })
   COA.Bridge.bridge:tick()
 end
+
+local HOME = { name = "home", x = 5, y = 5, z = 0, bounds = { x1 = 0, y1 = 0, x2 = 20, y2 = 20 } }
+local HOUSE = { rooms = { { name = "livingroom", x = 5, y = 5, z = 0 } }, windows = {}, seats = {}, beds = {},
+                tvs = { { x = 12, y = 8, z = 0, room = "livingroom", on = true, powered = true, tape = false, channel = 205,
+                          channels = { { name = "PawsTV", channel = 205, showing = true }, { name = "TURBO", channel = 204, showing = false } } } } }
 
 -- Every event ----------------------------------------------------------------------
 
@@ -245,6 +251,32 @@ local function everyEvent(game)
   child.behavior:encounterOver(child, 0, 12000, 3)
   service:passNews(snap)                           -- broke_rule, encounter_over, and one the player ended
   B.emit("heartbeat", C.status())                  -- with the player clearing them out
+  snap.heard = {}
+  for i = 1, cfg.broadcastLines do
+    snap.heard[i] = { text = "Line " .. i, x = snap.child.x, y = snap.child.y, z = 0, source = "tv", channel = "PawsTV" }
+  end
+  settle("heard_broadcast")                        -- heard_broadcast
+  snap.heard = nil
+  child.freeAt = nil
+  child.behavior:freeTime(child, snap)
+  child:lookFor({ what = "a hammer", words = { "hammer" } })
+  child.searching.spots = { { id = "f", x = 100, y = 20, z = 0, spotX = 100, spotY = 20, what = "Fridge", room = "kitchen" } }
+  snap.home, snap.places, snap.child.x, snap.child.y = HOUSE, service:places(), 5.5, 5.5
+  service:changePlaces(COA.Domain.Places.withHome(service:places(), HOME))
+  snap.places = service:places()
+  B.emit("heartbeat", C.status())                  -- at home, with the TV just heard, and searching
+  child:lookFor({ what = "a hammer", words = { "hammer" } })
+  snap.child.panic, child.moodData.alert = 0, 0
+  child:decide(snap)                               -- in no building the faked engine knows
+  service:passNews(snap)                           -- free_time, search_over
+  child:lookFor({ what = "a hammer", words = { "hammer" } })
+  child.searching.spots = { { id = "f", x = 6, y = 5, z = 0, spotX = 5, spotY = 5, what = "Fridge", room = "kitchen" } }
+  child:decide(snap)
+  snap.now = snap.now + cfg.searchLookMs
+  snap.looked = { id = "f", items = { { name = "Hammer", type = "Hammer", category = "Tool" } } }
+  child:decide(snap)
+  service:passNews(snap)                           -- search_over, found
+  snap.looked = nil
   C.lookAt(15.5, 24.25, 0, 7)                      -- look_at: the player points, the picture is image 7
 
   command(game, "follow")                          -- command_done
@@ -320,6 +352,9 @@ describe("protocol: commands", function()
       for _, json in ipairs(all) do
         game.sent = {}
         table.insert(game.inbox, { json = json })
+        local service = COA.Child.service -- he is in his home, whatever the last command did
+        local places = COA.Domain.Places.withHome(service:places(), HOME)
+        service.lastSnap = { now = 0, home = HOUSE, places = places, child = { x = 5, y = 5, z = 0 }, player = { x = 5, y = 5, z = 0 } }
         COA.Bridge.bridge:tick()
         local replies = {}
         for _, e in ipairs(game.sent) do

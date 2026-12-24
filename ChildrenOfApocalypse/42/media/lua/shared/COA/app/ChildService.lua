@@ -28,11 +28,18 @@
 --           player_armed { weapon, kind }, player_outfit { put_on?, took_off? }
 --           (with no mind online he says a line), belongings { given?, taken?, put_on?, took_off? }
 --           (what the player gave him, took, put on him or took off him),
+--           heard_broadcast { source, channel, lines } (a TV or a radio),
+--           free_time {} (at home, with nothing to do: his mind may choose),
+--           search_over { what, outcome, looked, items?, container?, room? }
+--           (he looked for something; with no mind online he says how it went),
 --           encounter_over { seconds, zombies, kills?, times?, habit? } (safe
 --           again after zombies, and what the player did of it, COA/domain/Clearing;
 --           with no mind online he may remark on it himself)
 --   mind:  online() -> bool  (optional) is a mind there to react? If not, he
 --          reacts with a line of his own
+--   house: spots() -> { spot, ... } | nil, lookIn(id) -> { item, ... }  (optional)
+--          the containers of the building he is in (nil: he is in none), and
+--          what is in one he opens (Child.lua: house, looked)
 --   log:   function(message)
 
 require "COA/domain/Child"
@@ -73,6 +80,7 @@ function ChildService.new(ports, opts)
   s.world, s.body, s.store = ports.world, ports.body, ports.store
   s.log = ports.log or function() end
   s.events = ports.events or { emit = function() end }
+  s.house = ports.house or { spots = function() return nil end }
   s.mind = ports.mind or { online = function() return false end }
   s.template, s.random = opts.template, opts.random
   s.child = s:newChild()
@@ -88,6 +96,7 @@ function ChildService:startAfresh()
   self.wakeups = Wakeups.new()
   self.senses = Senses.new()
   self.lastSnap = nil     -- the latest world snapshot
+  self.looked = nil       -- what he saw in the container he opened last tick
   self.secretList = {}    -- rules he broke unseen (this game session), for the mind
 end
 
@@ -173,6 +182,35 @@ function ChildService:treatPlayer(opts)
   if self.body:exists() then self.child:treatPlayer(opts) end
 end
 
+-- Look for something in the building he is in (Child:lookFor).
+function ChildService:lookFor(o)
+  if self.body:exists() then self.child:lookFor(o) end
+end
+
+-- What he is looking for, for the mind (Child:searchState), or nil.
+function ChildService:searchState() return self.child:searchState() end
+
+-- Do something at home, now: o = { activity, room?, channel?, volume? } (Child:wishFor).
+-- Returns true, or nil and why not.
+function ChildService:doAtHome(o)
+  if not self.body:exists() then return nil, "there is no child" end
+  if not HouseRules.CHOICES[o.activity] then return nil, "unknown activity: " .. tostring(o.activity) end
+  if not self:homeChoices() then return nil, "he is not in his home" end
+  if self.child:orders().kind ~= "stay" then self:order({ kind = "stay" }) end
+  self.child:wishFor({ name = o.activity, room = o.room, channel = o.channel, volume = o.volume })
+  return true
+end
+
+-- What there is to do for him at home, for the mind (Child:homeChoices), or nil.
+function ChildService:homeChoices()
+  return self.lastSnap and self.child:homeChoices(self.lastSnap) or nil
+end
+
+-- What he heard lately on a TV or a radio, for the mind (Senses.heard), or nil.
+function ChildService:heard()
+  return self.lastSnap and Senses.heard(self.senses, self.lastSnap.now, self.child.cfg) or nil
+end
+
 -- The player said something to him.
 function ChildService:playerTalked()
   if self.lastSnap then Senses.talked(self.senses, self.lastSnap.now) end
@@ -254,6 +292,17 @@ function ChildService:passNews(snap)
                                              kills = n.data.kills, times = n.data.times, habit = n.data.habit })
       elseif n.data.remark then
         self:sayLine(n.data.habit and "fightOver_" .. n.data.habit or "fightOver")
+      end
+    elseif n.type == "search_over" then
+      if self.mind.online() then
+        self.events:emit("search_over", n.data)
+      else
+        self:sayLine("searchOver_" .. n.data.outcome, { item = n.data.items and n.data.items[1], container = n.data.container })
+      end
+    elseif n.type == "free_time" then
+      if self.mind.online() then
+        self.events:emit("free_time", { minor = true })
+        Senses.spoke(self.senses, snap.now, true)
       end
     elseif n.type == "rule_secret" then
       table.insert(self.secretList, { rule = n.data.rule, activity = n.data.activity, hour = snap.hour })
@@ -392,6 +441,11 @@ function ChildService:tick()
   snap.houseRules = self:houseRules()
   local home = snap.places.home
   snap.home = home and self.world.homeLayout and self.world:homeLayout(home) or nil
+  if self.child.searching and not self.child.searching.spots then
+    local spots = self.house:spots()
+    snap.house = spots and { spots = spots } or nil
+  end
+  snap.looked, self.looked = self.looked, nil
   self.lastSnap = snap
   self:checkAreas(snap)
   self:checkWakeups(snap)
@@ -399,6 +453,8 @@ function ChildService:tick()
   self.lastIntent = self.child:decide(snap)
   self:passNews(snap)
   self.body:apply(self.lastIntent)
+  local id = self.lastIntent.look
+  if id then self.looked = { id = id, items = self.house:lookIn(id) } end
   local now = self.child:orders()
   if not self.savedOrders or not sameOrders(now, self.savedOrders) then self:saveOrders() end
   self.store:saveMood(self.child:moodState())

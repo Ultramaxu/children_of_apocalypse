@@ -5,16 +5,24 @@
 --   night            sleeps by the nearest bed               (sleepTime, sleep)
 --   otherwise        one activity after another: roam to another room, look
 --                    out of a window, sit, read, watch TV   (homeActivityTick)
+-- Which activity: what his mind chose (c.wish, Child:wishFor: the player asked,
+-- or he felt like it), else the dice. A wish lasts longer, keeps him up at
+-- night, and is taken up again after danger. Now and then, before the dice, he
+-- has time to himself: news free_time, for his mind to choose.
 -- House rules (COA/domain/HouseRules) forbid or favour activities and set
 -- his bedtime; whether he keeps them is Obedience's.
 
 require "COA/domain/Geo"
 require "COA/domain/Places"
 require "COA/domain/HouseRules"
+require "COA/domain/Lines"
+require "COA/domain/Television"
 require "COA/domain/bt/BT"
 local Geo = COA.Domain.Geo
 local Places = COA.Domain.Places
 local HouseRules = COA.Domain.HouseRules
+local Lines = COA.Domain.Lines
+local Television = COA.Domain.Television
 local BT = COA.Domain.BT
 
 COA.Domain.Behaviors = COA.Domain.Behaviors or {}
@@ -36,7 +44,7 @@ function HomeLife:homeLifeTree()
   return BT.priority("home life", {
     BT.guard("a zombie about?", function(c, w) return me:perceivesZombie(c, w) or me:isPanicked(c, w) end,
       act("hide in the house", "hideAtHome")),
-    BT.guard("night?", function(c, w) return me:sleepTime(c, w) end,
+    BT.guard("night?", function(c, w) return me:sleepTime(c, w) and not me:upForWish(c) end,
       act("sleep", "sleep", "endActivity")),
     act("an activity", "homeActivityTick", "endActivity"),
   })
@@ -83,44 +91,101 @@ function HomeLife:sleepTime(c, w)
   return since(hour, bed) >= c.late.hours
 end
 
+-- Something his mind chose keeps him up.
+function HomeLife:upForWish(c)
+  return c.wish ~= nil and c.wish.name ~= "sleep"
+end
+
 -- Up past a bedtime rule? The rule, or nil.
 function HomeLife:stayingUpLate(c, w)
   local l = c.late
   return l and l.rule and w.hour ~= nil and l.hours > 0 and l or nil
 end
 
--- What he could do, with the odds: { name, target?, weight, breaking? }.
--- A target: { x, y, z, room?, face?, device? }; none: where he is.
-function HomeLife:homeOptions(c, w)
-  local h, hour, rules = w.home, w.hour, w.houseRules
+local HERE = { sit = true, read = true } -- these he can do where he is
+
+-- Where he can do each activity: name -> { target, ... }.
+-- A target: { x, y, z, room?, face?, device? }.
+function HomeLife:homeTargets(w)
+  local h = w.home
   local function spots(list, f)
     local out = {}
     for _, e in ipairs(list or {}) do out[#out + 1] = f(e) end
     return out
   end
-  local seats = spots(h.seats, function(s) return { x = s.x, y = s.y, z = s.z, room = s.room } end)
+  local function place(e) return { x = e.x, y = e.y, z = e.z, room = e.room } end
+  local seats = spots(h.seats, place)
   local targets = {
-    roam = {},
+    roam = {}, tv = {}, tv_off = {}, sit = seats, read = seats, sleep = spots(h.beds, place),
     window = spots(h.windows, function(e)
       return { x = e.x, y = e.y, z = e.z, room = e.room, face = { x = e.faceX, y = e.faceY } } end),
-    sit = seats,
-    read = seats,
-    tv = spots(h.tvs, function(e)
-      return { x = e.spotX or e.x, y = e.spotY or e.y, z = e.z, room = e.room,
-               face = { x = e.x + 0.5, y = e.y + 0.5 }, device = { kind = "tv", x = e.x, y = e.y, z = e.z } } end),
   }
   for _, r in ipairs(h.rooms or {}) do
     if r.name ~= w.child.room then targets.roam[#targets.roam + 1] = { x = r.x, y = r.y, z = r.z, room = r.name } end
   end
-  local here = { sit = true, read = true } -- these he can do where he is
+  for _, tv in ipairs(h.tvs or {}) do
+    local target = { x = tv.spotX or tv.x, y = tv.spotY or tv.y, z = tv.z, room = tv.room, on = tv.on,
+                     face = { x = tv.x + 0.5, y = tv.y + 0.5 }, device = { kind = "tv", x = tv.x, y = tv.y, z = tv.z } }
+    if tv.powered ~= false then targets.tv[#targets.tv + 1] = target end
+    if tv.on then targets.tv_off[#targets.tv_off + 1] = target end
+  end
+  return targets
+end
+
+-- What there is to do, for the mind (Child:homeChoices); nil: not at home.
+function HomeLife:homeChoices(_, w)
+  if not self:livesHere(nil, w) then return nil end
+  local targets, tvs = self:homeTargets(w), {}
+  local out = { activities = {}, rooms = {} }
+  for _, name in ipairs({ "read", "roam", "sit", "sleep", "tv", "window" }) do
+    if HERE[name] or name == "roam" or #targets[name] > 0 then out.activities[#out.activities + 1] = name end
+  end
+  local seen = {}
+  for _, r in ipairs(w.home.rooms) do
+    if not seen[r.name] then
+      seen[r.name] = true
+      out.rooms[#out.rooms + 1] = r.name
+    end
+  end
+  table.sort(out.rooms)
+  for _, tv in ipairs(w.home.tvs) do if tv.powered ~= false then tvs[#tvs + 1] = tv end end
+  out.tvs = Television.forMind(tvs)
+  return out
+end
+
+local function anyOf(c, list)
+  return list[math.min(#list, math.floor(c.random() * #list) + 1)]
+end
+
+-- What his mind chose, as an option (homeOptions'); nil: there is no place for it.
+-- In the room he is to do it in, if it has one; the TV that is on, if one is.
+function HomeLife:wishOption(c, w)
+  local wish = c.wish
+  local list = self:homeTargets(w)[wish.name]
+  local function only(keep)
+    local some = {}
+    for _, t in ipairs(list) do if keep(t) then some[#some + 1] = t end end
+    if #some > 0 then list = some end
+    return #some > 0
+  end
+  local found = wish.room and only(function(t) return string.lower(t.room):find(string.lower(wish.room), 1, true) end)
+  if wish.name == "roam" and wish.room and not found then list = {} end -- he is there
+  only(function(t) return t.on end)
+  local target = anyOf(c, list)
+  if not target and not HERE[wish.name] and wish.name ~= "roam" then return nil end
+  local room = target and target.room or w.child.room
+  return { name = wish.name, target = target, breaking = HouseRules.forbidding(w.houseRules, wish.name, room, w.hour) }
+end
+
+-- What he could do, with the odds: { name, target?, weight, breaking? }.
+-- No target: where he is.
+function HomeLife:homeOptions(c, w)
+  local hour, rules = w.hour, w.houseRules
+  local targets = self:homeTargets(w)
   local options = {}
   for _, a in ipairs(c.cfg.homeActivities) do
-    local list = targets[a.name] or {}
-    local target
-    if #list > 0 then
-      target = list[math.min(#list, math.floor(c.random() * #list) + 1)]
-    end
-    if target or here[a.name] then
+    local target = anyOf(c, targets[a.name] or {})
+    if target or HERE[a.name] then
       local room = target and target.room or w.child.room
       local rule = HouseRules.forbidding(rules, a.name, room, hour)
       if not rule or not self:keeps(c, rule) then
@@ -153,6 +218,7 @@ local DOING = {
   sit = { posture = "sit" },
   read = { posture = "sit", anim = "read" },
   tv = { posture = "sit" },
+  tv_off = { posture = "stand" },
   sleep = { posture = "sleep" },
 }
 
@@ -165,7 +231,7 @@ local function begin(st, w, option)
     return { kind = "goto", x = st.target.x, y = st.target.y, z = st.target.z }
   end
   st.phase = "arrived"
-  return nil
+  return w.child.walking and { kind = "stop" } or nil
 end
 
 -- Walking there: arrived when he stops after walking, or gave up (never set
@@ -178,26 +244,128 @@ local function going(c, w, st)
   return st.started or w.now - st.issuedAt >= c.cfg.gotoGiveUpMs
 end
 
--- One tick of doing it: posture, face, the device; seen breaking a rule?
+-- How he works the TV he is at: on, channel, volume (left out: as it is).
+local function work(st, how)
+  local d = st.target.device
+  how.kind, how.x, how.y, how.z = d.kind, d.x, d.y, d.z
+  return how
+end
+
+-- Turn on the TV, and find something on: the channel his mind asked for, else
+-- what is on now, else any with something on. One that was on already is
+-- someone else's: he leaves it as it is, unless his mind chose to watch.
+function HomeLife:tuneTv(c, w, st, tv)
+  local wish = st.wish or {}
+  local on = not tv.on
+  st.turnedOn = st.turnedOn or on
+  st.asked = wish.channel and Television.named(tv, wish.channel)
+  st.mine = (st.turnedOn or st.wish ~= nil) and not st.asked and not tv.tape
+  local current, channel = Television.current(tv), st.asked
+  if st.mine and not (current and current.showing) then channel = Television.somethingOn(tv, c.random()) end
+  if channel == current then channel = nil end
+  if on or channel or wish.volume then
+    return work(st, { on = on or nil, channel = channel and channel.channel, volume = Television.VOLUMES[wish.volume or ""] })
+  end
+  return nil
+end
+
+-- One tick of watching TV. True: he is done with it (nothing on anywhere, or
+-- someone turned it off).
+function HomeLife:watchTv(c, w, intent, st)
+  local tv = Television.at(w.home.tvs, st.target.device) or {}
+  if not st.zapAt then
+    intent.device = self:tuneTv(c, w, st, tv)
+    st.zapAt = w.now + c.cfg.tvZapMs
+    return false
+  end
+  if w.now < st.zapAt then return false end
+  st.zapAt = w.now + c.cfg.tvZapMs
+  if tv.on == false then
+    st.turnedOn = false
+    return true
+  end
+  local current = Television.current(tv)
+  if not st.mine or not current or current.showing then return false end
+  local other = Television.somethingOn(tv, c.random())
+  if other then
+    intent.device = work(st, { channel = other.channel })
+    return false
+  end
+  intent.say = Lines.pick(c, "nothingOn")
+  return true
+end
+
+-- Going from the TV: off, if it was he who turned it on, and the player is not
+-- there watching.
+function HomeLife:leaveTv(c, w, intent, st)
+  if st.turnedOn and not self:playerSees(c, w) then intent.device = work(st, { on = false }) end
+end
+
+-- One tick of doing it: posture, face, the TV; seen breaking a rule? True: he
+-- is done with it before its time.
 function HomeLife:doing(c, w, intent, st)
   local how = DOING[st.name] or DOING.idle
   intent.posture, intent.anim = how.posture, how.anim
   local t = st.target
   if t and t.face then intent.face = { x = t.face.x, y = t.face.y } end
-  if t and t.device and not st.deviceOn then
-    st.deviceOn = true
-    intent.device = { kind = t.device.kind, x = t.device.x, y = t.device.y, z = t.device.z, on = true }
-  end
   self:watchCaught(c, w, st, st.breaking, st.name)
+  if st.name == "tv" then return self:watchTv(c, w, intent, st) end
+  if st.name == "tv_off" then
+    intent.device = work(st, { on = false })
+    return true
+  end
+  return false
+end
+
+-- How long it lasts, from now: longer when his mind chose it.
+local function lasting(c, w, st)
+  local cfg = c.cfg
+  local min, max = cfg.homeActivityMinMs, cfg.homeActivityMaxMs
+  if st.wish then min, max = cfg.chosenMinMs, cfg.chosenMaxMs end
+  return w.now + min + c.random() * (max - min)
+end
+
+-- His mind chose something new: he drops what he is doing for it. Watching TV,
+-- and it is TV: he goes on, on the channel he wants now.
+function HomeLife:takeUpWish(c, w, intent, st)
+  local wish = c.wish
+  if wish.name == "tv" and st.name == "tv" and st.phase == "doing" and not wish.room then
+    st.wish, st.zapAt = wish, nil
+    st.untilT = lasting(c, w, st)
+    return
+  end
+  if wish.name ~= "tv_off" then self:leaveTv(c, w, intent, st) end
+  self:endActivity(c, st)
+  for k in pairs(st) do st[k] = nil end
+end
+
+-- Time to himself: what he does next is his mind's to choose, if it will; the
+-- dice choose meanwhile.
+function HomeLife:freeTime(c, w)
+  if not w.hours or (c.freeAt and w.hours - c.freeAt < c.cfg.freeTimeEveryHours) then return end
+  c.freeAt = w.hours
+  self:news(c, "free_time", {})
+end
+
+-- The next activity: his mind's, else by the dice.
+function HomeLife:nextActivity(c, w, st)
+  local option = c.wish and self:wishOption(c, w)
+  if not option then
+    c.wish = nil -- none, or the house has no place for it
+    option = self:pickHome(c, w)
+    self:freeTime(c, w)
+  end
+  st.wish = c.wish
+  c.homeActivity = option.name
+  return begin(st, w, option)
 end
 
 function HomeLife:homeActivityTick(c, w, intent, st)
   local late = self:stayingUpLate(c, w)
   if late then self:watchCaught(c, w, late, late.rule, "sleep") end
+  if st.name and c.wish and st.wish ~= c.wish then self:takeUpWish(c, w, intent, st) end
   if not st.name then
-    local option = self:pickHome(c, w)
-    c.homeActivity = option.name
-    intent.move = begin(st, w, option)
+    intent.move = self:nextActivity(c, w, st)
     if st.phase == "going" then
       intent.posture = "stand"
       return BT.RUNNING
@@ -211,26 +379,26 @@ function HomeLife:homeActivityTick(c, w, intent, st)
   end
   if st.phase == "arrived" then
     st.phase = "doing"
-    st.untilT = w.now + c.cfg.homeActivityMinMs
-      + c.random() * (c.cfg.homeActivityMaxMs - c.cfg.homeActivityMinMs)
+    st.untilT = lasting(c, w, st)
   end
-  if w.now >= st.untilT then
-    if st.deviceOn then
-      local d = st.target.device
-      intent.device = { kind = d.kind, x = d.x, y = d.y, z = d.z, on = false }
-    end
+  local done = w.now >= st.untilT
+  if done then
     intent.posture = DOING[st.name] and DOING[st.name].posture or "stand"
-    self:endActivity(c, st)
-    return BT.SUCCESS
+  else
+    done = self:doing(c, w, intent, st)
   end
-  self:doing(c, w, intent, st)
-  return BT.RUNNING
+  if not done then return BT.RUNNING end
+  if st.name == "tv" then self:leaveTv(c, w, intent, st) end
+  if st.wish then c.wish = nil end
+  self:endActivity(c, st)
+  return BT.SUCCESS
 end
 
 -- Night: to the nearest bed on his floor (any, else), and sleep there; no
 -- bed, where he is.
 function HomeLife:sleep(c, w, intent, st)
   c.homeActivity = "sleep"
+  c.wish = nil -- it was to sleep (upForWish)
   local late = c.late
   if late and late.rule and not late.caught and not late.told then -- he stayed up, unseen
     late.told = true

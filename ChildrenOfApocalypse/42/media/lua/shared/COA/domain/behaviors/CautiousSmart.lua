@@ -14,6 +14,7 @@
 --   ├─ fight while following? → fightTree           (Following)
 --   ├─ a zombie close?        → flee                (Reflexes)
 --   ├─ first aid              → careNode            (Base: behaviors/Care)
+--   ├─ looking for something? → searchNode          (Base: behaviors/Search)
 --   └─ orders (Base:ordersNode)
 --      ├─ stay → at home?  → homeLifeTree           (HomeLife)
 --      │         otherwise → stay                   (Staying)
@@ -86,6 +87,10 @@ local CautiousSmart = Base:extend({
     lateMaxMinutes = 60,      -- breaking a bedtime rule, he stays up at most this much longer
     homeActivityMinMs = 60000,  -- an activity at home lasts from this...
     homeActivityMaxMs = 180000, -- ...to this
+    chosenMinMs = 180000,     -- one his mind chose, or the player asked for: from this...
+    chosenMaxMs = 360000,     -- ...to this
+    freeTimeEveryHours = 2,   -- he asks his mind what to do at most this often (game hours)
+    tvZapMs = 20000,          -- watching TV with nothing on: he looks for another channel this often
     homeActivities = {        -- odds of each activity at home (by day)
       { name = "roam", weight = 0.25 },
       { name = "window", weight = 0.2 },
@@ -127,6 +132,7 @@ function CautiousSmart:buildTree()
         function(c, w, intent) me:flee(c, w, intent); return BT.RUNNING end,
         function(c) me:fleeOver(c) end)),
     self:careNode(),
+    self:searchNode(),
     self:ordersNode(),
   })
 end
@@ -159,6 +165,7 @@ CautiousSmart.MOOD_RULES = { sightings = true, damage = true, hardship = true, t
 function CautiousSmart:onOrder(c, o)
   Base.onOrder(self, c, o)
   c.fleeing = nil         -- { repathAt } while he runs from a zombie
+  c.wish = nil            -- at home: what his mind chose to do (Child:wishFor)
   c.activity = nil        -- staying: "wander" | "idle" | "sit"
   c.nextActivityAt = nil
   c.pathCheck = nil       -- staying: the move whose path must stay inside the radius

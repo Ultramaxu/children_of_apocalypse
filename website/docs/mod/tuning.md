@@ -40,6 +40,9 @@ these values, so tuning them does not break the tests.)
 | `tiredFromHour` / `tiredToHour` / `needAgainHours` | 22 / 5 / 4 | Up between these hours, he is tired; says a need again after this many game hours. |
 | `clearingKills` / `clearingGapMs` / `clearingUsedTo` | 3 / 60000 / 4 | You clear zombies out: this many kills, with no longer than this between two. From this many times on he is used to it. |
 | `musingEveryHours` | 3 | A thought of his own crosses his mind this often (game hours). |
+| `hearBroadcastTiles` / `broadcastLines` | 8 / 5 | He follows a TV or a radio from this close, and may remark on it every this many lines. |
+| `broadcastKeepLines` / `broadcastKeepMs` | 8 / 180000 | The last lines he heard, and for how long, that the mind knows (at least `broadcastLines`). |
+| `searchLookMs` | 2500 | Looking for something: he looks into each container this long. |
 | `thunderAlert` / `thunderAlertMax` | 6 / 45 | Each clap raises his alert by this, up to this (cautious_smart). |
 | `reactions` | see [what wakes him](what-wakes-him.md) | For each thing he notices: `quietMs` (settled this long), `cooldownMs` (this long after his last remark), `keepMs` (worth saying this long), `minor` (small talk: after the rest) and `chance` by tone (none: he waits to be calmer). |
 
@@ -61,6 +64,9 @@ these values, so tuning them does not break the tests.)
 | `wakeHour` / `bedtimeHour` | 7 / 21 | Night at home (a bedtime rule overrides). |
 | `homeActivityMinMs` / `homeActivityMaxMs` | 60000 / 180000 | How long each activity at home lasts. |
 | `homeActivities` | roam .25, window .2, sit .2, read .2, tv .15 | What he does at home, by day. |
+| `chosenMinMs` / `chosenMaxMs` | 180000 / 360000 | How long one his mind chose, or you asked for, lasts. |
+| `freeTimeEveryHours` | 2 | With nothing to do at home, his mind may choose at most this often (game hours; an LLM call). |
+| `tvZapMs` | 20000 | Watching TV with nothing on, he looks for another channel this often. |
 | `preferBoost` | 3 | A favoured activity's odds, times this. |
 | `obedience` / `lowHope` / `lowHopeObedienceDrop` | 0.85 / 30 / 0.2 | Keeps a house rule this often; less by this when hope is under this. |
 | `lateMaxMinutes` | 60 | Breaking bedtime, up to this much later. |

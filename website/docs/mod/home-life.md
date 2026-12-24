@@ -23,10 +23,37 @@ The things he does by day, and how often:
 | **window** | 20% | Goes to a window and looks out. |
 | **sit** | 20% | Sits on a chair or couch (or the floor, if there is none). |
 | **read** | 20% | Sits and reads (no reading animation yet). |
-| **tv** | 15% | Sits facing a TV and turns it on; off again when done (it needs power). |
+| **tv** | 15% | Sits in front of a TV, turns it on and finds a channel with something on (it needs power). |
 
 Something the house has no place for is skipped. Fleeing still comes first:
 a zombie close interrupts whatever he is doing.
+
+## Doing what you ask, or what he wants
+
+Talk to him, and what he does at home can come from that: "why don't you read
+something?", "go play in the bedroom", "put on PawsTV, but quiet", "turn that
+off", "take a nap". He goes at once, and keeps at it for 3 to 6 minutes.
+
+Every couple of game hours, with nothing to do, he also **chooses for himself**,
+from what he remembers. Promise him some TV, and that may well be what he does
+next. (Both need the sidecar; without it, the odds above decide.)
+
+### TV
+
+- He turns on a TV that is off, and picks a channel with a show on. When the show
+  is over he zaps; with nothing on anywhere he complains and does something else.
+- A TV **you** turned on he leaves as it is, unless you ask him to change it.
+- He turns off what he turned on when he is done, unless you are there watching.
+- He **hears** what is said on a TV or a radio within 8 tiles, may remark on it,
+  and you can talk with him about it. The game only plays them when you are near.
+
+## Looking for things
+
+Tell him you are looking for something ("have you seen a hammer?", "we need
+painkillers") and he can search the building you are both in: he goes from one
+cupboard to the next, looks inside, and tells you where it is, or that there is
+none. He leaves it there. This works in any building, not just his home. New
+orders ("come here") or danger interrupt it.
 
 ## House rules
 

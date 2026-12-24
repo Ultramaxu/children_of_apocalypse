@@ -61,6 +61,8 @@ media/lua/shared/COA/domain/   the child's decisions: orders + world snapshot ->
                                needs, the weather, ...), and whether his alert lets
                                him remark on it; Sight.lua: what he can see
   FirstAid.lua, behaviors/Care.lua  bandaging the player, holding still for them
+  Finding.lua, behaviors/Search.lua  looking for something in the house
+  Television.lua               the TVs: their channels, and what is on
   Templates.lua                templates by name
 media/lua/shared/COA/app/      ChildService: wires the domain to its ports;
                                Notices: what the player is told when loading or saving fails
@@ -68,6 +70,7 @@ media/lua/client/COA/adapters/ Project Zomboid side of the ports:
                                PZWorld (reads the game into a snapshot),
                                PZBody (carries out intents), PZStore (ModData),
                                PZInventory (his items: reads them, dresses him),
+                               PZHouse (the containers of the house, and what is in them),
                                PZNotice (dialogs and passing texts for the player)
 media/lua/client/COA_Child.lua wiring and game events; COA.Child is the API
 media/lua/client/COA_ChildPanel.lua the player's panel (sidebar button): gauges, orders
@@ -318,14 +321,18 @@ later, and he still remembers both, and acts on them.
       injured; you came back after a long time; a bite on you. And what he
       notices (`COA/domain/Senses.lua`), as calm as he is: your wounds,
       blood, drink, weapon and clothes, his own needs, bodies, the weather;
-      and thoughts of his own.
-      Still to do: a TV or radio playing
+      a TV or radio playing, and thoughts of his own
 - [ ] Simple autonomy at home: wander between rooms, sleep at night, hide
       when there's danger. Built in the domain (cautious_smart home life:
       roam, window, sit, read, TV; bed at night; hiding in the house) with
       **house rules** set in words ("no TV after 10 pm"), which he mostly
-      keeps ([docs/templates.md](docs/templates.md)). Still to do in the
+      keeps ([docs/templates.md](docs/templates.md)). His mind can choose what
+      he does there, from what he remembers or was asked: put on a TV channel,
+      turn it off, read, go to a room, nap *(to test in the game)*. Still to do in the
       body: lying on a bed, the reading animation (he sits for both)
+- [ ] Errands: "I'm looking for a hammer" sends him through the cupboards
+      until he finds one, and he tells you where it is *(to test in the
+      game)*. Still to do: bringing it to you
 - [x] **Budget:** a cap on LLM calls per in-game hour and per real-time day,
       shown in a debug panel with the cost so far (`coa_sidecar/budget.py`:
       per game hour 4 calls he starts himself on urgent things and 2 on what

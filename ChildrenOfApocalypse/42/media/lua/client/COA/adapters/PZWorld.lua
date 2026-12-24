@@ -14,7 +14,7 @@ PZWorld.__index = PZWorld
 
 -- body: the PZBody adapter, to find the child's IsoPlayer.
 function PZWorld.new(body)
-  return setmetatable({ body = body, playerSquare = nil, lastWindow = nil, claps = 0, broken = {} }, PZWorld)
+  return setmetatable({ body = body, playerSquare = nil, lastWindow = nil, claps = 0, said = {}, broken = {} }, PZWorld)
 end
 
 -- Something he can do without: read it, or, when the game will not have it
@@ -371,13 +371,39 @@ function PZWorld:bodies(npc, now)
   return self.dead
 end
 
+-- What the TVs and radios say (COA/domain/senses/Broadcast): kept here until
+-- the next snapshot. The game only plays them with the player around.
+local function broadcastFrom(x, y, z, line, device)
+  local data = device:getDeviceData()
+  if z == -1 then -- a radio someone carries has no place of its own
+    local p = getPlayer()
+    x, y, z = p:getX(), p:getY(), p:getZ()
+  end
+  return { text = line, x = x, y = y, z = z, source = data:getIsTelevision() and "tv" or "radio",
+           channel = getZomboidRadio():getChannelName(data:getChannel()) }
+end
+
+function PZWorld:watchDevices()
+  Events.OnDeviceText.Add(function(_, _, x, y, z, line, device)
+    if not line or not device then return end
+    local said = self:optional("what the TV says", nil, broadcastFrom, x, y, z, line, device)
+    if said then self.said[#self.said + 1] = said end
+  end)
+end
+
+function PZWorld:takeHeard()
+  local said = self.said
+  self.said = {}
+  return said
+end
+
 local function statOf(npc, stat)
   return npc:getStats():get(stat)
 end
 
 -- His home's layout, for home life -------------------------------------------
 -- { rooms = { { name, x, y, z } }, windows = { { x, y, z, faceX, faceY, room } },
---   seats, beds = { { x, y, z, room } }, tvs = { { x, y, z, spotX, spotY, room } } }
+--   seats, beds = { { x, y, z, room } }, tvs = { ... } }  -- COA/domain/Television
 -- Read from the squares inside the home's bounds (every floor), at most every
 -- LAYOUT_MS. A bed or a seat by the tile's CustomName ("Bed"; "Chair",
 -- "Couch", ...): BedType will not do, chairs and couches have one too (you
@@ -402,6 +428,7 @@ local function roomName(sq)
   local room = sq and sq:getRoom()
   return room and string.lower(room:getName()) or nil
 end
+PZWorld.roomName = roomName
 
 local function farFromAll(list, x, y, z, d)
   for _, e in ipairs(list) do
@@ -423,6 +450,23 @@ local function spotNear(cell, x, y, z, room, want)
     end
   end
   return x, y
+end
+PZWorld.spotNear = spotNear
+
+-- Where to watch a TV from: in front of it, two tiles away if there is room.
+local FRONT = { N = { 0, -1 }, S = { 0, 1 }, W = { -1, 0 }, E = { 1, 0 } }
+
+local function tvSpot(cell, tv, x, y, z, room)
+  local front = FRONT[prop(tv, "Facing") or ""]
+  if front then
+    for _, d in ipairs({ 2, 3, 1 }) do
+      for _, side in ipairs({ 0, -1, 1 }) do
+        local sq = cell:getGridSquare(x + front[1] * d + front[2] * side, y + front[2] * d + front[1] * side, z)
+        if sq and sq:isFree(false) and roomName(sq) == room then return sq:getX(), sq:getY() end
+      end
+    end
+  end
+  return spotNear(cell, x, y, z, room, 2)
 end
 
 -- The window's inside square and the point outside it to look at.
@@ -463,7 +507,7 @@ local function scanLayout(b)
               local w = windowSpot(cell, sq, o)
               if w then out.windows[#out.windows + 1] = w end
             elseif instanceof(o, "IsoTelevision") then
-              local sx, sy = spotNear(cell, x, y, z, room, 2)
+              local sx, sy = tvSpot(cell, o, x, y, z, room)
               out.tvs[#out.tvs + 1] = { x = x, y = y, z = z, spotX = sx, spotY = sy, room = room }
             else
               local name = prop(o, "CustomName")
@@ -494,6 +538,60 @@ local function scanLayout(b)
   return out
 end
 
+-- The TVs as they are now: on, powered, tape, channel, channels (COA/domain/
+-- Television), read into the layout's, at most every TV_MS.
+local TV_MS = 1000
+
+-- Is something on there? A show starts, once in its hours, when someone tunes
+-- in: it is on while it airs, and before that; not once it has been seen.
+local function showing(ch, stamp)
+  if ch:getAiringBroadcast() then return true end
+  local script = ch:getCurrentScript()
+  local show = script and script:getCurrentBroadcast()
+  if not show or show:getLines():size() == 0 or show:getID() == ch:getLastBroadcastID() then return false end
+  local at = stamp - script:getStartDayStamp()
+  return at >= show:getStartStamp() and at < show:getEndStamp()
+end
+
+local function readTvs(tvs)
+  local manager = getZomboidRadio():getScriptManager()
+  local stamp, list, on = manager:getCurrentTimeStamp(), manager:getChannelsList(), {}
+  for i = 0, list:size() - 1 do
+    local ch = list:get(i)
+    if ch:IsTv() then on[ch:GetFrequency()] = showing(ch, stamp) end
+  end
+  for _, tv in ipairs(tvs) do
+    local set = PZWorld.tvAt(tv.x, tv.y, tv.z)
+    tv.powered = set ~= nil -- gone, or not loaded: no use to him
+    if set then
+      local d = set:getDeviceData()
+      tv.on, tv.powered, tv.tape, tv.channel = d:getIsTurnedOn(), d:canBePoweredHere(), d:isPlayingMedia(), d:getChannel()
+      local presets = d:getDevicePresets():getPresets()
+      tv.channels = {}
+      for i = 0, presets:size() - 1 do
+        local p = presets:get(i)
+        tv.channels[i + 1] = { name = p:getName(), channel = p:getFrequency(), showing = on[p:getFrequency()] or false }
+      end
+    end
+  end
+end
+
+-- The television standing there, or nil.
+function PZWorld.tvAt(x, y, z)
+  local sq = getCell():getGridSquare(x, y, z)
+  local objects = sq and sq:getObjects()
+  for i = 0, (objects and objects:size() or 0) - 1 do
+    if instanceof(objects:get(i), "IsoTelevision") then return objects:get(i) end
+  end
+  return nil
+end
+
+function PZWorld:tvStates(tvs, now)
+  if now < (self.tvsAgainAt or 0) and self.tvs == tvs then return end
+  self.tvs, self.tvsAgainAt = tvs, now + TV_MS
+  self:optional("the TVs", nil, readTvs, tvs)
+end
+
 -- The layout of his home (nil without bounds: a spot outdoors has none).
 function PZWorld:homeLayout(home)
   local b = home and home.bounds
@@ -506,6 +604,7 @@ function PZWorld:homeLayout(home)
     self.layout = ok and layout or nil
     self.layoutKey, self.layoutAt = key, now + LAYOUT_MS
   end
+  if self.layout then self:tvStates(self.layout.tvs, now) end
   return self.layout
 end
 
@@ -549,6 +648,7 @@ function PZWorld:snapshot()
     zombies = zombiesNear(npc),
     weather = self:weather(npc, now),
     bodies = self:bodies(npc, now),
+    heard = self:takeHeard(),
   }
 end
 

@@ -63,6 +63,8 @@ def test_the_mind_takes_everything_the_game_sends():
 # the house rule are those of the game's own example.
 CALLS = [
     ("say", {"text": 'I\'m "fine".'}), ("follow", {}), ("stay_here", {}), ("hide", {}), ("eat", {}), ("drink", {}), ("treat_player", {"part": "Neck"}), ("treat_player", {}),
+    ("look_for", {"what": "a hammer", "words": ["hammer"], "room": "kitchen"}),
+    ("do_at_home", {"activity": "tv", "room": "livingroom", "channel": "PawsTV", "volume": "quiet"}),
     ("remember", {"text": "We go north."}),
     ("set_home", {"place": "here", "name": "home"}), ("go_home", {}),
     ("avoid_area", {"place": "note:1", "name": "the shed", "radius": 15}), ("forget_area", {"name": "the shed"}),
@@ -83,6 +85,8 @@ class Unreadable(InMemoryStore):
 
 def everything_the_mind_sends():
     said = next(e for e in EVENTS if e["type"] == "player_said")
+    at_home = next(e["data"]["home"] for e in EVENTS if e["type"] == "heartbeat" and "home" in e["data"])
+    said = {**said, "data": {**said["data"], "state": {**said["data"]["state"], "home": at_home}}}
     hello = [e for e in EVENTS if e["type"] == "hello"][-1]
     http = FakeHttp([{"session": "g1", "events": [event(1, "ping")]},  # it missed the hello: asks for it
                      {"session": "g1", "events": [event(2, "nonsense", data=[1])]},

@@ -65,3 +65,8 @@ COA/domain/senses/BodiesNear.lua | if not seen.known[b.id] then new = new + 1 en
 COA/domain/senses/BodiesNear.lua | if not seen.known[b.id] then new = new + 1 end | '1' -> '2'  # skips, still different each time
 COA/domain/senses/PlayerDrunk.lua | local drunk = w.player.drunk or 0 | '0' -> '1'  # of 100: the thresholds are far above
 COA/domain/FirstAid.lua | if wound.bleeding then return 2 end | '2' -> '3'  # only the order counts: still above a bite
+# Looking for something.
+COA/domain/behaviors/Search.lua | local FLOOR_TILES = 1000 -- another floor is as far as this: his own first | '1000' -> '1001'  # far beyond any house either way
+COA/domain/behaviors/Search.lua | if not bestD or d < bestD then best, bestD = spot, d end | '<' -> '<='  # ties: either container
+# The first line he hears starts the count over: it is from another source than none.
+COA/domain/senses/Broadcast.lua | return { source = nil, channel = nil, lines = {}, fresh = 0, at = nil } | '0' -> '1'  # set back to 0 before it counts
