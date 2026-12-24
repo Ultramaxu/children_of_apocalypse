@@ -124,6 +124,7 @@ local function inGame(fn)
   COA = setmetatable({ Adapters = {
     PZBody = { new = function()
       return { npc = function() return game.present and npc or nil end, exists = function() return game.present end,
+               waiting = function() return false end, keepIfLost = function() return false end,
                spawnNearPlayer = function() game.present = true; return true end, adoptLoaded = nothing, apply = nothing,
                despawn = function() game.present = false end, release = function() game.present = false end,
                say = function(_, text) table.insert(game.said, text) end }

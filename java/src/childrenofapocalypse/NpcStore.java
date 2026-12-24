@@ -31,11 +31,13 @@ import zombie.iso.IsoWorld;
  *
  * Loading rebuilds each body the way a multiplayer client builds a remote
  * player: new IsoPlayer(cell), then load(). A body whose square is not loaded
- * yet waits in pending until placePending() finds it.
+ * yet waits in pending until placePending() finds it. So does one the game took
+ * out of the world because the player went far (keep), and one the player has
+ * brought next to them (placeWaiting).
  *
  * Java state outlives a game: going back to the menu and loading another save
  * keeps the JVM. So loadAll() starts from scratch, and saveAll() only writes
- * NPCs that are in the current world.
+ * NPCs of the current game.
  */
 public class NpcStore {
     private static final String FILE = "coa_npcs.json";
@@ -63,11 +65,10 @@ public class NpcStore {
         // First in the file is placed last: a child who is here now stays the one adopted.
         List<NpcFile.Body> bodies = new ArrayList<>(kept.unbuilt());
         boolean allSaved = true;
-        IsoCell world = IsoWorld.instance.getCell();
         for (IsoPlayer npc : Npcs.all) {
-            if (npc.isDead() || !world.getObjectList().contains(npc)) continue;
-            Optional<NpcFile.Body> saved = saveOne(npc).map(blob ->
-                    new NpcFile.Body(npc.getX(), npc.getY(), npc.getZ(), IsoWorld.getWorldVersion(), blob));
+            // One out of the world is saved too: the game takes him out when the player goes far.
+            if (npc.isDead() || Npcs.fromAnotherGame()) continue;
+            Optional<NpcFile.Body> saved = bodyOf(npc);
             allSaved &= saved.isPresent();
             kept.latest(npc, saved).ifPresent(bodies::add);
         }
@@ -85,6 +86,36 @@ public class NpcStore {
             System.out.println("[COA-Java] saving NPCs failed: " + e);
             return -1;
         }
+    }
+
+    private static Optional<NpcFile.Body> bodyOf(IsoPlayer npc) {
+        return saveOne(npc).map(blob ->
+                new NpcFile.Body(npc.getX(), npc.getY(), npc.getZ(), IsoWorld.getWorldVersion(), blob));
+    }
+
+    /**
+     * Lua: keep this NPC whole, to put back in the world once his square is
+     * loaded. False if he could not be saved: then he is still registered, and
+     * the caller leaves him where he is.
+     */
+    @LuaMethod(name = "coaNpcKeep", global = true)
+    public static boolean keep(IsoPlayer npc) {
+        if (npc == null || npc.isDead()) return false; // npc can be nil from Lua
+        Optional<NpcFile.Body> body = bodyOf(npc);
+        if (body.isEmpty()) return false;
+        pending.add(body.get());
+        Npcs.unregister(npc);
+        System.out.println("[COA-Java] keeping NPC " + npc + " from " + npc.getX() + "," + npc.getY() + "," + npc.getZ());
+        return true;
+    }
+
+    /** Lua: put the last waiting body there, now. False if none waits, or it did not work (it is kept). */
+    @LuaMethod(name = "coaNpcPlaceWaiting", global = true)
+    public static boolean placeWaiting(double x, double y, double z) {
+        if (pending.isEmpty()) return false;
+        int last = pending.size() - 1; // the first to be placed, so the one adopted
+        pending.set(last, pending.get(last).at(x, y, z));
+        return placePending() > 0;
     }
 
     private static Optional<byte[]> saveOne(IsoPlayer npc) {

@@ -26,7 +26,12 @@ public final class NpcFile {
     public static final String KIND = "NpcBodies";
     private static final int LEGACY_MAGIC = 0x434F414E; // "COAN"
 
-    public record Body(float x, float y, float z, int worldVersion, byte[] data) {}
+    public record Body(float x, float y, float z, int worldVersion, byte[] data) {
+        /** The same body, somewhere else. */
+        Body at(double newX, double newY, double newZ) {
+            return new Body((float) newX, (float) newY, (float) newZ, worldVersion, data);
+        }
+    }
 
     public record Bodies(int worldVersion, List<Body> bodies) {}
 

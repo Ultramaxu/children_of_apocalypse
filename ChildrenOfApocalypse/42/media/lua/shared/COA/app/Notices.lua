@@ -32,6 +32,12 @@ local UNBUILT = "%s couldn't be loaded.\n"
 
 local NOT_SAVED = "%s couldn't be saved (see console.txt)"
 
+local NEW_BODY = "%s is back next to you, but the save had lost their body:\n"
+  .. "what they wore and carried is gone. They are still the same child,\n"
+  .. "and remember you."
+
+local NOT_BROUGHT = "%s couldn't be brought here (see console.txt)"
+
 -- By reason (the bridge's event_refused: docs/protocol.md).
 local MIND = {
   mismatch = "%s's mind and the mod don't match: update both (see console.txt)",
@@ -75,6 +81,13 @@ end
 -- count: how many bodies were saved, -1 when something was not.
 function Notices:saved(count)
   if count < 0 and not self.told.savingOff then self.hint(string.format(NOT_SAVED, self:who())) end
+end
+
+-- The player had the child brought next to them. how: as ChildService:bring returns.
+function Notices:brought(how)
+  if how == "new" then self.box(string.format(NEW_BODY, self:who())) end
+  if how == "none" then self.hint("There is no child in this save.") end
+  if how == "failed" then self.hint(string.format(NOT_BROUGHT, self:who())) end
 end
 
 -- A message between the game and the mind was lost. reason: "mismatch" (it was

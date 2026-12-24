@@ -8,6 +8,8 @@
 --          homeLayout(home) -> layout | nil    (optional) his home's rooms, windows,
 --                                              seats, beds and TVs (Child.lua)
 --   body:  exists(), spawnNearPlayer(sex) -> bool, adoptLoaded(sex) -> bool, despawn(),
+--          waiting() -> bool (kept, out of the world: the player is far), gone() -> bool
+--          (no body of his left anywhere), bringNearPlayer() -> bool (then adoptLoaded),
 --          release() (he died: let go of the body), apply(intent), say(text)
 --   store: loadOrders() -> orders | nil, saveOrders(orders),
 --          loadMood() -> mood | nil, saveMood(mood | nil),
@@ -386,7 +388,7 @@ end
 
 -- sex: "boy" | "girl", a son or a daughter (else the default).
 function ChildService:spawn(sex)
-  if self.body:exists() then self.log("already here"); return end
+  if self.body:exists() or self.body:waiting() then self.log("already here, or waiting"); return end
   sex = ChildBody.sexOr(sex)
   if not self.body:spawnNearPlayer(sex) then return end
   self.store:saveSex(sex)
@@ -402,6 +404,22 @@ function ChildService:adoptLoaded()
   self.savedOrders = self.child:orders()
   self.log("back from the save, orders " .. tostring(self.savedOrders.kind))
   return true
+end
+
+-- Next to the player, from wherever he is, and he follows. Returns "here"; "new":
+-- his body was lost, this is a new one for the same child (nothing of what he
+-- carried); "none": there is no child; "failed".
+function ChildService:bring()
+  if self.body:bringNearPlayer() and self:adoptLoaded() then
+    self:order({ kind = "follow" })
+    return "here"
+  end
+  local orders = self.store:loadOrders() -- none once he died or was sent away (forget)
+  if not orders or orders.kind == "none" then return "none" end
+  if not self.body:gone() or not self.body:spawnNearPlayer(ChildBody.sexOr(self.store:loadSex())) then return "failed" end
+  self.child = self:newChild(orders, self.store:loadMood())
+  self:order({ kind = "follow" })
+  return "new"
 end
 
 function ChildService:despawn()

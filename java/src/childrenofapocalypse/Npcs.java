@@ -11,6 +11,8 @@ import zombie.ai.AIBrainPlayerControlVars;
 import zombie.characters.IsoPlayer;
 import zombie.characters.IsoZombie;
 import zombie.characters.component.AIComponent;
+import zombie.iso.IsoCell;
+import zombie.iso.IsoWorld;
 import zombie.iso.fboRenderChunk.FBORenderCell;
 import zombie.pathfind.Path;
 import zombie.pathfind.PathFindBehavior2;
@@ -29,6 +31,8 @@ import zombie.pathfind.PathNode;
  */
 public class Npcs {
     static final CopyOnWriteArrayList<IsoPlayer> all = new CopyOnWriteArrayList<>();
+    /** The world the NPCs are in; the game makes a new one for each game it loads. */
+    private static volatile Optional<IsoCell> world = Optional.empty();
     /** FBORenderCell.renderPlayer(int, IsoPlayer), private; empty if the game changed it. */
     private static final Optional<Method> renderPlayer = findRenderPlayer();
     private static volatile boolean renderFailed;
@@ -74,7 +78,24 @@ public class Npcs {
 
     @LuaMethod(name = "coaNpcRegister", global = true)
     public static void register(IsoPlayer npc) {
-        if (npc != null && !all.contains(npc)) all.add(npc); // npc can be nil from Lua
+        if (npc == null) return; // npc can be nil from Lua
+        world = Optional.of(IsoWorld.instance.getCell());
+        if (!all.contains(npc)) all.add(npc);
+    }
+
+    /** Are the registered NPCs from a game played before this one? */
+    static boolean fromAnotherGame() {
+        return world.isPresent() && world.get() != IsoWorld.instance.getCell();
+    }
+
+    /**
+     * Is he in the world? The game takes characters out of it with the area
+     * they are in, once the player is far enough (IsoChunk.removeFromWorld).
+     */
+    @LuaMethod(name = "coaNpcInWorld", global = true)
+    public static boolean inWorld(IsoPlayer npc) {
+        IsoCell cell = IsoWorld.instance.getCell();
+        return cell.getObjectList().contains(npc) || cell.getAddList().contains(npc); // addList: in it from the next frame
     }
 
     @LuaMethod(name = "coaNpcUnregister", global = true)

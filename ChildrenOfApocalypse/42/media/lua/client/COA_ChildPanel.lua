@@ -1,8 +1,8 @@
 -- COA_ChildPanel.lua
 -- The player's view of the child: a button in the left sidebar (below the
 -- vanilla ones) toggles a panel with his gauges (health, food, water,
--- energy, alert, hope), his basic orders (follow, stay here, hide, go home), setting home
--- where you stand, giving him food or drink (COA_Feed), his inventory
+-- energy, alert, hope), his basic orders (follow, stay here, hide, go home), bringing him
+-- next to you, setting home where you stand, giving him food or drink (COA_Feed), his inventory
 -- (COA_InventoryWindow), first aid both ways (COA_FirstAid), showing him
 -- something (COA_Look), Talk and the chat log. Reads and orders through
 -- COA.Child and COA.Places only.
@@ -29,6 +29,7 @@ local ORDERS = {
   { "Stay here", function() COA.Child.stay() end },
   { "Hide",      function() COA.Child.hide() end },
   { "Go home",   function() if COA.Places then COA.Places.goHome() end end },
+  { "Bring here", function() COA.Child.bring() end },
   { "Set home here", function()
       local p = getSpecificPlayer(0)
       if p and COA.Places then
@@ -69,7 +70,8 @@ function COAChildPanel:render()
   if self.isCollapsed then return end
   local g = COA.Child.gauges()
   if not g then
-    self:drawText("No child with you.", PAD, self.gaugesY, 1, 1, 1, 1, UIFont.Small)
+    self:drawText(COA.Child.away() and COA.Child.name() .. " is too far away." or "No child with you.", PAD, self.gaugesY, 1, 1, 1, 1, UIFont.Small)
+    self:drawText("Bring here: next to you, wherever they are.", PAD, self.gaugesY + ROW_H, 1, 1, 1, 1, UIFont.Small)
     return
   end
   local barX, barW = PAD + LABEL_W, self.width - PAD * 2 - LABEL_W - 40

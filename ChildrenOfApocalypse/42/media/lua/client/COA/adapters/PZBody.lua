@@ -201,6 +201,59 @@ function PZBody:despawn()
   self.log("despawned")
 end
 
+-- Is he kept whole by Java (NpcStore), out of the world, until the player is near?
+function PZBody:waiting() return coaNpcPendingCount ~= nil and coaNpcPendingCount() > 0 end
+
+-- Is there no body of his left: not here, not waiting, not in the save's file?
+-- Without Java, or with a file it can't read, nobody knows: no.
+function PZBody:gone()
+  return not self.body and coaNpcPendingCount ~= nil and not self:waiting()
+    and coaNpcUnbuiltCount() == 0 and not coaNpcSavingOff()
+end
+
+-- Out of the world, kept whole to be put back in it. False if he could not be
+-- saved: then he is left as he is.
+function PZBody:keep()
+  local npc = self.body
+  stopWalking(npc)
+  if not coaNpcKeep(npc) then return false end
+  if coaNpcInWorld(npc) then
+    npc:removeFromSquare()
+    npc:removeFromWorld()
+  end
+  self.body = nil
+  return true
+end
+
+-- The game took him out of the world, with the area he is in (the player went
+-- far): keep him, or he is lost. Returns whether it did.
+function PZBody:keepIfLost()
+  if not self.body or not coaNpcKeep or coaNpcInWorld(self.body) then return false end
+  return self:keep()
+end
+
+-- A free square beside sq, with no wall between; sq itself if there is none.
+local function beside(sq)
+  for dx = -1, 1 do
+    for dy = -1, 1 do
+      local n = getCell():getGridSquare(sq:getX() + dx, sq:getY() + dy, sq:getZ())
+      if (dx ~= 0 or dy ~= 0) and n and n:isFree(false) and not sq:isBlockedTo(n) then return n end
+    end
+  end
+  return sq
+end
+
+-- Next to the player, from wherever he is: rebuilt there, as when a save is
+-- loaded, so whatever he was stuck in is over. Then adoptLoaded. False: no body
+-- of his, or it failed (he is where he was, or waits).
+function PZBody:bringNearPlayer()
+  if not coaNpcKeep then return false end
+  local psq = getSpecificPlayer(0):getCurrentSquare()
+  if not psq or self.body and not self:keep() then return false end
+  local sq = beside(psq)
+  return coaNpcPlaceWaiting(sq:getX() + 0.5, sq:getY() + 0.5, sq:getZ())
+end
+
 -- He died: the game owns the corpse now.
 function PZBody:release()
   if coaNpcUnregister then coaNpcUnregister(self.body) end

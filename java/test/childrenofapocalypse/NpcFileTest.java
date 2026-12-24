@@ -11,6 +11,14 @@ class NpcFileTest {
         return new NpcFile.Body(x, 20.5f, 0f, 253, data);
     }
 
+    static void registerMoved() {
+        test("npc file: a body moved is the same one, somewhere else", () -> {
+            NpcFile.Body b = body(1f, (byte) 7);
+            NpcFile.Body moved = b.at(4.5, 6.5, 1);
+            eq(moved, new NpcFile.Body(4.5f, 6.5f, 1f, b.worldVersion(), b.data()), "moved");
+        });
+    }
+
     static String oneBody(String fields) {
         return "{ \"worldVersion\": 253, \"bodies\": [ { \"x\": 1, \"y\": 2, \"z\": 0, " + fields + " } ] }";
     }

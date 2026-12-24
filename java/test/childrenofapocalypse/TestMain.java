@@ -26,6 +26,7 @@ public class TestMain {
             CommandsTest.register();
             RecordsTest.register();
             NpcFileTest.register();
+            NpcFileTest.registerMoved();
             KeptBodiesTest.register();
             ProportionsTest.register();
             PicturesTest.register();

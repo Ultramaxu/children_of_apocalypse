@@ -4,7 +4,7 @@
 -- domain (COA/domain/Child), PZ details in the adapters (COA/adapters/*).
 --
 -- COA.Child is the API for the debug panel, and later the mind:
---   spawn("boy" | "girl") despawn() follow() stay() sit() hide() goTo(x, y, z) say(text) nextTemplate()
+--   spawn("boy" | "girl") despawn() follow() stay() sit() hide() goTo(x, y, z) bring() say(text) nextTemplate()
 
 require "COA/app/ChildService"
 require "COA/app/Notices"
@@ -376,6 +376,22 @@ local function tellLoaded()
   end)
 end
 
+-- Next to the player, from wherever he is (the child panel).
+function C.bring()
+  if not try("bring", function()
+    local how = service:bring()
+    log("brought here: " .. how)
+    if how == "new" then
+      C.setName(store:identity().name)
+      arrived()
+    end
+    notices:brought(how)
+  end) then notices:brought("failed") end
+end
+
+-- Is he out of the world, waiting for the player to come near?
+function C.away() return body:waiting() end
+
 -- A message to or from the mind was lost (COA_Bridge): "mismatch" | "error".
 function C.tellMind(reason) try("notices", function() notices:mind(reason) end) end
 
@@ -401,12 +417,16 @@ Events.OnGameStart.Add(function()
   tellLoaded()
 end)
 
--- Bodies whose square was not loaded at game start: try again each second.
+-- Each second: keep him if the game took him out of the world, and put a body
+-- back (that one, or one from the save) once its square is loaded.
 local nextPendingCheck = 0
 Events.OnTick.Add(function()
-  if not coaNpcPendingCount or coaNpcPendingCount() == 0 then return end
-  if getTimestampMs() < nextPendingCheck then return end
+  if not coaNpcPendingCount or getTimestampMs() < nextPendingCheck then return end
   nextPendingCheck = getTimestampMs() + 1000
+  try("keep", function()
+    if body:keepIfLost() then log("too far away: kept until you are near again") end
+  end)
+  if coaNpcPendingCount() == 0 then return end
   if coaNpcPlacePending() > 0 then try("adopt", function() service:adoptLoaded(); arrived() end) end
   tellLoaded()
 end)

@@ -17,6 +17,9 @@ These pages say "he" for short; everything works the same for a daughter.
   his body.
 - **Saved with the game**: quit and load, and he is back where he was, with
   his orders, his mood, his places and house rules.
+- **Left far behind**, he waits where he was, safe and unseen, and is back when you
+  come near. The panel says he is too far away; **Bring here** on the
+  [child panel](child-panel.md) puts him next to you.
 - **One child per save.**
 
 ## If he dies
