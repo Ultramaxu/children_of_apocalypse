@@ -208,23 +208,30 @@ nothing. For now he eats and drinks instantly, without the animation.
 ## Seeing to his own needs (cautious_smart, at home)
 
 `cautious_smart/Supplies.lua`. In his home (away from it he only says he is
-thirsty), before the dice choose his next activity and in the middle of one they
+thirsty or hungry), before the dice choose his next activity and in the middle of one they
 chose, he looks at what he carries:
 
 - **`get_water`**: everything he can carry water in is `refillBelow` (30%) full or
   less, or he has nothing of the kind, no drink, and is thirsty. He goes to the nearest
   tap on his floor (any, else), drinks if thirsty, and fills every bottle that is not
   full, with the game's own action (`PZBody:fill`, `ISTakeWaterAction`).
+- **`get_food`**: hungry (`eatAtHunger`), with nothing on him that is not rotten. He asks
+  for the containers of the house (`Child:wantsHouse`: `w.house`, as for `look_for`) and
+  goes from one to the next: where he found food last (`c.foodAt`), then the kitchen's,
+  then the rest, the nearest first. He looks into each for `searchLookMs`; the first with
+  something to eat, he takes up to `foodToTake` things (`intent.take`), and eats.
 
 It is a wish of his own (`c.wish.own`), so a talk, danger, sleep and what his mind
 chose go first, and he takes it up again after them. He tries at most every
-`supplyAgainHours`. A house rule can forbid it (`get_water`, or the room the tap is
-in): he keeps it, or not, like any other. The mind can ask for it too
-(`do_at_home`). He is done `fillSettleMs` after his hands stop, or gives up after
+`supplyAgainHours`. A house rule can forbid it (`get_water`, `get_food`, or the room the tap is
+in): he keeps it, or not, like any other. For food he passes over the containers of a
+room he is to keep out of. The mind can ask for it too
+(`do_at_home`). At the tap he is done `fillSettleMs` after his hands stop, or gives up after
 `fillGiveUpMs`; too far from the tap (`fillReachTiles`: he could not get to it), he
 fills nothing.
 
-How it went is `got_supplies`: he has more than before, or none. Told to, the mind
+How it went is `got_supplies`: he has more than before (for food, what, and from where),
+or none. Told to, the mind
 hears either at once; of his own accord, only that he got some, as small talk. In vain,
 his next `own_needs` says he looked (`c.lookedFor`). While he sees to it he does not
 complain of it.
@@ -232,7 +239,10 @@ complain of it.
 What counts (`PZWorld`): **to fill**, a container of 3 litres at most, empty or with
 only clean water in it; **a tap** (`home.water` in the layout), anything in the house
 the game says has clean water, toilets aside. Not tainted water, and nothing outdoors:
-a rain barrel in the garden is not in a room of the house.
+a rain barrel in the garden is not in a room of the house. **To eat** (`PZHouse`), what
+the game itself would eat on a double click: not raw meat, a closed can, or anything
+rotten, burnt or known to be poisoned; nor frozen. Not what lies on the floor. He takes
+nothing he has no room for.
 
 ## Tiredness (cautious_smart)
 
@@ -303,7 +313,7 @@ when done), see what the player is up to (**see_player**, 20%). The odds are
 weights: they need not add up to 100. One the house has no place for is skipped; sit and read happen
 where he is if there is no seat, and so does a nap he is asked for if there is nothing to sleep on.
 
-Before the dice, what he needs: [his water](#seeing-to-his-own-needs-cautious_smart-at-home).
+Before the dice, what he needs: [his water and food](#seeing-to-his-own-needs-cautious_smart-at-home).
 
 **What he sleeps on**: the nearest bed on his floor (any, else); with no bed in the
 house, the nearest seat with a back (`back` in the layout: a chair, a couch or an

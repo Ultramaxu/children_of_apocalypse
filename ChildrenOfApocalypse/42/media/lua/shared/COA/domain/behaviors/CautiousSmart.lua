@@ -6,7 +6,7 @@
 --   Following   the player's lead on crouching, windows, fight episodes
 --   Staying     stay and hide away from home: hiding spots, activities, sleep
 --   HomeLife    staying at home: activities, sleep, hiding in the house
---   Supplies    at home: filling his bottles
+--   Supplies    at home: filling his bottles, getting food
 --   Obedience   keeping house rules, being caught, secrets
 --
 -- His tree (buildTree), most urgent first:
@@ -112,7 +112,8 @@ local CautiousSmart = Base:extend({
     fillReachTiles = 2,       -- ...from the tap no farther than this...
     fillSettleMs = 1500,      -- ...is done this long after his hands stopped...
     fillGiveUpMs = 60000,     -- ...or gives up after this long at the tap
-    supplyAgainHours = 2,     -- he goes for water by himself at most this often (game hours)
+    foodToTake = 2,           -- hungry, with nothing on him: he takes this many things to eat
+    supplyAgainHours = 2,     -- he goes for water, or for food, by himself at most this often (game hours)
     preferBoost = 3,          -- an activity a house rule favours: odds times this
     obedience = 0.85,         -- chance he keeps a house rule, each time it matters...
     lowHope = 30,             -- ...less, with hope below this...

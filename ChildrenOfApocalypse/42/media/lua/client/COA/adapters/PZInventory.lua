@@ -196,6 +196,17 @@ function PZInventory:toHand(id, from)
   return item
 end
 
+-- He helps himself to it, out of a container of the house: no news of a gift. No room
+-- for it on him: he leaves it.
+function PZInventory:grab(item)
+  local pockets, from = self.body:npc():getInventory(), item:getContainer()
+  if not pockets:hasRoomFor(getSpecificPlayer(0), item) then return end
+  self:moveQuietly(item, pockets)
+  self:putAway(item)
+  from:setDrawDirty(true) -- an open loot window, and how full the shelf looks
+  if from:getParent() then ItemPicker.updateOverlaySprite(from:getParent()) end
+end
+
 -- He did not use it: back to the player, if he still has it.
 function PZInventory:handBack(id)
   local item = self:find(id)

@@ -31,8 +31,8 @@
 --                hunger, thirst,                    -- the game's, 0..1 (0: full)
 --                pantry = nil | { foods = { { id, name, rotten } }, drinks = { { id, name } },
 --                                 bottles = { { id, name, filled } } }, -- to carry water in; filled: 0..1
---                getting = nil | "get_water",       -- what he needs and sees to now (Child:getting)
---                lookedFor = { thirsty },           -- true: he went for it in vain
+--                getting = nil | "get_water" | "get_food",      -- what he needs and sees to now (Child:getting)
+--                lookedFor = { thirsty, hungry },           -- true: he went for it in vain
 --                hurt = { { source }, ... },        -- damage this tick: "zombie" | "other"
 --                path = { { x, y, z }, ... } },     -- his current path (empty: none yet)
 --     firstAid = { his, yours },                      -- bandages (COA/domain/FirstAid)
@@ -83,6 +83,7 @@
 --     device  = nil | { kind = "tv", x, y, z, on?, channel?, volume? }, -- work it: on or off (true or
 --                                                    -- false), that channel, that loud (0..1)
 --     look    = nil | id,                            -- open that container (of w.house)
+--     take    = nil | { id, items },                 -- those of what he saw in it (item.food)
 --     consume = nil | { kind = "eat" | "drink", id, portion }, -- that item of his, that much
 --     fill    = nil | { x, y, z, ids, drink },       -- at the tap there: fill those items of his,
 --                                                    -- drink = true: after he drank from it
@@ -208,7 +209,12 @@ function Child:wishFor(o)
   if self.talk then self.talk.wish = self.wish end
 end
 
--- What he needs and is seeing to now ("get_water"), or nil.
+-- Is he to be told what containers there are here (w.house), next tick?
+function Child:wantsHouse()
+  return self.wantHouse == true or self.searching ~= nil and not self.searching.spots
+end
+
+-- What he needs and is seeing to now ("get_water", "get_food"), or nil.
 function Child:getting()
   local wish = self.wish
   return wish and self.behavior:isSupply(wish.name) and wish.name or nil
@@ -268,6 +274,7 @@ end
 -- One tick: what does he intend to do, given the world snapshot?
 function Child:decide(w)
   Clearing.update(self.clearing, w, self.cfg)
+  self.wantHouse = nil
   return self.behavior:decide(self, w)
 end
 

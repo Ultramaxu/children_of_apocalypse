@@ -40,11 +40,17 @@ body.toHand = function(id, from) return inventory:toHand(id, from) end
 body.handBack = function(id) inventory:handBack(id) end
 body.putAway = function(item) inventory:putAway(item) end
 
+local house = COA.Adapters.PZHouse.new(body)
+house.grab = function(item)
+  inventory:grab(item)
+  world:pantryChanged()
+end
+
 local service = COA.App.ChildService.new({
   world = world,
   body = body,
   store = store,
-  house = COA.Adapters.PZHouse.new(body),
+  house = house,
   log = log,
   -- Is a mind there to react to what happens? (COA_Bridge, loaded later.)
   mind = { online = function() return COA.Bridge ~= nil and COA.Bridge.mindOnline() end },

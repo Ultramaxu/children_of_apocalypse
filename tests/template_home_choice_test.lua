@@ -396,7 +396,7 @@ describe("home life: what there is to do, for the mind", function()
   it("the activities, the rooms and the TVs", function()
     local c = child()
     eq(c:homeChoices(world()), {
-      activities = { "read", "roam", "sit", "sleep", "tv", "window" }, rooms = { "bedroom", "kitchen" },
+      activities = { "get_food", "read", "roam", "sit", "sleep", "tv", "window" }, rooms = { "bedroom", "kitchen" },
       tvs = { { room = "livingroom", on = false, channel = "Triple-N", showing = { "PawsTV", "TURBO" }, nothing_on = { "Triple-N" } } } })
   end)
 
@@ -408,7 +408,7 @@ describe("home life: what there is to do, for the mind", function()
 
   it("only what the house has: a TV without power is none", function()
     local bare = { rooms = {}, windows = {}, seats = {}, beds = {}, tvs = { tv({ powered = false }) } }
-    eq(child():homeChoices(world({ home = bare })), { activities = { "read", "roam", "sit", "sleep" }, rooms = {}, tvs = {} })
+    eq(child():homeChoices(world({ home = bare })), { activities = { "get_food", "read", "roam", "sit", "sleep" }, rooms = {}, tvs = {} })
   end)
 
   it("none away from home, nor for the basic child", function()

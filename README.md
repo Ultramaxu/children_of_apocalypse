@@ -331,8 +331,9 @@ later, and he still remembers both, and acts on them.
       window: change the child's clothes, give a backpack, manage what is in
       it *(to test in the game)*. He tires while he is up and recovers asleep:
       he says so, goes to bed early or naps when it is too much, and told to stay
-      out late he falls asleep there *(to test in the game)*. Fear and
-      boredom still to do
+      out late he falls asleep there *(to test in the game)*. At home he fills
+      his bottles at the tap and finds himself something to eat *(to test in
+      the game)*. Fear and boredom still to do
 - [ ] First aid both ways: the child's health window, and the child bandaging
       the player, asked or by choice *(to test in the game)*. Still to do:
       ripping clothes for bandages, disinfecting, stitching

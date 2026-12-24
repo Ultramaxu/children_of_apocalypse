@@ -13,6 +13,9 @@ COA.Domain.SenseTypes = COA.Domain.SenseTypes or {}
 
 local NEEDS = { "thirsty", "hungry", "tired" } -- the first that is news goes first
 
+-- What he does at home about a need (Child:getting).
+local SEES_TO = { get_water = "thirsty", get_food = "hungry" }
+
 local OwnNeeds = { type = "own_needs", line = "ownNeeds", variant = "need", variants = NEEDS }
 
 -- told: by need, the game hours when he said so, for as long as it lasts.
@@ -29,7 +32,7 @@ function OwnNeeds.notice(seen, w, cfg)
   local ch, pantry = w.child, w.child.pantry
   if not w.hours then return nil end
   local has = {
-    thirsty = pantry and ch.getting ~= "get_water" and #pantry.drinks == 0 and (ch.thirst or 0) >= cfg.drinkAtThirst,
+    thirsty = pantry and #pantry.drinks == 0 and (ch.thirst or 0) >= cfg.drinkAtThirst,
     hungry = pantry and not hasFood(pantry) and (ch.hunger or 0) >= cfg.eatAtHunger,
     tired = (ch.tired or 0) >= cfg.tiredAt,
   }
@@ -38,7 +41,7 @@ function OwnNeeds.notice(seen, w, cfg)
     local at = seen.told[need]
     if not has[need] then
       seen.told[need] = nil
-    elseif not at or w.hours - at >= cfg.needAgainHours then
+    elseif SEES_TO[ch.getting or ""] ~= need and (not at or w.hours - at >= cfg.needAgainHours) then
       seen.need = seen.need or need
     end
   end

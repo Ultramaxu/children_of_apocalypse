@@ -7,7 +7,7 @@ title: Feeding him
 
 His **food** and **water** gauges go down like yours. He eats and drinks what
 he carries, by himself, when he needs to; you give him the food and drink. At home he
-also [fills his own bottles](#helping-himself-at-home).
+also [helps himself](#helping-himself-at-home).
 
 ## Giving
 
@@ -34,20 +34,25 @@ panicking. He **never eats rotten food**, and says so.
 
 ## Helping himself at home
 
-In [his home](home-life.md) he looks after his water himself:
+In [his home](home-life.md) he looks after himself:
 
 - **His bottles are nearly empty** (30% or less, all of them): he goes to the nearest
   tap and fills them, and drinks if he is thirsty. Give him a bottle, even an empty one.
 - **He has no bottle**, and is thirsty: he drinks from the tap.
+- **He is hungry with nothing left on him**: he looks through the cupboards, the kitchen
+  first, takes up to two things to eat, and eats. Next time he starts where he found some.
 
-It takes a tap that still runs, or a sink or dispenser with clean water left in it, inside
+He takes only what can be eaten as it is: no raw meat, closed cans, frozen, burnt or
+rotten food, and nothing off the floor. Lock a crate you built, and he leaves it alone.
+
+For water, it takes a tap that still runs, or a sink or dispenser with clean water left in it, inside
 the house. He does not touch tainted water, toilets or the rain barrel outside, and does
-not fill anything over 3 litres. If there is none he tries again 2 game hours later.
+not fill anything over 3 litres. If there is no water, or no food, he tries again 2 game hours later.
 He may mention that he helped himself, or that he looked and there was none. Tell him
-"go fill your bottles" and he does it now. Don't want him to? Make it a
-[house rule](home-life.md#house-rules): "Ask before you take water."
+"go fill your bottles" or "get yourself something to eat" and he does it now. Don't want him to? Make it a
+[house rule](home-life.md#house-rules): "Ask before you take food."
 
-Away from home he does not go looking by himself: he tells you he is thirsty.
+Away from home he does not go looking by himself: he tells you he is thirsty or hungry.
 
 ## Asking him
 

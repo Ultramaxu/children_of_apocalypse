@@ -34,14 +34,15 @@
 --           free_time {} (at home, with nothing to do: his mind may choose),
 --           search_over { what, outcome, looked, items?, container?, room? }
 --           (he looked for something; with no mind online he says how it went),
---           got_supplies { what, outcome, room? } (at home, he saw to his water: asked to, or
+--           got_supplies { what, outcome, room?, container?, items? } (at home, he saw to his water or food: asked to, or
 --           of his own accord, then small talk),
 --           encounter_over { seconds, zombies, kills?, times?, habit? } (safe
 --           again after zombies, and what the player did of it, COA/domain/Clearing;
 --           with no mind online he may remark on it himself)
 --   mind:  online() -> bool  (optional) is a mind there to react? If not, he
 --          reacts with a line of his own
---   house: spots() -> { spot, ... } | nil, lookIn(id) -> { item, ... }  (optional)
+--   house: spots() -> { spot, ... } | nil, lookIn(id) -> { item, ... },
+--          take(id, { item.food, ... })  (optional)
 --          the containers of the building he is in (nil: he is in none), and
 --          what is in one he opens (Child.lua: house, looked)
 --   log:   function(message)
@@ -488,7 +489,7 @@ function ChildService:tick()
   snap.houseRules = self:houseRules()
   local home = snap.places.home
   snap.home = home and self.world.homeLayout and self.world:homeLayout(home) or nil
-  if self.child.searching and not self.child.searching.spots then
+  if self.child:wantsHouse() then
     local spots = self.house:spots()
     snap.house = spots and { spots = spots } or nil
   end
@@ -506,6 +507,8 @@ function ChildService:tick()
   self.body:apply(self.lastIntent)
   local id = self.lastIntent.look
   if id then self.looked = { id = id, items = self.house:lookIn(id) } end
+  local take = self.lastIntent.take
+  if take then self.house:take(take.id, take.items) end
   local now = self.child:orders()
   if not self.savedOrders or not sameOrders(now, self.savedOrders) then self:saveOrders() end
   self.store:saveMood(self.child:moodState())

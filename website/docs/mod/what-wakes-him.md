@@ -50,12 +50,12 @@ rest waits until he is up.
 | **Blood on you** | Yours or not: some, or lots. Again when there is clearly more, or after you washed. | 90% / 80% / 30% | "Is that your blood?" |
 | **You gave, took or changed his things** | Anything, clothes and bag too: once, 3 seconds after the last change. See [inventory](inventory.md). | always / always / waits | None: only the mind reacts to it. |
 | **You are drunk** | Tipsy, then drunk. Not again until you have sobered up. | 90% / 70% / waits | "You smell funny.", "You're drunk." |
-| **His own needs** | Thirsty or hungry with nothing on him (at home, after he looked for water himself); or [tired](home-life.md#getting-tired). Again after 4 game hours. | 100% / 80% / waits | "Is there anything to eat?" |
+| **His own needs** | Thirsty or hungry with nothing on him (at home, after he looked for some himself); or [tired](home-life.md#getting-tired). Again after 4 game hours. | 100% / 80% / waits | "Is there anything to eat?" |
 | *Small talk:* **you are armed** | A weapon in your hands he does not know, or has not seen for 30 minutes. | 60% / 80% / 30% | "Do you know how to use that?", "Is something out there?", "Please don't miss." |
 | *Small talk:* **your clothes** | You put something on, or took off a hat, a mask or a bag. | 70% / 30% / waits | "You look different." |
 | *Small talk:* **the weather** | Thunder, rain, or cold (below 3 °C where he is), after 6 game hours without. | 50% / 60% / 30% | "I don't like thunder." |
 | *Small talk:* **he slept** | He wakes up by himself, in the morning or after a nap of half a game hour or more. He knows how long he slept, and whether in a bed, on a chair or on the floor. | 100% / 50% / waits | "I had a weird dream.", "Ow. My neck.", "My back hurts." |
-| *Small talk:* **he helped himself** | At home, he [got himself water](feeding.md#helping-himself-at-home) without being told. | 50% / 20% / waits | "I helped myself." |
+| *Small talk:* **he helped himself** | At home, he [got himself water or food](feeding.md#helping-himself-at-home) without being told. | 50% / 20% / waits | "I helped myself." |
 | *Small talk:* **a TV or a radio** | Every 5 lines he hears within 8 tiles. | 60% / 40% / waits | "I like this one.", "Is this a rerun?" |
 | *Small talk:* **time to himself** | At home, nothing to do, every 2 game hours at most. | always | None: his mind chooses [what to do](home-life.md#doing-what-you-ask-or-what-he-wants), or the dice. |
 | *Small talk:* **a thought of his own** | Every 3 game hours or so, calm, with you in sight. | 70% / waits / waits | "Do you think they know they're dead?" |

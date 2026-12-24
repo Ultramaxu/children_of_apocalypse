@@ -15,7 +15,7 @@
 -- or he felt like it), else the dice. A wish lasts longer, keeps him up at
 -- night, and is taken up again after danger. Now and then, before the dice, he
 -- has time to himself: news free_time, for his mind to choose.
--- Before the dice too: what he needs himself, water (Supplies).
+-- Before the dice too: what he needs himself, water and food (Supplies).
 -- A talk (Child:talkedTo) only pauses what he does: after it he goes back to it.
 -- He sits on the house's seats and sleeps in its beds, else on a seat with a back
 -- (intent.on); with none, on the ground.
@@ -150,6 +150,7 @@ end
 -- Interrupted: by a talk, he keeps it for after (resume); by anything else, it is over.
 function HomeLife:leaveActivity(c, st)
   st.filling = nil -- at the tap (Supplies): he does it over
+  if st.food then st.food.at = nil end -- and opens the container again
   if c.pausing then
     c.paused = { st = st, from = c.pausing }
   else
@@ -197,7 +198,7 @@ function HomeLife:stayingUpLate(c, w)
   return l and l.rule and w.hour ~= nil and l.hours > 0 and l or nil
 end
 
-local HERE = { sit = true, read = true, sleep = true } -- these he can do where he is
+local HERE = { sit = true, read = true, sleep = true, get_food = true } -- these he can do, or start, where he is
 
 -- The seat to watch that TV from: in its room, in front of it, near enough, and
 -- not looking away; the nearest. nil: none.
@@ -238,7 +239,7 @@ function HomeLife:homeTargets(c, w)
   end
   local seats = spots(h.seats, furniture("seat"))
   local targets = {
-    roam = {}, tv = {}, tv_off = {}, sit = seats, read = seats, sleep = spots(h.beds, furniture("bed")),
+    roam = {}, tv = {}, tv_off = {}, get_food = {}, sit = seats, read = seats, sleep = spots(h.beds, furniture("bed")),
     see_player = self:playerNear(c, w) and { { player = true, room = "" } } or {}, -- in no room of the house
     window = spots(h.windows, function(e)
       return { x = e.x, y = e.y, z = e.z, room = e.room, face = { x = e.faceX, y = e.faceY } } end),
@@ -266,7 +267,7 @@ function HomeLife:homeChoices(c, w)
   if not self:livesHere(c, w) then return nil end
   local targets, tvs = self:homeTargets(c, w), {}
   local out = { activities = {}, rooms = {} }
-  for _, name in ipairs({ "get_water", "read", "roam", "see_player", "sit", "sleep", "tv", "window" }) do
+  for _, name in ipairs({ "get_food", "get_water", "read", "roam", "see_player", "sit", "sleep", "tv", "window" }) do
     if HERE[name] or name == "roam" or #targets[name] > 0 then out.activities[#out.activities + 1] = name end
   end
   local seen = {}
@@ -283,7 +284,7 @@ function HomeLife:homeChoices(c, w)
 end
 
 -- The nearest target on his floor (any, else); nil: there is none.
-local function nearestTo(w, list)
+function HomeLife:nearestTo(w, list)
   local best, bestD
   for _, t in ipairs(list) do
     local d = Geo.dist(t.x, t.y, w.child.x, w.child.y) + (t.z == math.floor(w.child.z) and 0 or 1000)
@@ -314,7 +315,7 @@ function HomeLife:wishOption(c, w)
   only(function(t) return t.playing or t.on == "bed" end)
   local supply = self:isSupply(wish.name)
   if supply then only(function(t) return not HouseRules.forbidding(w.houseRules, nil, t.room, w.hour) end) end
-  local target = supply and nearestTo(w, list) or anyOf(c, list)
+  local target = supply and self:nearestTo(w, list) or anyOf(c, list)
   if not target and not HERE[wish.name] and wish.name ~= "roam" then return nil end
   local room = target and target.room or w.child.room
   return { name = wish.name, target = target, breaking = HouseRules.forbidding(w.houseRules, wish.name, room, w.hour) }
@@ -364,21 +365,24 @@ local DOING = {
   tv_off = { posture = "stand" },
   see_player = { posture = "stand" },
   get_water = { posture = "stand" },
+  get_food = { posture = "stand" },
   sleep = { posture = "sleep" },
 }
 
+-- Off to its target. Returns the move.
+function HomeLife:setOff(st, w)
+  st.phase, st.issuedAt, st.started = "going", w.now, false
+  return { kind = "goto", x = st.target.x, y = st.target.y, z = st.target.z }
+end
+
 -- Start an activity: walk to its target, if any; out of the house with none, home.
-local function begin(st, w, option)
+function HomeLife:begin(st, w, option)
   st.name, st.target, st.breaking = option.name, option.target, option.breaking
-  st.issuedAt, st.started = w.now, false
   if not st.target and not inside(w) then
     local h = w.places.home
     st.target = { x = h.x, y = h.y, z = h.z }
   end
-  if st.target and not st.target.player then
-    st.phase = "going"
-    return { kind = "goto", x = st.target.x, y = st.target.y, z = st.target.z }
-  end
+  if st.target and not st.target.player then return self:setOff(st, w) end
   st.phase = "arrived"
   return w.child.walking and { kind = "stop" } or nil
 end
@@ -476,6 +480,7 @@ function HomeLife:doing(c, w, intent, st)
   end
   if st.name == "tv" then return self:watchTv(c, w, intent, st) end
   if st.name == "get_water" then return self:getWater(c, w, intent, st) end
+  if st.name == "get_food" then return self:getFood(c, w, intent, st) end
   if st.name == "tv_off" then
     intent.device = work(st, { on = false })
     return true
@@ -526,12 +531,12 @@ function HomeLife:nextActivity(c, w, st)
   end
   st.wish = c.wish
   c.homeActivity = option.name
-  return begin(st, w, option)
+  return self:begin(st, w, option)
 end
 
 -- After a talk: back to what he was doing, for the time it had left. Returns the
 -- move there, if he left the place.
-local function resume(c, w, st)
+function HomeLife:resume(c, w, st)
   local from = c.paused.from
   for k, v in pairs(c.paused.st) do st[k] = v end
   c.paused = nil
@@ -540,12 +545,12 @@ local function resume(c, w, st)
     st.untilT = w.now + st.left
     return nil
   end
-  return begin(st, w, st)
+  return self:begin(st, w, st)
 end
 
 function HomeLife:homeActivityTick(c, w, intent, st)
   c.pausing = nil
-  if c.paused then intent.move = resume(c, w, st) end
+  if c.paused then intent.move = self:resume(c, w, st) end
   local late = self:stayingUpLate(c, w)
   if late then self:watchCaught(c, w, late, late.rule, "sleep") end
   self:seeToNeeds(c, w)
@@ -594,8 +599,8 @@ function HomeLife:tvToTurnOff(c, w)
 end
 
 -- The nearest of these, to get on as kind; nil: there is none.
-local function nearest(w, list, kind)
-  local best = nearestTo(w, list or {})
+function HomeLife:furnitureFor(w, list, kind)
+  local best = self:nearestTo(w, list or {})
   return best and { x = best.x, y = best.y, z = best.z, on = kind }
 end
 
@@ -623,8 +628,8 @@ function HomeLife:sleep(c, w, intent, st)
     self:news(c, "rule_secret", { id = late.rule.id, rule = late.rule.text, activity = "sleep" })
   end
   if not st.name then
-    local target = nearest(w, w.home.beds, "bed") or nearest(w, toSleepOn(w.home.seats), "seat")
-    intent.move = begin(st, w, { name = "sleep", target = target })
+    local target = self:furnitureFor(w, w.home.beds, "bed") or self:furnitureFor(w, toSleepOn(w.home.seats), "seat")
+    intent.move = self:begin(st, w, { name = "sleep", target = target })
   end
   if st.phase == "going" then
     intent.posture = "stand"

@@ -94,6 +94,46 @@ describe("PZHouse: the containers", function()
     end)
   end)
 
+  it("what he can eat as it is has its id: as the game's own double click would, and not frozen", function()
+    local function eaten(o)
+      local i = item("Stew", "Food")
+      i.class, i.getID = "Food", always(7)
+      i.getHungChange, i.isFrozen, i.isRotten, i.isBurnt = always(o.hunger or -0.1), always(o.frozen or false), always(o.rotten or false), always(o.burnt or false)
+      i.getScriptItem = always({ isCantEat = always(o.closed or false) })
+      i.isbDangerousUncooked, i.isCooked = always(o.raw or o.cooked or false), always(o.cooked or false)
+      i.poison = o.poison
+      local id
+      game({ ["0,0"] = { objects = { object(container("fridge", { i })) } } }, function(house)
+        local npc = house.body:npc()
+        npc.isKnownPoison = function(_, what) return what.poison == true end
+        id = house:lookIn(house:spots()[1].id)[1].food
+      end)
+      return id
+    end
+    eq({ eaten({}), eaten({ cooked = true }) }, { 7, 7 })
+    for _, bad in ipairs({ "frozen", "rotten", "burnt", "closed", "raw", "poison" }) do eq(eaten({ [bad] = true }), nil, bad) end
+    eq(eaten({ hunger = 0 }), nil, "a spice")
+  end)
+
+  it("taking: those of its items, if they are still there", function()
+    local apple, pear = item("Apple", "Food"), item("Pear", "Food")
+    apple.getID, pear.getID = always(1), always(2)
+    local lunch = item("Lunch Bag", "Container", { pear })
+    lunch.getID = always(3)
+    game({ ["0,0"] = { objects = { object(container("fridge", { apple, lunch })) } } }, function(house)
+      local taken = {}
+      house.grab = function(what) taken[#taken + 1] = what:getDisplayName() end
+      local id = house:spots()[1].id
+      house:lookIn(id)
+      house:take(id, { 2, 1, 9 })
+      eq(taken, { "Apple", "Pear" })
+      house:take("nothing", { 1 })
+      house.grab = function() error("no") end
+      house:take(id, { 1 })
+      eq(#taken, 2, "he is not stopped")
+    end)
+  end)
+
   it("what lies on a room's floor is a place to look, once a room", function()
     local function lying(name) return { getItem = always(item(name, "Tool")) } end
     game({ ["1,0"] = { floor = { lying("Hammer") } }, ["2,0"] = { floor = { lying("Saw") } } }, function(house)

@@ -1,7 +1,7 @@
 -- COA/domain/senses/GotSupplies.lua
 -- A sense (COA/domain/Senses): he got himself something he needed, of his own accord
 -- (COA/domain/behaviors/cautious_smart/Supplies). Told by the service, not seen.
---   data: { what = "water", outcome = "got", room? }
+--   data: { what = "water" | "food", outcome = "got", room?, container?, items? }
 
 COA.Domain.SenseTypes = COA.Domain.SenseTypes or {}
 

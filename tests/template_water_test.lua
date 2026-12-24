@@ -24,7 +24,7 @@ local OF_CHILD = { x = true, y = true, walking = true, panic = true, thirst = tr
 local function setup(o)
   o = o or {}
   local g = { w = { now = 0, hour = 12, hours = 100, player = { x = 200.5, y = 200.5, z = 0, sneaking = false },
-                    child = { x = 5.5, y = 5.5, z = 0, walking = false, dead = false, panic = 0, thirst = 0, room = "livingroom", path = {},
+                    child = { x = 5.5, y = 5.5, z = 0, walking = false, dead = false, panic = 0, thirst = 0, hunger = 0, room = "livingroom", path = {},
                               pantry = { foods = {}, drinks = {}, bottles = o.bottles or { bottle(1, LOW) } } },
                     zombies = {}, places = Places.withHome(Places.empty(), HOME), houseRules = o.rules,
                     home = { rooms = {}, windows = {}, tvs = {}, seats = {}, beds = {}, water = o.water or { BATH, SINK } } } }
@@ -272,16 +272,16 @@ end)
 describe("water at home: for the mind", function()
   it("something he can do there, when there is a tap", function()
     local g = setup()
-    eq(g.c:homeChoices(g.w).activities, { "get_water", "read", "roam", "sit", "sleep" })
+    eq(g.c:homeChoices(g.w).activities, { "get_food", "get_water", "read", "roam", "sit", "sleep" })
     g.w.home.water = {}
-    eq(g.c:homeChoices(g.w).activities, { "read", "roam", "sit", "sleep" })
+    eq(g.c:homeChoices(g.w).activities, { "get_food", "read", "roam", "sit", "sleep" })
   end)
 
   it("while he sees to it, he does not say he is thirsty; found none, he says that he looked", function()
     local function noticed(child)
       local s, c = Senses.new(), Child.new({ random = function() return 0 end })
       local function at(now)
-        local ch = { x = 0, y = 0, z = 0, panic = 0, thirst = 1, hunger = 0, pantry = { foods = {}, drinks = {} } }
+        local ch = { x = 0, y = 0, z = 0, panic = 0, thirst = child.hunger and 0 or 1, hunger = 0, pantry = { foods = {}, drinks = {} } }
         for k, v in pairs(child) do ch[k] = v end
         return Senses.check(s, { now = now, hours = 1, player = { x = 50, y = 0, z = 0 }, zombies = {}, child = ch }, c)
       end
@@ -290,8 +290,27 @@ describe("water at home: for the mind", function()
       return r and r.data
     end
     eq(noticed({ getting = "get_water" }), nil)
+    eq(noticed({ hunger = 1, getting = "get_food" }), nil)
+    eq(noticed({ hunger = 1, getting = "get_water" }), { need = "hungry", tone = "calm" })
     eq(noticed({ getting = "read" }), { need = "thirsty", tone = "calm" })
     eq(noticed({ lookedFor = { thirsty = true } }), { need = "thirsty", tone = "calm", looked = true })
+  end)
+
+  it("he said it already: going to look in between does not make him say it again", function()
+    local s, c = Senses.new(), Child.new({ random = function() return 0 end })
+    local ch = { x = 0, y = 0, z = 0, panic = 0, thirst = 1, hunger = 0, pantry = { foods = {}, drinks = {} } }
+    local now = 0
+    local function says(hours, getting)
+      ch.getting = getting
+      local r
+      for _ = 1, 2 do
+        r = Senses.check(s, { now = now, hours = hours, player = { x = 50, y = 0, z = 0 }, zombies = {}, child = ch }, c) or r
+        now = now + CFG.reactions.own_needs.cooldownMs
+      end
+      return r ~= nil
+    end
+    local h = CFG.needAgainHours
+    eq({ says(1), says(2, "get_water"), says(3), says(1 + h, "get_water"), says(1 + h) }, { true, false, false, false, true })
   end)
 
   it("his child knows both", function()

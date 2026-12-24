@@ -502,9 +502,11 @@
       "type": "object",
       "required": ["what", "outcome"],
       "properties": {
-        "what": {"enum": ["water"]},
+        "what": {"enum": ["water", "food"]},
         "outcome": {"enum": ["got", "none"]},
         "room": {"type": "string"},
+        "container": {"description": "food: what it was in.", "type": "string"},
+        "items": {"$ref": "#/$defs/names"},
         "tone": {"$ref": "#/$defs/tone"},
         "minor": {"$ref": "#/$defs/minor"}
       }

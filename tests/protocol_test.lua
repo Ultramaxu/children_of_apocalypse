@@ -248,7 +248,8 @@ local function everyEvent(game)
   service:passNews(snap)
   settle("woke_up")                                -- woke_up
   service.child.news = { { type = "got_supplies", data = { what = "water", outcome = "got", room = "kitchen", asked = false } },
-                         { type = "got_supplies", data = { what = "water", outcome = "none", asked = true } } }
+                         { type = "got_supplies", data = { what = "water", outcome = "none", asked = true } },
+                         { type = "got_supplies", data = { what = "food", outcome = "got", room = "kitchen", container = "Fridge", items = { "Apple" }, asked = true } } }
   service:passNews(snap)
   settle("got_supplies")                           -- got_supplies: told to, and of his own accord
   B.emit("heartbeat", C.status())                  -- with how the player looks
