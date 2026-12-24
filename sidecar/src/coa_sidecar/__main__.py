@@ -34,9 +34,13 @@ def main() -> None:
     parser.add_argument("--no-memory", action="store_true",
                         help="keep memories only while the sidecar runs (nothing written)")
     parser.add_argument("--events-per-hour", type=int, default=Limits.events_per_game_hour,
-                        help="LLM calls he may start himself per in-game hour (default %(default)s)")
+                        help="LLM calls he may start himself on urgent things (someone hurt, many zombies, ...) "
+                             "per in-game hour (default %(default)s)")
+    parser.add_argument("--remarks-per-hour", type=int, default=Limits.remarks_per_game_hour,
+                        help="LLM calls he may start himself on what he notices (your wounds, your clothes, "
+                             "his needs, the weather, ...) per in-game hour (default %(default)s)")
     parser.add_argument("--calls-per-day", type=int, default=Limits.calls_per_day,
-                        help="LLM calls per real-world day, all included (default %(default)s)")
+                        help="LLM calls per real-world day, all included (default: no cap)")
     args = parser.parse_args()
 
     if args.echo:
@@ -45,12 +49,15 @@ def main() -> None:
         from .adapters.claude import MODEL, ClaudeLLM  # only the Claude mind needs the SDK
         from .minds import TalkingMind
         store = InMemoryStore() if args.no_memory else FileMemoryStore(args.data_dir)
-        limits = Limits(events_per_game_hour=args.events_per_hour, calls_per_day=args.calls_per_day)
+        limits = Limits(events_per_game_hour=args.events_per_hour, remarks_per_game_hour=args.remarks_per_hour,
+                        calls_per_day=args.calls_per_day)
         budget = Budget(limits, store=InMemoryBudgetStore() if args.no_memory else FileBudgetStore(args.data_dir))
         mind = TalkingMind(ClaudeLLM(), persona=args.persona.read_text(), memory=store, budget=budget)
+        irl_llm_calls_budget_per_Day = f"{limits.calls_per_day} call(s) per day" if limits.calls_per_day is not None else "unlimited calls per day"
         what = (f"{MODEL} mind, memories " + ("not kept" if args.no_memory else f"in {args.data_dir}")
-                + f", budget {limits.events_per_game_hour} event call(s) per game hour, "
-                  f"{limits.calls_per_day} call(s) per day")
+                + f", budget {limits.events_per_game_hour} event call(s) and "
+                  f"{limits.remarks_per_game_hour} remark call(s) per game hour, "
+                +  irl_llm_calls_budget_per_Day)
 
     game = GameLink(UrllibHttp(), base_url=f"http://127.0.0.1:{args.port}")
     print(f"coa-sidecar: {what}, game at 127.0.0.1:{args.port} (Ctrl+C to stop)")

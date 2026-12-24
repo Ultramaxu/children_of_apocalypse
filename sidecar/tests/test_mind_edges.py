@@ -18,9 +18,9 @@ class RecordingBudget(Budget):
                          today=lambda: "d", log=lambda line: None)
         self.asked, self.spent = [], []
 
-    def allows(self, kind, hours):
+    def allows(self, kind, hours, minor=False):
         self.asked.append(kind)
-        return super().allows(kind, hours)
+        return super().allows(kind, hours, minor)
 
     def spend(self, kind, hours, cost_usd):
         self.spent.append(kind)

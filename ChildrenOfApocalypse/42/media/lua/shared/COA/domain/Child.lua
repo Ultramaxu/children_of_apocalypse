@@ -14,15 +14,27 @@
 --     hours,                                         -- the game's world age in hours
 --     hour,                                          -- the hour of the day, 0..24
 --     player = { x, y, z, sneaking, health,          -- health: 0..100
+--                seen,                              -- in his line of sight
+--                wearing = { { id, name, location, type } },  -- as COA/domain/Belongings' items
+--                weapon = nil | { name, gun, damage },  -- in hand (the game's max damage)
+--                wounds = { { part, index, bleeding, bitten, bandaged, covered } }, -- COA/domain/FirstAid
+--                blood,                             -- on skin and clothes, 0..1
+--                drunk,                             -- the game's intoxication, 0..100
+--                kills,                             -- zombies, ever
 --                lastWindow = nil | { x, y, z, north, safe, at } },
 --     child  = { x, y, z, walking, dead, panic,      -- panic: the game's (vanilla) panic
 --                hearing,                           -- tiles he hears through walls
 --                health,                            -- 0..100
+--                wounds,                            -- his, like the player's
+--                cared,                             -- the player checks or treats him now
 --                room,                              -- the room he is in (lower case), nil outside
 --                hunger, thirst,                    -- the game's, 0..1 (0: full)
 --                pantry = nil | { foods = { { id, name, rotten } }, drinks = { { id, name } } },
 --                hurt = { { source }, ... },        -- damage this tick: "zombie" | "other"
 --                path = { { x, y, z }, ... } },     -- his current path (empty: none yet)
+--     firstAid = { his, yours },                      -- bandages (COA/domain/FirstAid)
+--     weather = { thunder, raining, temperature },    -- claps since the last tick; degrees C where he is
+--     bodies = { { id, x, y, z, seen }, ... },        -- the dead near him; seen: in his line of sight
 --     places = { home, avoid },                       -- his places (COA/domain/Places)
 --     houseRules = { rules, nextId },                 -- COA/domain/HouseRules
 --     home = nil | { rooms = { { name, x, y, z } },   -- his home's layout (home life)
@@ -57,6 +69,9 @@
 --     anim    = nil | "read",                        -- something to do with his hands
 --     device  = nil | { kind = "tv", x, y, z, on },  -- turn it on or off
 --     consume = nil | { kind = "eat" | "drink", id, portion }, -- that item of his, that much
+--     treat   = nil | { index, id, from, reach },    -- bandage that wound of the player's with
+--                                                    -- that item, from = "his" | "yours",
+--                                                    -- while they are within reach (tiles)
 --     say     = nil | text }                         -- a speech bubble
 --   attempt (1, 2, 3) means "the last try got stuck": use the attempt-th best
 --   free square near the target instead of the best one.
@@ -64,9 +79,11 @@
 
 require "COA/domain/Geo"
 require "COA/domain/Mood"
+require "COA/domain/Clearing"
 require "COA/domain/behaviors/Base"
 local Geo = COA.Domain.Geo
 local Mood = COA.Domain.Mood
+local Clearing = COA.Domain.Clearing
 local Base = COA.Domain.Behaviors.Base
 
 local Child = {}
@@ -90,6 +107,7 @@ function Child.new(opts)
   c.running = false
   c.stance = "stand"
   c.moodData = Mood.new(opts.mood)
+  c.clearing = Clearing.new(opts.mood and opts.mood.clearings)
   c:order(Child.restoreOrders(opts.orders))
   return c
 end
@@ -101,9 +119,16 @@ function Child:mood()
            efficiency = Mood.efficiency(m.hardshipMs) }
 end
 
--- His mood, to save.
+-- His mood, to save, with how often he has seen the player clear zombies out.
 function Child:moodState()
-  return Mood.state(self.moodData)
+  local state = Mood.state(self.moodData)
+  state.clearings = Clearing.state(self.clearing)
+  return state
+end
+
+-- The player clearing zombies out now, or just before (Clearing.now), or nil.
+function Child:playerClearing(now)
+  return Clearing.now(self.clearing, now, self.cfg)
 end
 
 -- Saved orders back to live ones: an unfinished goto becomes stay.
@@ -129,6 +154,12 @@ function Child:eatNow(kind, id)
   self.wantNow, self.wantItem = kind, id
 end
 
+-- Bandage a wound of the player's (COA/domain/behaviors/Care). opts: { part =
+-- that one, by its name; any = true: hidden ones too, the player shows him }.
+function Child:treatPlayer(opts)
+  self.treating = { part = opts.part, any = opts.any, tries = 0 }
+end
+
 -- How likely he is to keep a house rule right now (0..1), or nil when his
 -- behaviour has no such thing (the basic child). The mind sees it too, as
 -- how willing he is to go along with what he is told.
@@ -147,6 +178,7 @@ end
 
 -- One tick: what does he intend to do, given the world snapshot?
 function Child:decide(w)
+  Clearing.update(self.clearing, w, self.cfg)
   return self.behavior:decide(self, w)
 end
 

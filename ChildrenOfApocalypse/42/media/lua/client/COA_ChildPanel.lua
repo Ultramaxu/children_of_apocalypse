@@ -3,7 +3,7 @@
 -- vanilla ones) toggles a panel with his gauges (health, food, water, alert,
 -- hope), his basic orders (follow, stay here, hide, go home), setting home
 -- where you stand, giving him food or drink (COA_Feed), his inventory
--- (COA_InventoryWindow), Talk and the chat log. Reads and orders through
+-- (COA_InventoryWindow), first aid both ways (COA_FirstAid), Talk and the chat log. Reads and orders through
 -- COA.Child and COA.Places only.
 
 require "ISUI/ISCollapsableWindow"
@@ -35,6 +35,8 @@ local ORDERS = {
     end },
   { "Inventory", function() if COAInventoryWindow then COAInventoryWindow.toggle() end end },
   { "Give...",   function() if COA.Feed then COA.Feed.openMenu() end end },
+  { "Health",    function() if COA.FirstAid then COA.FirstAid.check() end end },
+  { "Treat me",  function() if COA.FirstAid then COA.FirstAid.treatMe() end end },
   { "Talk (T)",  function() if COATalkBox then COATalkBox.open() end end },
   { "Chat log",  function() if COA.ChatLog then COA.ChatLog.toggle() end end },
 }

@@ -11,14 +11,14 @@
 -- catch up, getting unstuck, climbing through a window.
 --
 -- Each tick runs the behaviour's tree (COA/domain/bt/BT.lua). The basic tree:
---   priority { orders: switch on the kind of orders -> follow | stay | sit | hide | goto }
+--   priority { care (behaviors/Care), orders: switch on the kind of orders -> follow | stay | sit | hide | goto }
 -- A template extends it and overrides only what it changes:
 --   local Mine = Base:extend({ name = "mine", config = { ... } })
 --   function Mine:buildTree() ... end       -- e.g. a danger branch above the orders
 --   function Mine:posture(c, w) ... end     -- may call Base.posture(self, c, w)
 -- Hooks: buildTree, follow, stay, sit, hide, goto (the order actions),
 -- onAbort (an order action was interrupted), posture, windowDecision,
--- onOrder, decide, beforeTree, MOOD_RULES / updateMood (COA/domain/Mood). A behaviour keeps no state of its own: the state lives on
+-- onOrder, decide, beforeTree, tone, MOOD_RULES / updateMood (COA/domain/Mood). A behaviour keeps no state of its own: the state lives on
 -- the child (c), so one behaviour serves any number of children.
 --
 -- The snapshot (w) and intent formats are described in COA/domain/Child.lua.
@@ -27,6 +27,7 @@ require "COA/domain/Geo"
 require "COA/domain/Mood"
 require "COA/domain/Lines"
 require "COA/domain/bt/BT"
+require "COA/domain/behaviors/Care"
 local Geo = COA.Domain.Geo
 local Mood = COA.Domain.Mood
 local Lines = COA.Domain.Lines
@@ -35,6 +36,7 @@ local BT = COA.Domain.BT
 COA.Domain.Behaviors = COA.Domain.Behaviors or {}
 
 local Base = { name = "basic" }
+for k, v in pairs(COA.Domain.Behaviors.Care) do Base[k] = v end -- first aid
 
 Base.config = {
   followStart = 3,     -- tiles: start walking after the player beyond this
@@ -56,6 +58,12 @@ Base.config = {
   eatPortion = 1,           -- ...this much of the food (1: all of it)...
   drinkPortion = 0.5,       -- ...this much of the container...
   consumeCooldownMs = 60000,-- ...at most this often, each
+  -- First aid (COA/domain/behaviors/Care)
+  treatTiles = 2.2,         -- he bandages the player from this close...
+  treatReachTiles = 3.5,    -- ...goes on while they stay within this...
+  treatTries = 3,           -- ...at most this many times, when it is cut short (the player left)...
+  treatSettleMs = 1500,     -- ...which he knows this long after his hands stopped...
+  treatGiveUpMs = 30000,    -- ...and gives up when he is not there by then
   -- Events that wake the mind (COA/domain/Wakeups)
   manyZombies = 10,         -- more zombies than this...
   manyZombiesRange = 20,    -- ...within this many tiles of him...
@@ -65,6 +73,62 @@ Base.config = {
   absenceTiles = 40,        -- the player farther than this...
   absenceHours = 2,         -- ...for this many game hours is a long time away...
   backTiles = 10,           -- ...until they are this close again
+  -- The player clears zombies out (COA/domain/Clearing)
+  clearingKills = 3,        -- this many killed...
+  clearingGapMs = 60000,    -- ...with no longer than this between two, is one time
+  clearingUsedTo = 4,       -- from this many times on, he is used to it
+  -- His alert as a tone (Base:tone): calm below toneUneasy, then...
+  toneUneasy = 15,
+  toneScared = 50,
+  tonePanicked = 80,
+  -- What he notices, and when he remarks on it (COA/domain/Senses)
+  noticeTiles = 10,         -- he sees how the player looks from this close
+  weaponMinDamage = 0.6,    -- a weapon does this much (a pen: 0.1, a knife: 0.6 and up, an axe: 1.5)
+  weaponFamiliarMs = 1800000, -- a weapon is news again when he has not seen it this long
+  bloodMin = 0.15,          -- blood on the player (0..1, over the whole body) that he notices...
+  bloodStep = 0.15,         -- ...and this much more is news again...
+  bloodLots = 0.5,          -- ...from this on, it is a lot
+  drunkTipsy = 30,          -- the player's intoxication (0..100) that shows (the game's "Inebriated")...
+  drunkVery = 50,           -- ...and that he calls drunk ("Plastered")
+  thunderMemoryMs = 20000,  -- a clap of thunder is worth a remark this long
+  coldBelow = 3,            -- degrees C where he is: cold
+  weatherAgainHours = 6,    -- thunder, rain or cold is news again after this many game hours without
+  tiredFromHour = 22,       -- still up from this hour of the day...
+  tiredToHour = 5,          -- ...to this one, he is tired
+  needAgainHours = 4,       -- hungry, thirsty or tired still: said again after this many game hours
+  musingEveryHours = 3,     -- a thought of his own crosses his mind this often (game hours)
+  -- What raises his alert, where the template's MOOD_RULES have it (COA/domain/Mood)
+  thunderAlert = 6,         -- a clap of thunder: this much...
+  thunderAlertMax = 45,     -- ...up to this
+  bodyAlert = 6,            -- a dead body he had not seen before: this much...
+  bodyAlertMax = 45,        -- ...up to this...
+  bodyAlertHold = 20,       -- ...and with one in sight he does not calm down below this
+  reactions = {
+    treated_player = { quietMs = 0, cooldownMs = 0, keepMs = 60000, -- you asked: he answers
+                       chance = { calm = 1, uneasy = 1, scared = 1, panicked = 1 } },
+    was_treated = { quietMs = 3000, cooldownMs = 90000, keepMs = 300000,
+                    chance = { calm = 1, uneasy = 1, scared = 0.6 } },
+    player_wounded = { quietMs = 2000, cooldownMs = 90000, keepMs = 300000,
+                       chance = { calm = 1, uneasy = 1, scared = 0.6 } },
+    player_bloody = { quietMs = 3000, cooldownMs = 90000, keepMs = 300000,
+                      chance = { calm = 0.9, uneasy = 0.8, scared = 0.3 } },
+    player_drunk = { quietMs = 3000, cooldownMs = 90000, keepMs = 300000,
+                     chance = { calm = 0.9, uneasy = 0.7 } },
+    own_needs = { quietMs = 5000, cooldownMs = 90000, keepMs = 600000,
+                  chance = { calm = 1, uneasy = 0.8 } },
+    bodies_near = { quietMs = 2000, cooldownMs = 90000, keepMs = 120000,
+                    chance = { calm = 0.8, uneasy = 0.8, scared = 0.4 } },
+    weather = { minor = true, quietMs = 1500, cooldownMs = 90000, keepMs = 60000,
+                chance = { calm = 0.5, uneasy = 0.6, scared = 0.3 } },
+    musing = { minor = true, quietMs = 5000, cooldownMs = 90000, keepMs = 600000,
+               chance = { calm = 0.7 } },
+    belongings = { quietMs = 3000, cooldownMs = 0, keepMs = 300000,
+                   chance = { calm = 1, uneasy = 1 } },
+    player_armed = { minor = true, quietMs = 2000, cooldownMs = 90000, keepMs = 60000,
+                     chance = { calm = 0.6, uneasy = 0.8, scared = 0.3 } },
+    player_outfit = { minor = true, quietMs = 4000, cooldownMs = 90000, keepMs = 60000,
+                      chance = { calm = 0.7, uneasy = 0.3 } },
+  },
 }
 
 -- What he says, by moment: a line or a list to pick from (COA/domain/Lines).
@@ -78,13 +142,73 @@ Base.LINES = {
   zombiesMany = { "There's so many of them...", "That's a lot of zombies." },
   playerHurt = { "Are you okay?!", "You're bleeding!" },
   childHurt = { "Ow! It hurts!", "Ow..." },
+  playerBitten = { "Is that... a bite?", "Did one of them bite you?!" },
   playerBack = { "You came back!", "You were gone so long." },
   fightOver = { "Is it over?", "Are they gone?" }, -- safe again after zombies
+  fightOver_first = { "Did you... kill them all?", "Whoa. You got them." }, -- ...the player cleared them out
+  fightOver_again = { "You're clearing them out again?", "Again? Did you get them all?" },
+  fightOver_used_to_it = { "Clearing them out again. Okay.", "Oh, you're at it again. How many this time?" },
   noFood = { "I don't have anything to eat.", "There's nothing to eat." },
   noDrink = { "I don't have anything to drink.", "I've got nothing to drink." },
   rotten = { "Ew, it's gone bad.", "I'm not eating that, it's rotten." },
   caught = { "I wasn't doing anything!", "Uh... it's not what it looks like.", "Just five more minutes?" },
+  -- What he notices, by tone, when no mind answers (COA/domain/Senses)
+  playerArmed_calm = { "Whoa. Where'd you get that?", "Do you know how to use that?", "{weapon}. Cool." },
+  playerArmed_uneasy = { "Are we going to need that?", "Is something out there?" },
+  playerArmed_scared = { "Stay close to me, okay?", "Please don't miss." },
+  playerOutfit_calm = { "You look different.", "Did you change?", "That looks kind of funny on you." },
+  playerOutfit_uneasy = { "Oh. It's just you.", "I almost didn't recognize you." },
+  wasTreated_calm = { "Thanks.", "That feels better.", "Ow. Thanks." },
+  wasTreated_uneasy = { "Thanks. Can we go now?", "It still hurts a little." },
+  wasTreated_scared = { "Am I going to be okay?", "It hurts..." },
+  playerWounded_calm = { "You're bleeding.", "Does it hurt?", "You should put something on that." },
+  playerWounded_uneasy = { "You're bleeding...", "That looks bad." },
+  playerWounded_scared = { "You're bleeding!", "Please don't die." },
+  playerBloody_calm = { "Is that your blood?", "You've got blood on you.", "Eww. You need to wash." },
+  playerBloody_uneasy = { "Is that... yours?", "There's blood on you." },
+  playerBloody_scared = { "There's so much blood...", "Whose blood is that?" },
+  playerDrunk_tipsy_calm = { "You smell funny.", "Have you been drinking?" },
+  playerDrunk_tipsy_uneasy = { "Don't drink that stuff now.", "Are you okay to walk?" },
+  playerDrunk_drunk_calm = { "You're drunk.", "Why are you talking like that?" },
+  playerDrunk_drunk_uneasy = { "Stop drinking. Please.", "I don't like it when you're like this." },
+  ownNeeds_thirsty_calm = { "I'm thirsty.", "Is there anything to drink?" },
+  ownNeeds_thirsty_uneasy = { "I'm really thirsty.", "My mouth's all dry." },
+  ownNeeds_hungry_calm = { "I'm hungry.", "Is there anything to eat?" },
+  ownNeeds_hungry_uneasy = { "My tummy hurts. I'm hungry.", "When do we eat?" },
+  ownNeeds_tired_calm = { "I'm tired.", "Can we sleep soon?" },
+  ownNeeds_tired_uneasy = { "Can we stop somewhere? I'm tired.", "It's so late..." },
+  bodiesNear_calm = { "Is he... dead?", "Eww. A dead one." },
+  bodiesNear_uneasy = { "Can we go? I don't like it here.", "Don't make me look." },
+  bodiesNear_scared = { "I don't want to be here.", "Are they really dead?" },
+  weather_thunder_calm = { "I don't like thunder.", "Did you hear that?" },
+  weather_thunder_uneasy = { "That was close...", "I hate thunder." },
+  weather_thunder_scared = { "Make it stop!", "Can we go inside? Please?" },
+  weather_rain_calm = { "It's raining.", "We're going to get wet." },
+  weather_rain_uneasy = { "I can't hear anything with this rain.", "Great. Rain." },
+  weather_rain_scared = { "I can't hear them in the rain...", "Let's get inside." },
+  weather_cold_calm = { "I'm cold.", "Brrr." },
+  weather_cold_uneasy = { "It's freezing out here.", "Can we go somewhere warm?" },
+  weather_cold_scared = { "I'm c-cold...", "I'm shivering." },
+  musing_world_calm = { "Do you think they know they're dead?", "Why did it have to happen here?" },
+  musing_before_calm = { "I miss pizza.", "I never thought I'd miss school." },
+  musing_player_calm = { "What did you want to be when you were little?", "Were you ever scared of the dark?" },
+  musing_future_calm = { "When it's over, I want a dog.", "Do you think other kids are out there?" },
+  musing_here_calm = { "I wonder who used to live around here.", "It's so quiet without cars." },
+  musing_silly_calm = { "Zombies would be terrible at hide and seek.", "If I had a tank, I'd drive it to the beach." },
 }
+
+-- How treating the player went: the same words in every tone.
+for outcome, said in pairs({
+  done = { "There. All done.", "Is it better now?", "I did it! Don't move it too much." },
+  no_wound = { "Where does it hurt?", "I don't see anything to bandage." },
+  no_bandage = { "We don't have any bandages.", "I need something to bandage it with." },
+  scared = { "I can't! Not now!", "My hands are shaking..." },
+  gave_up = { "You have to hold still!", "I can't do it like this." },
+}) do
+  for _, tone in ipairs({ "calm", "uneasy", "scared", "panicked" }) do
+    Base.LINES["treatedPlayer_" .. outcome .. "_" .. tone] = said
+  end
+end
 
 -- A new behaviour based on this one: spec = { name, config, LINES, ... }.
 -- Its config and LINES add to (and override) this one's.
@@ -115,6 +239,7 @@ function Base:onOrder(c, o)
   c.progress = nil
   c.climbing = nil      -- the window he is climbing through after the player
   c.avoidedWindow = nil -- the window climb he decided against
+  if o.kind ~= "follow" and o.kind ~= "stay" then c.treating = nil end -- he is to go elsewhere
 end
 
 -- How panicked he is, for decisions: his own alert or the game's panic,
@@ -127,15 +252,24 @@ function Base:isPanicked(c, w)
   return self:panic(c, w) >= c.cfg.panicThreshold
 end
 
+-- His alert as a tone of voice, for what he remarks on (COA/domain/Senses):
+-- "calm" | "uneasy" | "scared" | "panicked"; nil: busy, no remarks now.
+function Base:tone(c, w)
+  local alert, cfg = self:panic(c, w), c.cfg
+  if alert >= cfg.tonePanicked then return "panicked" end
+  if alert >= cfg.toneScared then return "scared" end
+  return alert >= cfg.toneUneasy and "uneasy" or "calm"
+end
+
 -- Before the tree each tick, after the mood: react to what just happened
 -- (e.g. injuries). The basic child does not.
 function Base:beforeTree(c, w) end
 
 -- Which mood rules apply. The basic child: none rise his alert (it only decays).
-Base.MOOD_RULES = { sightings = false, damage = false, hardship = false }
+Base.MOOD_RULES = { sightings = false, damage = false, hardship = false, thunder = false, bodies = false }
 
 function Base:updateMood(c, w)
-  Mood.update(c.moodData, w, self.MOOD_RULES)
+  Mood.update(c.moodData, w, self.MOOD_RULES, c.cfg)
 end
 
 -- The orders a behaviour handles, each by the method of the same name.
@@ -153,9 +287,9 @@ function Base:tree()
   return t
 end
 
--- The basic child has no reflexes: just his orders.
+-- The basic child has no reflexes: just first aid and his orders.
 function Base:buildTree()
-  return BT.priority(self.name, { self:ordersNode() })
+  return BT.priority(self.name, { self:careNode(), self:ordersNode() })
 end
 
 -- One action per kind of orders, switched on the child's current orders.

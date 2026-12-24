@@ -27,9 +27,22 @@ these values, so tuning them does not break the tests.)
 | `eatAtHunger` / `drinkAtThirst` | 0.25 / 0.2 | The game's hunger and thirst (0 is full) at which he eats or drinks. |
 | `eatPortion` / `drinkPortion` | 1 / 0.5 | How much of the food / of the container. |
 | `consumeCooldownMs` | 60000 | Eats (and drinks) at most this often. |
+| `treatTiles` / `treatReachTiles` / `treatTries` / `treatGiveUpMs` / `treatSettleMs` | 2.2 / 3.5 / 3 / 30000 / 1500 | He bandages you from this close; goes on while you stay within this; tries this often when cut short; gives up when not there by then; how long after his hands stop he takes it as cut short. |
 | `manyZombies` / `manyZombiesRange` / `manyZombiesRearm` | 10 / 20 / 5 | "Many zombies": more than this many within this many tiles; again once down to this. |
 | `hurtMinDrop` / `hurtCooldownMs` | 5 / 60000 | Health lost that counts as hurt; told at most this often. |
 | `absenceTiles` / `absenceHours` / `backTiles` | 40 / 2 / 10 | "You came back": farther than this, this long (game hours), then this close. |
+| `toneUneasy` / `toneScared` / `tonePanicked` | 15 / 50 / 80 | From this alert on, his remarks have that tone (calm below). |
+| `noticeTiles` | 10 | He sees what you wear and hold from this close. |
+| `weaponMinDamage` / `weaponFamiliarMs` | 0.6 / 1800000 | A weapon does this much damage; it is news again when not seen this long. |
+| `bloodMin` / `bloodStep` / `bloodLots` | 0.15 / 0.15 / 0.5 | Blood on you (0 to 1, over the whole body) that he notices; news again with this much more; "a lot". The debug panel shows it. |
+| `drunkTipsy` / `drunkVery` | 30 / 50 | Your intoxication (0 to 100) that he calls tipsy, and drunk. |
+| `thunderMemoryMs` / `coldBelow` / `weatherAgainHours` | 20000 / 3 / 6 | A clap is worth a remark this long; cold below this (°C); news again after this many game hours without. |
+| `tiredFromHour` / `tiredToHour` / `needAgainHours` | 22 / 5 / 4 | Up between these hours, he is tired; says a need again after this many game hours. |
+| `clearingKills` / `clearingGapMs` / `clearingUsedTo` | 3 / 60000 / 4 | You clear zombies out: this many kills, with no longer than this between two. From this many times on he is used to it. |
+| `musingEveryHours` | 3 | A thought of his own crosses his mind this often (game hours). |
+| `thunderAlert` / `thunderAlertMax` | 6 / 45 | Each clap raises his alert by this, up to this (cautious_smart). |
+| `bodyAlert` / `bodyAlertMax` / `bodyAlertHold` | 6 / 45 / 20 | Each new body does too; with one in sight he stays at least this alert, if he was. |
+| `reactions` | see [what wakes him](what-wakes-him.md) | For each thing he notices: `quietMs` (settled this long), `cooldownMs` (this long after his last remark), `keepMs` (worth saying this long), `minor` (small talk: after the rest) and `chance` by tone (none: he waits to be calmer). |
 
 ## cautious_smart (CautiousSmart.lua)
 

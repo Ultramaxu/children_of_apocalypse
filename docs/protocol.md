@@ -51,7 +51,7 @@ and read their diff.
 | type | data |
 |---|---|
 | `hello` | `{ game_session, child, context }`: the game started (child: see heartbeat; context: `{ save_id, world_hours, player_name, player_first_name, town, child_sex }`: which save and how old it is in game hours, and what the persona template needs) |
-| `heartbeat` | every 10 s: `{ present, template, orders, pos, alert, hope, time, world_hours, places, health, food, water, outside, zombies_near, player_distance }` (or `{ present = false }`); `world_hours` stamps his memories, the model doesn't see it; `places`: `{ home = { name, distance, direction }?, avoid = [ { name, radius, distance, direction } ], known = [ { id, what, rooms?, x, y, z, distance, direction? } ] }`, distances and directions from the player; `known` ids: `here`, `building:<id>`, `note:<n>`; `carrying`: `{ wearing, food, drink, other = { name, ... }, bag = name? }` (what the child has on them; the same things counted, "Nails x20", rotten food marked, at most 12 names a list); `willingness`: how ready he is to go along with what he is told, 0..100 (his obedience; cautious_smart only); home life: `home_activity` (roam, window, sit, read, tv, idle, sleep, hide), `house_rules` (`[ { id, text } ]`), `secrets` (`[ { rule, activity, at } ]`: rules he broke unseen) |
+| `heartbeat` | every 10 s: `{ present, template, orders, pos, alert, hope, time, world_hours, places, health, food, water, outside, zombies_near, player_distance }` (or `{ present = false }`); `world_hours` stamps his memories, the model doesn't see it; `places`: `{ home = { name, distance, direction }?, avoid = [ { name, radius, distance, direction } ], known = [ { id, what, rooms?, x, y, z, distance, direction? } ] }`, distances and directions from the player; `known` ids: `here`, `building:<id>`, `note:<n>`; `player_look`: `{ wearing = { name, ... }, holding = name? }` (the player as he last saw them: clothes, never underwear, and the weapon in hand); `carrying`: `{ wearing, food, drink, other = { name, ... }, bag = name? }` (what the child has on them; the same things counted, "Nails x20", rotten food marked, at most 12 names a list); `first_aid`: `{ your_wounds, player_wounds? = { "Neck (bitten, bleeding)", ... }, your_bandages, player_bandages }` (the child's wounds, the player's that he sees, left out when they are out of sight, and how many clean bandages each has); `player_clearing`: `{ kills, times?, habit? = "first", "again" or "used_to_it" }` while the player is killing zombies and a minute after: how many, how many times he has seen them do it, how used to it he is; `willingness`: how ready he is to go along with what he is told, 0..100 (his obedience; cautious_smart only); home life: `home_activity` (roam, window, sit, read, tv, idle, sleep, hide), `house_rules` (`[ { id, text } ]`), `secrets` (`[ { rule, activity, at } ]`: rules he broke unseen) |
 | `ping` | from the debug panel's "Ping mind" |
 | `player_said` | `{ text, state }`: the player talked to him (the talk box); `state` as in heartbeat |
 | `child_spawned` | `{ child_sex }`: `boy` or `girl`, a son or a daughter. Not the child the memories are of: those are kept aside and the new child starts afresh |
@@ -61,12 +61,34 @@ and read their diff.
 | `zombies_many` | `{ count }`: more than 10 zombies within 20 tiles of him (again only once down to 5) |
 | `player_hurt` | `{}`: the player lost 5+ health (at most once a minute) |
 | `child_hurt` | `{ by? }`: he lost 5+ health (`by`: `"zombie"` or `"other"`; at most once a minute) |
+| `player_bitten` | `{ where = { name, ... } }`: he sees a bite on the player that he did not know of, by body part: not under a bandage or whole clothes |
 | `player_back` | `{ hours }`: the player came back within 10 tiles after 2+ game hours farther than 40 |
-| `belongings` | `{ given?, taken?, put_on?, took_off? = { name, ... } }`: what the player gave the child, took, put on them or took off them (the inventory window, right-click, or any vanilla transfer). One event for several changes: sent 3 s after the last, and nothing for what was undone. Never underwear. Only while a mind is online: there is no line of the child's own for it, so with no mind, or the budget spent, nothing is said |
-| `encounter_over` | `{ seconds, zombies }`: safe again after zombies (a fight or a flee): how long, how many around him at most. The mind may say something, or not; like the wakeups, only while a mind is online, else he may say a line |
+| `belongings` | `{ given?, taken?, put_on?, took_off? = { name, ... }, tone }`: what the player gave the child, took, put on them or took off them (the inventory window, right-click, or any vanilla transfer). One event for several changes: sent 3 s after the last (scared, he waits to be calmer, at most 5 minutes), and nothing for what was undone. Never underwear. Only while a mind is online: there is no line of the child's own for it, so with no mind, or the budget spent, nothing is said |
+| `player_armed` | `{ weapon, kind = "gun" or "melee", tone }`: he sees a weapon in the player's hands that he does not know, or has not seen for 30 minutes |
+| `player_outfit` | `{ put_on?, took_off? = { name, ... }, tone }`: he sees the player dressed otherwise: clothes put on; a hat, a mask or a bag taken off. Never underwear, nor the player undressing |
+| `treated_player` | `{ outcome, where?, tone }`: how treating the player went (`treat_player`, or the player asked): `done`, `no_wound` (none he sees, or not that one), `no_bandage`, `scared`, `gave_up` (the player moved, or he could not get there) |
+| `was_treated` | `{ where = { name, ... }, tone }`: the player bandaged these wounds of his |
+| `player_wounded` | `{ where = { name, ... }, tone }`: he sees the player bleed, by body part (not a bite, nor under a bandage or clothes) |
+| `player_bloody` | `{ amount = "some" or "lots", tone }`: blood on the player, theirs or not |
+| `player_drunk` | `{ level = "tipsy" or "drunk", tone }` |
+| `own_needs` | `{ need = "thirsty", "hungry" or "tired", tone }`: thirsty or hungry with nothing on him for it; tired: up late |
+| `bodies_near` | `{ count, tone }`: dead bodies he had not seen before; how many he sees |
+| `weather` | `{ what = "thunder", "rain" or "cold", tone }` |
+| `musing` | `{ about = "world", "before", "player", "future", "here" or "silly", tone }`: a thought of his own crosses his mind; the words are the mind's |
+| `encounter_over` | `{ seconds, zombies, kills?, times?, habit? }`: safe again after zombies (a fight or a flee): how long, how many around him at most, and, if the player was killing them, what `player_clearing` says (below 3 kills: only `kills`). The mind may say something, or not; like the wakeups, only while a mind is online, else he may say a line |
 | `broke_rule` | `{ id, rule, activity, caught = true }`: the player saw him break a house rule (`activity` `sleep`: up past bedtime). Like the wakeups: only while a mind is online, else he says a line |
 
-The last four wake the mind (`COA/domain/Wakeups.lua`; the numbers are his
+`belongings`, `own_needs`, `bodies_near`, `weather`, `musing`, `treated_player`, `was_treated` and the `player_...` ones
+with a `tone` are what he notices
+(`COA/domain/Senses.lua`). His alert decides whether he remarks on it at all,
+and the `tone`: `calm`, `uneasy`, `scared` or `panicked`, which the mind is
+told in words. With no mind online, or over its budget, he says his own line
+for that tone (`playerArmed_uneasy`, ...); `belongings` has none. Their calls
+are "remarks", with an hourly budget apart from the urgent events'. `minor =
+true` marks small talk (`player_armed`, `player_outfit`, `weather`, `musing`): it leaves
+the hour's last remark for the others.
+
+`zombies_many`, `player_hurt`, `child_hurt`, `player_bitten` and `player_back` wake the mind whatever his alert (`COA/domain/Wakeups.lua`; the numbers are his
 template's config). They are sent only while a mind is online; with none,
 he says a line of his own. The mind makes an LLM call for each, within its
 budget (`coa_sidecar/budget.py`); over it, it sends `say_line` instead.
@@ -90,9 +112,10 @@ budget (`coa_sidecar/budget.py`); over it, it sends `say_line` instead.
 |---|---|
 | `say` | `{ text }` |
 | `say_line` | `{ key, vars? }`: one of his own lines (his template's `LINES[key]`), `{placeholders}` filled from `vars` |
-| `mind_status` | `{ events_this_hour, events_per_game_hour, calls_today, calls_per_day, cost_today_usd, cost_session_usd }`: where the mind's LLM budget stands, for the debug panel (sent after each call) |
+| `mind_status` | `{ events_this_hour, events_per_game_hour, remarks_this_hour, remarks_per_game_hour, calls_today, calls_per_day, cost_today_usd, cost_session_usd }`: where the mind's LLM budget stands, for the debug panel (sent after each call; no `calls_per_day`: no cap) |
 | `follow`, `stay`, `hide` | `{}` |
 | `eat`, `drink` | `{}`: eat or drink some of what he carries now (with nothing, he says so) |
+| `treat_player` | `{ part? }`: go to the player and bandage that wound (a body part as in `first_aid`, or one the player told him of), else the worst he sees. How it went comes as `treated_player` |
 | `goto` | `{ x, y, z }` |
 | `set_name` | `{ name }`: his name (shown in the chat log, given to his body) |
 | `set_home` | `{ name, x, y, z }`: home is the building there (any floor), or that spot; a house mark on the player's map |

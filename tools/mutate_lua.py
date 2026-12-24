@@ -126,9 +126,9 @@ ERROR_LEVEL = re.compile(r"\berror\(")
 NAMED_VALUE = re.compile(r"^\s*[\w.\[\]\"]+\s*=\s*-?\d+(?:\.\d+)?\s*,?\s*(--.*)?$")
 
 
-# A template's settings (config = { ... }): tuned by hand, and the specs read
+# A template's settings (config = { ... }, Base.config = { ... }): tuned by hand, and the specs read
 # them from there, so their numbers are left alone (the code using them is not).
-CONFIG_START = re.compile(r"^\s*config\s*=\s*\{")
+CONFIG_START = re.compile(r"^\s*(?:\w+\.)?config\s*=\s*\{")
 
 
 def mutants_of(file: str, text: str) -> list[Mutant]:

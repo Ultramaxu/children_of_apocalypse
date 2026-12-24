@@ -10,6 +10,8 @@
 --   setSprinting.
 -- - Sitting is the EventSitOnGround event; getting up is forceGetUp.
 -- - Climbing through a window: vanilla's walkAdjWindowOrDoor + ISClimbThroughWindow.
+-- - Bandaging the player is vanilla's ISApplyBandage, with him as the doctor. It
+--   ends by itself when the player moves, and when he is made to walk.
 -- - Speech goes straight to his own chat element: Say() on an IsoPlayer is
 --   routed through the chat by player and showed over the real player.
 -- - Java (Npcs.java, NpcStore.java) draws the body and saves it.
@@ -458,6 +460,7 @@ function PZBody:apply(intent)
   -- animation, once tried on the NPC in the game.
   if intent.device then self:useDevice(intent.device) end
   if intent.consume then self:consume(intent.consume) end
+  if intent.treat then self:treat(intent.treat) end
   if intent.say then self:say(intent.say) end
 end
 
@@ -471,6 +474,41 @@ function PZBody:consume(c)
   if c.kind == "eat" then npc:Eat(item, c.portion) else npc:DrinkFluid(item, c.portion) end
   self.log(c.kind .. ": " .. tostring(item:getDisplayName()))
   if self.onConsumed then self.onConsumed() end
+end
+
+-- Bandage the player: t = { index, id, from, reach } (COA/domain/Child). To
+-- set (PZInventory): toHand(id, from), that item in his pockets, or nil when
+-- it is gone; handBack(id), back to the player.
+-- The game's own action stops as soon as the patient moves at all: his goes
+-- on while the player is within reach. Cut short, the player's bandage goes
+-- back to them.
+function PZBody:treat(t)
+  local npc, player = self.body, getPlayer()
+  ISTimedActionQueue.clear(npc) -- first: ending a bandaging may hand this one back
+  local item = self.toHand(t.id, t.from)
+  if not item then return end
+  local part = player:getBodyDamage():getBodyParts():get(t.index)
+  local action = ISApplyBandage:new(npc, player, item, part, true)
+  action.stopOnWalk, action.stopOnRun, action.stopOnAim = false, false, false -- Care stops him
+
+  local function problem()
+    if not npc:getInventory():contains(item) then return "the bandage is gone" end
+    if npc:DistTo(player) > t.reach or math.floor(npc:getZ()) ~= math.floor(player:getZ()) then
+      return "the player is out of reach"
+    end
+    return nil
+  end
+  function action.isValid() return problem() == nil end
+  for _, ending in ipairs({ "stop", "forceCancel" }) do -- under way, or not begun yet
+    action[ending] = function(a)
+      self.log("bandaging cut short: " .. (problem() or "interrupted"))
+      ISApplyBandage[ending](a)
+      if t.from == "yours" then self.handBack(t.id) end
+    end
+  end
+
+  ISTimedActionQueue.add(action)
+  self.log("bandaging the player with " .. tostring(item:getDisplayName()))
 end
 
 -- Turn a TV on or off (it plays only with power). Untested in the game.

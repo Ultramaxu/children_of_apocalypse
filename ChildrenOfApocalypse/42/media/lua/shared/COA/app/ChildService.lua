@@ -17,13 +17,20 @@
 --   events: emit(type, data)  (optional) what happens to him, for the mind:
 --           child_spawned { child_sex }, child_despawned, child_died, orders_changed,
 --           entered_avoid_area { name }, and the wakeups (COA/domain/Wakeups:
---           zombies_many, player_hurt, child_hurt, player_back; sent only
+--           zombies_many, player_hurt, child_hurt, player_bitten, player_back; sent only
 --           while a mind is online), broke_rule { id, rule, activity, caught }
 --           (seen breaking a house rule; with no mind online he says a line),
---           belongings { given?, taken?, put_on?, took_off? } (what the
---           player gave him, took, put on him or took off him; COA/domain/Belongings),
---           encounter_over { seconds, zombies } (safe again after zombies; with
---           no mind online he may remark on it himself)
+--           what he notices, when his alert lets him remark on it, each with
+--           the tone (COA/domain/Senses), and minor if it is small talk:
+--           treated_player { outcome, where? }, was_treated { where },
+--           player_wounded { where }, player_bloody { amount }, player_drunk { level },
+--           own_needs { need }, bodies_near { count }, weather { what }, musing { about },
+--           player_armed { weapon, kind }, player_outfit { put_on?, took_off? }
+--           (with no mind online he says a line), belongings { given?, taken?, put_on?, took_off? }
+--           (what the player gave him, took, put on him or took off him),
+--           encounter_over { seconds, zombies, kills?, times?, habit? } (safe
+--           again after zombies, and what the player did of it, COA/domain/Clearing;
+--           with no mind online he may remark on it himself)
 --   mind:  online() -> bool  (optional) is a mind there to react? If not, he
 --          reacts with a line of his own
 --   log:   function(message)
@@ -34,14 +41,18 @@ require "COA/domain/Places"
 require "COA/domain/Wakeups"
 require "COA/domain/HouseRules"
 require "COA/domain/ChildBody"
-require "COA/domain/Belongings"
+require "COA/domain/Senses"
+require "COA/domain/Sight"
+require "COA/domain/FirstAid"
 local Child = COA.Domain.Child -- by global: PZ's require may not return the module
 local Lines = COA.Domain.Lines
 local ChildBody = COA.Domain.ChildBody
 local Places = COA.Domain.Places
 local Wakeups = COA.Domain.Wakeups
 local HouseRules = COA.Domain.HouseRules
-local Belongings = COA.Domain.Belongings
+local Senses = COA.Domain.Senses
+local Sight = COA.Domain.Sight
+local FirstAid = COA.Domain.FirstAid
 
 COA.App = COA.App or {}
 
@@ -75,8 +86,8 @@ end
 function ChildService:startAfresh()
   self.insideAreas = nil  -- the areas to avoid he is in (names, lower case); nil: not looked yet
   self.wakeups = Wakeups.new()
-  self.belongingsNews = Belongings.newNews()
-  self.belongingsAt = nil -- when they last changed (the tick after); nil: just now
+  self.senses = Senses.new()
+  self.lastSnap = nil     -- the latest world snapshot
   self.secretList = {}    -- rules he broke unseen (this game session), for the mind
 end
 
@@ -156,23 +167,55 @@ function ChildService:eatNow(kind, id)
   if self.body:exists() then self.child:eatNow(kind, id) end
 end
 
--- The player changed what he has on him: what = "given" | "taken" | "put_on" |
--- "took_off", item = { id, name }. Told once they are done (tellBelongings).
-function ChildService:belongingsChanged(what, item)
-  Belongings.note(self.belongingsNews, what, item)
-  self.belongingsAt = nil
+-- Bandage a wound of the player's (Child:treatPlayer): the mind chose to, or
+-- the player asked.
+function ChildService:treatPlayer(opts)
+  if self.body:exists() then self.child:treatPlayer(opts) end
 end
 
--- What the player gave him, took and so on, once nothing changed for a
--- while: the mind hears of it, and may say something. With none online,
--- nothing is said.
-function ChildService:tellBelongings(now)
-  if #self.belongingsNews == 0 then return end
-  self.belongingsAt = self.belongingsAt or now
-  if now - self.belongingsAt < Belongings.config.quietMs then return end
-  local event = Belongings.eventOf(self.belongingsNews)
-  self.belongingsNews = Belongings.newNews()
-  if event and self.mind.online() then self.events:emit("belongings", event) end
+-- The player said something to him.
+function ChildService:playerTalked()
+  if self.lastSnap then Senses.talked(self.senses, self.lastSnap.now) end
+end
+
+-- Wounds and bandages, for the mind (FirstAid.forMind); nil before his first tick.
+function ChildService:firstAid()
+  local snap = self.lastSnap
+  if not snap then return nil end
+  local sees = Sight.seesPlayer(snap, self.child.cfg)
+  return FirstAid.forMind(snap.child.wounds or {}, sees and (snap.player.wounds or {}) or nil, snap.firstAid)
+end
+
+-- The player clearing zombies out, for the mind (Child:playerClearing), or nil.
+function ChildService:playerClearing()
+  return self.lastSnap and self.child:playerClearing(self.lastSnap.now) or nil
+end
+
+-- The player changed what he has on him: what = "given" | "taken" | "put_on" |
+-- "took_off", item = { id, name }. Told once they are done (checkSenses).
+function ChildService:belongingsChanged(what, item)
+  Senses.belongingsChanged(self.senses, what, item)
+end
+
+-- How the player looked when he last saw them, for the mind, or nil (Senses.playerLook).
+function ChildService:playerLook()
+  return Senses.playerLook(self.senses)
+end
+
+-- Has he noticed something that, as alert as he is, he remarks on? Tell the
+-- mind, or, with none online, say a line, if he has one for it.
+function ChildService:checkSenses(snap)
+  local remark = Senses.check(self.senses, snap, self.child)
+  if not remark then return end
+  if self.mind.online() then
+    remark.data.minor = remark.minor
+    self.events:emit(remark.type, remark.data)
+  elseif remark.line then
+    self:sayLine(remark.line, remark.data)
+  else
+    return
+  end
+  Senses.spoke(self.senses, snap.now, remark.minor)
 end
 
 -- His obedience (0..1), or nil (Child:obedience).
@@ -194,11 +237,14 @@ function ChildService:passNews(snap)
       else
         self:sayLine("caught")
       end
+    elseif n.type == "treated_player" then
+      Senses.treated(self.senses, n.data) -- he tells it next tick
     elseif n.type == "encounter_over" then
       if self.mind.online() then
-        self.events:emit("encounter_over", { seconds = n.data.seconds, zombies = n.data.zombies })
+        self.events:emit("encounter_over", { seconds = n.data.seconds, zombies = n.data.zombies,
+                                             kills = n.data.kills, times = n.data.times, habit = n.data.habit })
       elseif n.data.remark then
-        self:sayLine("fightOver")
+        self:sayLine(n.data.habit and "fightOver_" .. n.data.habit or "fightOver")
       end
     elseif n.type == "rule_secret" then
       table.insert(self.secretList, { rule = n.data.rule, activity = n.data.activity, hour = snap.hour })
@@ -231,6 +277,7 @@ function ChildService:checkWakeups(snap)
     else
       self:sayLine(Wakeups.LINES[e.type])
     end
+    Senses.spoke(self.senses, snap.now)
   end
 end
 
@@ -336,9 +383,10 @@ function ChildService:tick()
   snap.houseRules = self:houseRules()
   local home = snap.places.home
   snap.home = home and self.world.homeLayout and self.world:homeLayout(home) or nil
+  self.lastSnap = snap
   self:checkAreas(snap)
   self:checkWakeups(snap)
-  self:tellBelongings(snap.now)
+  self:checkSenses(snap)
   self.lastIntent = self.child:decide(snap)
   self:passNews(snap)
   self.body:apply(self.lastIntent)

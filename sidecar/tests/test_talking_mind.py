@@ -46,7 +46,7 @@ def test_the_request_has_the_persona_the_tools_and_what_was_said_with_the_state(
     assert "You are Theo, 9." in request.system
     assert [t.name for t in request.tools] == ["say", "follow", "stay_here", "hide", "remember",
                                               "set_home", "go_home", "avoid_area", "forget_area",
-                                              "set_house_rule", "eat", "drink", "drop_house_rule"]
+                                              "set_house_rule", "eat", "drink", "treat_player", "drop_house_rule"]
     assert "Are you ok?" in request.turns[-1].text
     assert '"alert": 12' in request.turns[-1].text, "the game state, as JSON"
 
@@ -224,6 +224,22 @@ def test_the_rules_say_he_need_not_answer():
 def test_eat_and_drink_tools_become_commands():
     llm = FakeLLM(([("eat", {}), ("drink", {})], "", "done"))
     assert mind(llm).handle(said("Eat something.")) == [Command("eat"), Command("drink")]
+
+
+def test_treating_the_player_names_the_wound_or_leaves_it_to_the_game():
+    llm = FakeLLM(([("treat_player", {"part": " Left Hand "}), ("treat_player", {}), ("treat_player", {"part": " "})], "", "done"))
+    assert mind(llm).handle(said("Help me with this.")) == [
+        Command("treat_player", {"part": "Left Hand"}), Command("treat_player"), Command("treat_player")]
+
+
+def test_the_rules_explain_first_aid():
+    from coa_sidecar.minds import RULES
+    assert "first_aid" in RULES and "treat_player" in RULES
+
+
+def test_the_rules_explain_the_player_clearing_zombies():
+    from coa_sidecar.minds import RULES
+    assert "player_clearing" in RULES
 
 
 def test_the_rules_explain_what_he_carries():

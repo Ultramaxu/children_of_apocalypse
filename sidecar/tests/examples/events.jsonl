@@ -12,16 +12,32 @@
 {"data":{},"id":12,"t":1000,"type":"player_hurt"}
 {"data":{"by":"zombie"},"id":13,"t":1000,"type":"child_hurt"}
 {"data":{"hours":2},"id":14,"t":1000,"type":"player_back"}
-{"data":{"given":["Apple"],"put_on":["Cap"],"taken":["Nails"],"took_off":["Gloves"]},"id":15,"t":1000,"type":"belongings"}
-{"data":{"activity":"tv","caught":true,"id":"r1","rule":"no TV"},"id":16,"t":1000,"type":"broke_rule"}
-{"data":{"seconds":12,"zombies":3},"id":17,"t":1000,"type":"encounter_over"}
-{"data":{"kind":"follow"},"id":18,"t":1000,"type":"orders_changed"}
-{"data":{"ok":true,"reply_to":1},"id":19,"t":1000,"type":"command_done"}
-{"data":{"error":"no house rule r9","ok":false,"reply_to":2},"id":20,"t":1000,"type":"command_done"}
-{"data":{"error":"unknown action: fly","reply_to":3},"id":21,"t":1000,"type":"command_failed"}
-{"data":{"error":"not a command: expected a key at 2"},"id":22,"t":1000,"type":"command_failed"}
-{"data":{"reason":"stale","reply_to":4},"id":23,"t":1000,"type":"command_dropped"}
-{"data":{},"id":24,"t":1000,"type":"child_died"}
-{"data":{"child_sex":"boy"},"id":25,"t":1000,"type":"child_spawned"}
-{"data":{"kind":"follow"},"id":26,"t":1000,"type":"orders_changed"}
-{"data":{},"id":27,"t":1000,"type":"child_despawned"}
+{"data":{"given":["Apple"],"put_on":["Cap"],"taken":["Nails"],"tone":"calm","took_off":["Gloves"]},"id":15,"t":1000,"type":"belongings"}
+{"data":{"kind":"melee","minor":true,"tone":"calm","weapon":"Axe"},"id":16,"t":1000,"type":"player_armed"}
+{"data":{"minor":true,"put_on":["Gas Mask"],"tone":"calm"},"id":17,"t":1000,"type":"player_outfit"}
+{"data":{"minor":true,"tone":"calm","took_off":["Gas Mask"]},"id":18,"t":1000,"type":"player_outfit"}
+{"data":{"where":["Neck"]},"id":19,"t":1000,"type":"player_bitten"}
+{"data":{"tone":"calm","where":["Left Hand"]},"id":20,"t":1000,"type":"player_wounded"}
+{"data":{"tone":"calm","where":["Head"]},"id":21,"t":1000,"type":"was_treated"}
+{"data":{"outcome":"no_bandage","tone":"calm","where":"Left Hand"},"id":22,"t":1000,"type":"treated_player"}
+{"data":{"amount":"lots","tone":"calm"},"id":23,"t":1000,"type":"player_bloody"}
+{"data":{"level":"drunk","tone":"calm"},"id":24,"t":1000,"type":"player_drunk"}
+{"data":{"need":"hungry","tone":"calm"},"id":25,"t":1000,"type":"own_needs"}
+{"data":{"count":1,"tone":"calm"},"id":26,"t":1000,"type":"bodies_near"}
+{"data":{"minor":true,"tone":"calm","what":"rain"},"id":27,"t":1000,"type":"weather"}
+{"data":{"about":"world","minor":true,"tone":"calm"},"id":28,"t":1000,"type":"musing"}
+{"data":{"alert":0,"carrying":{"bag":"School Bag","drink":{},"food":["Apple","Old Apple (rotten)"],"other":["Nails x2"],"wearing":["Red T-shirt"]},"first_aid":{"player_bandages":0,"player_wounds":["Left Hand (bleeding)","Neck (bitten, bleeding)"],"your_bandages":0,"your_wounds":["Head (bandaged)"]},"food":75,"health":97.5,"hope":50,"house_rules":[{"id":"r1","text":"no TV"}],"orders":{"kind":"goto","x":7,"y":8,"z":0},"outside":false,"places":{"avoid":[{"direction":"east","distance":86,"name":"the mall","radius":40}],"home":{"direction":"north-west","distance":18,"name":"the yellow house"},"known":[{"distance":0,"id":"here","what":"where you are (outside)","x":14,"y":20,"z":0},{"direction":"south-east","distance":25,"id":"note:1","what":"your map note \"food here\"","x":30,"y":40,"z":0}]},"player_distance":2,"player_look":{"holding":"Axe","wearing":{}},"pos":{"x":12.5,"y":20.25,"z":0},"present":true,"secrets":[{"activity":"tv","at":"22:30","rule":"no TV"}],"template":"cautious_smart","time":{"day":2,"hour":13,"minute":5},"water":75,"willingness":85,"world_hours":30.5,"zombies_near":0},"id":29,"t":1000,"type":"heartbeat"}
+{"data":{"activity":"tv","caught":true,"id":"r1","rule":"no TV"},"id":30,"t":1000,"type":"broke_rule"}
+{"data":{"seconds":12,"zombies":3},"id":31,"t":1000,"type":"encounter_over"}
+{"data":{"habit":"first","kills":3,"seconds":12,"times":1,"zombies":3},"id":32,"t":1000,"type":"encounter_over"}
+{"data":{"alert":6,"carrying":{"bag":"School Bag","drink":{},"food":["Apple","Old Apple (rotten)"],"other":["Nails x2"],"wearing":["Red T-shirt"]},"first_aid":{"player_bandages":0,"player_wounds":["Left Hand (bleeding)","Neck (bitten, bleeding)"],"your_bandages":0,"your_wounds":["Head (bandaged)"]},"food":75,"health":97.5,"hope":50,"house_rules":[{"id":"r1","text":"no TV"}],"orders":{"kind":"goto","x":7,"y":8,"z":0},"outside":false,"places":{"avoid":[{"direction":"east","distance":86,"name":"the mall","radius":40}],"home":{"direction":"north-west","distance":18,"name":"the yellow house"},"known":[{"distance":0,"id":"here","what":"where you are (outside)","x":14,"y":20,"z":0},{"direction":"south-east","distance":25,"id":"note:1","what":"your map note \"food here\"","x":30,"y":40,"z":0}]},"player_clearing":{"habit":"first","kills":3,"times":1},"player_distance":2,"player_look":{"holding":"Axe","wearing":{}},"pos":{"x":12.5,"y":20.25,"z":0},"present":true,"secrets":[{"activity":"tv","at":"22:30","rule":"no TV"}],"template":"cautious_smart","time":{"day":2,"hour":13,"minute":5},"water":75,"willingness":85,"world_hours":30.5,"zombies_near":0},"id":33,"t":1000,"type":"heartbeat"}
+{"data":{"kind":"follow"},"id":34,"t":1000,"type":"orders_changed"}
+{"data":{"ok":true,"reply_to":1},"id":35,"t":1000,"type":"command_done"}
+{"data":{"error":"no house rule r9","ok":false,"reply_to":2},"id":36,"t":1000,"type":"command_done"}
+{"data":{"error":"unknown action: fly","reply_to":3},"id":37,"t":1000,"type":"command_failed"}
+{"data":{"error":"not a command: expected a key at 2"},"id":38,"t":1000,"type":"command_failed"}
+{"data":{"reason":"stale","reply_to":4},"id":39,"t":1000,"type":"command_dropped"}
+{"data":{},"id":40,"t":1000,"type":"child_died"}
+{"data":{"child_sex":"boy"},"id":41,"t":1000,"type":"child_spawned"}
+{"data":{"kind":"follow"},"id":42,"t":1000,"type":"orders_changed"}
+{"data":{},"id":43,"t":1000,"type":"child_despawned"}

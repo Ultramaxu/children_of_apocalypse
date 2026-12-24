@@ -62,6 +62,54 @@
       "then": {"properties": {"data": {"$ref": "#/$defs/belongings"}}}
     },
     {
+      "if": {"properties": {"type": {"const": "player_bitten"}}},
+      "then": {"properties": {"data": {"$ref": "#/$defs/player_bitten"}}}
+    },
+    {
+      "if": {"properties": {"type": {"const": "treated_player"}}},
+      "then": {"properties": {"data": {"$ref": "#/$defs/treated_player"}}}
+    },
+    {
+      "if": {"properties": {"type": {"const": "was_treated"}}},
+      "then": {"properties": {"data": {"$ref": "#/$defs/was_treated"}}}
+    },
+    {
+      "if": {"properties": {"type": {"const": "player_wounded"}}},
+      "then": {"properties": {"data": {"$ref": "#/$defs/player_wounded"}}}
+    },
+    {
+      "if": {"properties": {"type": {"const": "player_bloody"}}},
+      "then": {"properties": {"data": {"$ref": "#/$defs/player_bloody"}}}
+    },
+    {
+      "if": {"properties": {"type": {"const": "player_drunk"}}},
+      "then": {"properties": {"data": {"$ref": "#/$defs/player_drunk"}}}
+    },
+    {
+      "if": {"properties": {"type": {"const": "own_needs"}}},
+      "then": {"properties": {"data": {"$ref": "#/$defs/own_needs"}}}
+    },
+    {
+      "if": {"properties": {"type": {"const": "bodies_near"}}},
+      "then": {"properties": {"data": {"$ref": "#/$defs/bodies_near"}}}
+    },
+    {
+      "if": {"properties": {"type": {"const": "weather"}}},
+      "then": {"properties": {"data": {"$ref": "#/$defs/weather"}}}
+    },
+    {
+      "if": {"properties": {"type": {"const": "musing"}}},
+      "then": {"properties": {"data": {"$ref": "#/$defs/musing"}}}
+    },
+    {
+      "if": {"properties": {"type": {"const": "player_armed"}}},
+      "then": {"properties": {"data": {"$ref": "#/$defs/player_armed"}}}
+    },
+    {
+      "if": {"properties": {"type": {"const": "player_outfit"}}},
+      "then": {"properties": {"data": {"$ref": "#/$defs/player_outfit"}}}
+    },
+    {
       "if": {"properties": {"type": {"const": "encounter_over"}}},
       "then": {"properties": {"data": {"$ref": "#/$defs/encounter_over"}}}
     },
@@ -127,6 +175,18 @@
         "world_hours": {"$ref": "#/$defs/measure"},
         "places": {"$ref": "#/$defs/places"},
         "carrying": {"$ref": "#/$defs/carrying"},
+        "player_look": {
+          "description": "The player as the child last saw them; left out before that.",
+          "type": "object",
+          "properties": {"wearing": {"$ref": "#/$defs/names"}, "holding": {"type": "string"}}
+        },
+        "first_aid": {"$ref": "#/$defs/first_aid"},
+        "player_clearing": {
+          "description": "The player is killing zombies, or was a moment ago; left out otherwise.",
+          "type": "object",
+          "required": ["kills"],
+          "properties": {"kills": {"type": "integer"}, "times": {"type": "integer"}, "habit": {"$ref": "#/$defs/habit"}}
+        },
         "home_activity": {"type": "string"},
         "willingness": {"$ref": "#/$defs/measure"},
         "house_rules": {
@@ -249,13 +309,113 @@
         "given": {"$ref": "#/$defs/names"},
         "taken": {"$ref": "#/$defs/names"},
         "put_on": {"$ref": "#/$defs/names"},
-        "took_off": {"$ref": "#/$defs/names"}
+        "took_off": {"$ref": "#/$defs/names"},
+        "tone": {"$ref": "#/$defs/tone"},
+        "minor": {"$ref": "#/$defs/minor"}
       }
+    },
+    "tone": {
+      "description": "How the child would say it, from their alert (COA/domain/Senses).",
+      "enum": ["calm", "uneasy", "scared", "panicked"]
+    },
+    "minor": {
+      "description": "Small talk: the mind keeps its last remark of the hour for what matters (reactions in the template's config).",
+      "type": "boolean"
+    },
+    "player_bitten": {
+      "type": "object",
+      "required": ["where"],
+      "properties": {"where": {"$ref": "#/$defs/names"}}
+    },
+    "first_aid": {
+      "description": "Wounds, as body parts and what is seen of them (Neck (bitten, bleeding)), and how many clean bandages each has. player_wounds: only those the child sees; left out when the player is out of sight.",
+      "type": "object",
+      "required": ["your_wounds", "your_bandages", "player_bandages"],
+      "properties": {
+        "your_wounds": {"$ref": "#/$defs/names"},
+        "player_wounds": {"$ref": "#/$defs/names"},
+        "your_bandages": {"type": "integer"},
+        "player_bandages": {"type": "integer"}
+      }
+    },
+    "treated_player": {
+      "type": "object",
+      "required": ["outcome"],
+      "properties": {
+        "outcome": {"enum": ["done", "no_wound", "no_bandage", "scared", "gave_up"]},
+        "where": {"type": "string"},
+        "tone": {"$ref": "#/$defs/tone"},
+        "minor": {"$ref": "#/$defs/minor"}
+      }
+    },
+    "was_treated": {
+      "type": "object",
+      "required": ["where"],
+      "properties": {"where": {"$ref": "#/$defs/names"}, "tone": {"$ref": "#/$defs/tone"}, "minor": {"$ref": "#/$defs/minor"}}
+    },
+    "player_wounded": {
+      "type": "object",
+      "required": ["where"],
+      "properties": {"where": {"$ref": "#/$defs/names"}, "tone": {"$ref": "#/$defs/tone"}, "minor": {"$ref": "#/$defs/minor"}}
+    },
+    "player_bloody": {
+      "type": "object",
+      "required": ["amount"],
+      "properties": {"amount": {"enum": ["some", "lots"]}, "tone": {"$ref": "#/$defs/tone"}, "minor": {"$ref": "#/$defs/minor"}}
+    },
+    "player_drunk": {
+      "type": "object",
+      "required": ["level"],
+      "properties": {"level": {"enum": ["tipsy", "drunk"]}, "tone": {"$ref": "#/$defs/tone"}, "minor": {"$ref": "#/$defs/minor"}}
+    },
+    "own_needs": {
+      "type": "object",
+      "required": ["need"],
+      "properties": {"need": {"enum": ["thirsty", "hungry", "tired"]}, "tone": {"$ref": "#/$defs/tone"}, "minor": {"$ref": "#/$defs/minor"}}
+    },
+    "bodies_near": {
+      "type": "object",
+      "required": ["count"],
+      "properties": {"count": {"type": "integer"}, "tone": {"$ref": "#/$defs/tone"}, "minor": {"$ref": "#/$defs/minor"}}
+    },
+    "weather": {
+      "type": "object",
+      "required": ["what"],
+      "properties": {"what": {"enum": ["thunder", "rain", "cold"]}, "tone": {"$ref": "#/$defs/tone"}, "minor": {"$ref": "#/$defs/minor"}}
+    },
+    "musing": {
+      "type": "object",
+      "required": ["about"],
+      "properties": {"about": {"enum": ["world", "before", "player", "future", "here", "silly"]}, "tone": {"$ref": "#/$defs/tone"}, "minor": {"$ref": "#/$defs/minor"}}
+    },
+    "player_armed": {
+      "type": "object",
+      "required": ["weapon", "kind"],
+      "properties": {"weapon": {"type": "string"}, "kind": {"enum": ["gun", "melee"]}, "tone": {"$ref": "#/$defs/tone"}, "minor": {"$ref": "#/$defs/minor"}}
+    },
+    "player_outfit": {
+      "type": "object",
+      "properties": {
+        "put_on": {"$ref": "#/$defs/names"},
+        "took_off": {"$ref": "#/$defs/names"},
+        "tone": {"$ref": "#/$defs/tone"},
+        "minor": {"$ref": "#/$defs/minor"}
+      }
+    },
+    "habit": {
+      "description": "How used he is to the player clearing zombies out.",
+      "enum": ["first", "again", "used_to_it"]
     },
     "encounter_over": {
       "type": "object",
       "required": ["seconds", "zombies"],
-      "properties": {"seconds": {"type": "number"}, "zombies": {"type": "integer"}}
+      "properties": {
+        "seconds": {"type": "number"},
+        "zombies": {"type": "integer"},
+        "kills": {"type": "integer"},
+        "times": {"type": "integer"},
+        "habit": {"$ref": "#/$defs/habit"}
+      }
     },
     "broke_rule": {
       "type": "object",

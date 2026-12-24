@@ -1,11 +1,11 @@
-"""Budget: a cap on the LLM calls he starts himself per in-game hour, and on all calls per real day."""
+"""Budget: caps on the LLM calls he starts himself per in-game hour (urgent events, remarks), and on all calls per real day."""
 import json
 
 import pytest
 
 from coa_sidecar.budget import Budget, FileBudgetStore, InMemoryBudgetStore, Limits
 
-LIMITS = Limits(events_per_game_hour=3, calls_per_day=10)
+LIMITS = Limits(events_per_game_hour=3, remarks_per_game_hour=2, calls_per_day=10)
 
 
 class Day:
@@ -22,10 +22,10 @@ def budget(limits=LIMITS, store=None, day=None):
     return Budget(limits, store=store or InMemoryBudgetStore(), today=day or Day())
 
 
-def spend_events(b, n, hours):
+def spend_events(b, n, hours, kind="event"):
     for _ in range(n):
-        assert b.allows("event", hours)
-        b.spend("event", hours, 0.01)
+        assert b.allows(kind, hours)
+        b.spend(kind, hours, 0.01)
 
 
 def test_events_he_starts_himself_are_capped_per_in_game_hour():
@@ -34,6 +34,35 @@ def test_events_he_starts_himself_are_capped_per_in_game_hour():
     assert not b.allows("event", 10.5), "the cap, within the hour"
     assert b.allows("talk", 10.5), "talking to the player is not an event"
     assert b.allows("event", 11.01), "an hour after the first"
+
+
+def test_remarks_have_a_cap_of_their_own_per_in_game_hour():
+    b = budget()
+    spend_events(b, LIMITS.remarks_per_game_hour, hours=10.0, kind="remark")
+    assert not b.allows("remark", 10.5), "the cap, within the hour"
+    assert b.allows("talk", 10.5)
+    assert b.allows("remark", 11.0), "an hour after"
+
+
+def test_remarks_never_use_up_the_urgent_events_nor_the_other_way_round():
+    b = budget()
+    spend_events(b, LIMITS.remarks_per_game_hour, hours=10.0, kind="remark")
+    spend_events(b, LIMITS.events_per_game_hour, hours=10.0)
+    assert not b.allows("event", 10.0)
+    b = budget()
+    spend_events(b, LIMITS.events_per_game_hour, hours=10.0)
+    spend_events(b, LIMITS.remarks_per_game_hour, hours=10.0, kind="remark")
+    assert not b.allows("remark", 10.0)
+
+
+@pytest.mark.parametrize("cap, small", [(0, 0), (1, 1), (2, 1), (5, 4)])
+def test_small_remarks_leave_the_hours_last_one_for_what_matters(cap, small):
+    b = budget(Limits(events_per_game_hour=3, remarks_per_game_hour=cap, calls_per_day=99))
+    for _ in range(small):
+        assert b.allows("remark", 10.0, minor=True)
+        b.spend("remark", 10.0, 0.0)
+    assert not b.allows("remark", 10.0, minor=True)
+    assert b.allows("remark", 10.0) == (small < cap)
 
 
 def test_all_calls_are_capped_per_real_day():
@@ -45,6 +74,7 @@ def test_all_calls_are_capped_per_real_day():
         b.spend(kind, float(i), 0.01)
     assert not b.allows("talk", 100.0)
     assert not b.allows("event", 100.0)
+    assert not b.allows("remark", 100.0)
     day.day = "2026-12-21"
     assert b.allows("talk", 100.0), "a new day"
 
@@ -63,14 +93,28 @@ def test_an_older_save_forgets_the_events_after_it():
     spend_events(b, LIMITS.events_per_game_hour, hours=10.0)
     assert not b.allows("event", 10.2)
     assert b.allows("event", 9.0), "those events never happened in this save"
+    spend_events(b, LIMITS.remarks_per_game_hour, hours=10.0, kind="remark")
+    assert b.allows("remark", 9.0), "nor those remarks"
 
 
 def test_status_for_the_debug_panel():
     b = budget()
     spend_events(b, 2, hours=5.0)
+    spend_events(b, 1, hours=5.0, kind="remark")
     b.spend("talk", 5.1, 0.25)
     assert b.status(5.2) == {"events_this_hour": 2, "events_per_game_hour": LIMITS.events_per_game_hour,
-                             "calls_today": 3, "calls_per_day": LIMITS.calls_per_day, "cost_today_usd": 0.27}
+                             "remarks_this_hour": 1, "remarks_per_game_hour": LIMITS.remarks_per_game_hour,
+                             "calls_today": 4, "calls_per_day": LIMITS.calls_per_day, "cost_today_usd": 0.28}
+
+
+def test_without_a_days_cap_every_call_counts_but_none_is_refused():
+    b = budget(Limits(calls_per_day=None))
+    for i in range(1000):
+        b.spend("talk", float(i), 0.0)
+    assert b.allows("talk", 2000.0)
+    status = b.status(2000.0)
+    assert status["calls_today"] == 1000
+    assert "calls_per_day" not in status, "left out: the game takes only a whole number there"
 
 
 def test_the_day_is_kept_across_sidecar_restarts(tmp_path):

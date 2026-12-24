@@ -8,15 +8,18 @@
 --   player_hurt  {}         the player lost cfg.hurtMinDrop health (of 100)
 --   child_hurt   { by? }    he did ("zombie" | "other": what hurt him last);
 --                           each at most every cfg.hurtCooldownMs
+--   player_bitten { where } he sees a bite on the player he did not know of
+--                           (COA/domain/Sight: not under a bandage or clothes);
+--                           where: the body parts' names
 --   player_back  { hours }  the player came back within cfg.backTiles of him,
 --                           after cfg.absenceHours (game hours) or more farther
 --                           than cfg.absenceTiles
 --
 -- The snapshot needs (beyond COA/domain/Child's): hours (the game's world
--- hours), player.health, child.health (0..100).
+-- hours), player.health, child.health (0..100), player.seen, player.wounds.
 
-COA = COA or {}
-COA.Domain = COA.Domain or {}
+require "COA/domain/Sight"
+local Sight = COA.Domain.Sight
 
 local Wakeups = {}
 
@@ -25,6 +28,7 @@ Wakeups.LINES = {
   zombies_many = "zombiesMany",
   player_hurt = "playerHurt",
   child_hurt = "childHurt",
+  player_bitten = "playerBitten",
   player_back = "playerBack",
 }
 
@@ -33,6 +37,7 @@ function Wakeups.new()
     crowded = false,                        -- zombies_many sent, not thinned out yet
     player = { mark = nil, nextAt = 0 },    -- mark: health the next loss counts from
     child = { mark = nil, nextAt = 0, by = nil },
+    bites = nil,                            -- by body part, those he has seen; nil: not looked yet
     awaySince = nil,                        -- game hours the player went far, or nil
   }
 end
@@ -62,6 +67,20 @@ local function hurt(h, health, now, cfg)
   return true
 end
 
+-- The bites he sees on the player, and had not before (at the first look: none).
+local function newBites(s, w, cfg)
+  local where, first = {}, not s.bites
+  if not Sight.seesPlayer(w, cfg) then return where end
+  s.bites = s.bites or {}
+  for _, wound in ipairs(w.player.wounds or {}) do
+    if wound.bitten and Sight.shows(wound) and not s.bites[wound.part] then
+      s.bites[wound.part] = true
+      if not first then where[#where + 1] = wound.part end
+    end
+  end
+  return where
+end
+
 -- What happened this tick, as events { type, data }, in a fixed order.
 function Wakeups.check(s, w, cfg)
   local out = {}
@@ -81,6 +100,9 @@ function Wakeups.check(s, w, cfg)
     add("child_hurt", { by = s.child.by })
     s.child.by = nil
   end
+
+  local bites = newBites(s, w, cfg)
+  if #bites > 0 then add("player_bitten", { where = bites }) end
 
   if w.hours ~= nil then
     local d2 = dist2(w.player, w.child)

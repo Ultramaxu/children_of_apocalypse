@@ -21,6 +21,7 @@ local HANDLERS = {
   hide = function() COA.Child.hide() end,
   eat = function() COA.Child.eatNow("eat") end,
   drink = function() COA.Child.eatNow("drink") end,
+  treat_player = function(a) COA.Child.treatPlayer(a.part) end,
   ["goto"] = function(a) COA.Child.goTo(a.x, a.y, a.z) end,
   set_name = function(a) COA.Child.setName(a.name) end,
   set_home = function(a) COA.Places.setHome(a.name, a.x, a.y, a.z) end,

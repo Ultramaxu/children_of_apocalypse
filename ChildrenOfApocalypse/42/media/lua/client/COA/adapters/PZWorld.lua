@@ -3,15 +3,30 @@
 -- understands (see COA/domain/Child.lua). The only place the domain's view of
 -- the world comes from. Add fields here as rules need them.
 
+require "COA/domain/Belongings"
+
 COA = COA or {}
 COA.Adapters = COA.Adapters or {}
+local Belongings = COA.Domain.Belongings
 
 local PZWorld = {}
 PZWorld.__index = PZWorld
 
 -- body: the PZBody adapter, to find the child's IsoPlayer.
 function PZWorld.new(body)
-  return setmetatable({ body = body, playerSquare = nil, lastWindow = nil }, PZWorld)
+  return setmetatable({ body = body, playerSquare = nil, lastWindow = nil, claps = 0, broken = {} }, PZWorld)
+end
+
+-- Something he can do without: read it, or, when the game will not have it
+-- (after an update), leave it at that value from then on. Said once: the game
+-- logs every error with its stack, and this runs all the time.
+function PZWorld:optional(what, without, read, ...)
+  if self.broken[what] then return without end
+  local ok, v = pcall(read, ...)
+  if ok then return v end
+  self.broken[what] = true
+  print("[COA-World] can't read " .. what .. ": " .. tostring(v))
+  return without
 end
 
 -- The window object between two neighbouring squares, if any.
@@ -155,6 +170,205 @@ end
 -- After he ate or drank, or was given or lost something: read his pantry again next tick.
 function PZWorld:pantryChanged()
   self.pantryAt = 0
+end
+
+-- How the player looks to him (COA/domain/Senses). Read at most every LOOK_MS.
+-- seen: a clear line between them (CanSee, as for zombies: whichever way he faces).
+local LOOK_MS = 500
+
+-- What someone wears, as COA/domain/Belongings' items (the few fields a look needs).
+local function wearingOf(chr)
+  local out, worn = {}, chr:getWornItems()
+  for i = 0, worn:size() - 1 do
+    local w = worn:get(i)
+    local item = w:getItem()
+    out[#out + 1] = { id = item:getID(), name = item:getDisplayName(), type = item:getFullType(),
+                      location = tostring(w:getLocation()) }
+  end
+  return out
+end
+
+-- The weapon in their hands, or nil: what the game counts as one (pens too).
+local function weaponOf(chr)
+  local item = chr:getPrimaryHandItem()
+  if not instanceof(item, "HandWeapon") then item = chr:getSecondaryHandItem() end
+  if not instanceof(item, "HandWeapon") then return nil end
+  return { name = item:getDisplayName(), gun = item:isRanged(), damage = item:getMaxDamage() }
+end
+
+-- The body parts whole clothes hide, by index. A hole (a bite makes one) shows
+-- the skin; the bandages and wounds the game draws as clothes do not count.
+local function coveredParts(chr)
+  local covered, worn = {}, chr:getWornItems()
+  for i = 0, worn:size() - 1 do
+    local item = worn:get(i):getItem()
+    if instanceof(item, "Clothing") and Belongings.slotOf(tostring(worn:get(i):getLocation())) then
+      local parts, visual = item:getCoveredParts(), item:getVisual()
+      for j = 0, parts:size() - 1 do
+        local part = parts:get(j)
+        if not visual or visual:getHole(part) == 0 then covered[part:index()] = true end
+      end
+    end
+  end
+  return covered
+end
+
+-- What a bandage is for (a fracture is not).
+local function isWound(part)
+  return part:bleeding() or part:bitten() or part:scratched() or part:isCut() or part:deepWounded() or part:isBurnt()
+end
+
+-- Their wounds (COA/domain/FirstAid). BodyPartType and BloodBodyPartType have
+-- the same parts at the same index.
+local function woundsOf(chr)
+  local out, parts = {}, chr:getBodyDamage():getBodyParts()
+  local covered -- only looked up for a wound
+  for i = 0, parts:size() - 1 do
+    local part = parts:get(i)
+    if isWound(part) then
+      covered = covered or coveredParts(chr)
+      out[#out + 1] = { part = BodyPartType.getDisplayName(part:getType()), index = part:getIndex(), bleeding = part:bleeding(), bitten = part:bitten(),
+                        bandaged = part:bandaged(), covered = covered[part:getIndex()] or false }
+    end
+  end
+  return out
+end
+
+-- The blood on them, 0..1: over all body parts, the bloodiest of skin and clothes.
+local function bloodOn(chr)
+  local skin, worn, total = chr:getHumanVisual(), chr:getWornItems(), 0
+  local n = BloodBodyPartType.MAX:index()
+  for i = 0, n - 1 do
+    local part = BloodBodyPartType.FromIndex(i)
+    local most = skin:getBlood(part)
+    for j = 0, worn:size() - 1 do most = math.max(most, worn:get(j):getItem():getBlood(part)) end
+    total = total + most
+  end
+  return total / n
+end
+
+local function drunkOf(chr) return chr:getStats():get(CharacterStat.INTOXICATION) end
+
+function PZWorld:lookAt(p, npc, now)
+  if not self.look or now >= self.lookAgainAt then
+    self.look = {
+      seen = npc:CanSee(p), wearing = wearingOf(p), weapon = weaponOf(p),
+      wounds = self:optional("the player's wounds", {}, woundsOf, p),
+      blood = self:optional("the blood on the player", 0, bloodOn, p),
+      drunk = self:optional("how drunk the player is", 0, drunkOf, p),
+    }
+    self.lookAgainAt = now + LOOK_MS
+  end
+  return self.look
+end
+
+-- First aid (COA/domain/FirstAid, COA/domain/behaviors/Care) ------------------
+
+function PZWorld:ownWounds(npc, now)
+  if not self.wounds or now >= self.woundsAgainAt then
+    self.wounds = self:optional("his wounds", {}, woundsOf, npc)
+    self.woundsAgainAt = now + LOOK_MS
+  end
+  return self.wounds
+end
+
+-- The clean bandages someone has on them, bags too. Not what they wear or
+-- hold, nor their favorites (the game never lets those go).
+local KIT_MS = 1000
+
+local function bandagesOf(chr)
+  local out = {}
+  local items = chr:getInventory():getAllEvalRecurse(function(item)
+    return item:getBandagePower() > 0 and not item:getType():find("Dirty", 1, true)
+      and not item:isFavorite() and not item:isEquipped()
+  end)
+  for i = 0, items:size() - 1 do
+    local item = items:get(i)
+    out[#out + 1] = { id = item:getID(), name = item:getDisplayName(), power = item:getBandagePower() }
+  end
+  return out
+end
+
+function PZWorld:firstAid(npc, p, now)
+  if not self.kit or now >= self.kitAgainAt then
+    self.kit = { his = self:optional("his bandages", {}, bandagesOf, npc),
+                 yours = self:optional("the player's bandages", {}, bandagesOf, p) }
+    self.kitAgainAt = now + KIT_MS
+  end
+  return self.kit
+end
+
+-- Is the player checking or treating him: his health window open, or an
+-- action on him under way (vanilla's have the patient in otherPlayer)? The
+-- window stays known once taken down: then it has no otherPlayer any more.
+local function caredFor(npc)
+  local window = ISMedicalCheckAction.getHealthWindowForPlayer(npc)
+  if window and window:getIsVisible() and window.nested.otherPlayer then return true end
+  local mine = ISTimedActionQueue.queues[getPlayer()]
+  for _, action in ipairs(mine and mine.queue or {}) do
+    if action.otherPlayer == npc then return true end
+  end
+  return false
+end
+
+function PZWorld:cared(npc)
+  return self:optional("whether the player treats him", false, caredFor, npc)
+end
+
+-- The weather (COA/domain/senses/Weather, COA/domain/Mood). A clap of thunder
+-- is an event of the game: counted here until the next snapshot.
+local WEATHER_MS = 1000
+
+function PZWorld:watchThunder()
+  Events.OnThunderEvent.Add(function(_, _, strike, _, rumble)
+    if strike or rumble then self.claps = self.claps + 1 end
+  end)
+end
+
+local function weatherAt(npc)
+  local climate = getClimateManager()
+  return { raining = climate:isRaining() and not climate:isSnowing(), temperature = climate:getAirTemperatureForCharacter(npc, false) }
+end
+
+function PZWorld:weather(npc, now)
+  if not self.sky or now >= self.skyAgainAt then
+    self.sky = self:optional("the weather", {}, weatherAt, npc)
+    self.skyAgainAt = now + WEATHER_MS
+  end
+  local claps = self.claps
+  self.claps = 0
+  return { thunder = claps, raining = self.sky.raining, temperature = self.sky.temperature }
+end
+
+-- The dead bodies near him, people's (zombies' too). id: where it lies, as
+-- the game makes new objects for them on every load.
+local BODIES_MS = 1000
+local BODY_RANGE = 8 -- tiles
+
+local function bodiesNear(npc)
+  local out, cell = {}, getCell()
+  local cx, cy, z = math.floor(npc:getX()), math.floor(npc:getY()), math.floor(npc:getZ())
+  for x = cx - BODY_RANGE, cx + BODY_RANGE do
+    for y = cy - BODY_RANGE, cy + BODY_RANGE do
+      local sq = cell:getGridSquare(x, y, z)
+      local list = sq and sq:getDeadBodys()
+      for i = 0, (list and list:size() or 0) - 1 do
+        local b = list:get(i)
+        if not b:isAnimal() then
+          out[#out + 1] = { id = string.format("%d,%d,%d,%d", x, y, z, i), x = b:getX(), y = b:getY(), z = z, seen = npc:CanSee(b) }
+        end
+      end
+    end
+  end
+  return out
+end
+
+function PZWorld:bodies(npc, now)
+  if not self.dead or now >= self.deadAgainAt then
+    self.dead = self:optional("the bodies near him", {}, bodiesNear, npc)
+    self.deadAgainAt = now + BODIES_MS
+  end
+  return self.dead
 end
 
 local function statOf(npc, stat)
@@ -301,6 +515,7 @@ function PZWorld:snapshot()
   local now = getTimestampMs()
   self:watchPlayerWindow(p, now)
   local hurt = self:hurtThisTick(npc) -- also keeps self.health
+  local look = self:lookAt(p, npc, now)
   return {
     now = now,
     hours = worldHours(),
@@ -310,6 +525,9 @@ function PZWorld:snapshot()
       sneaking = p:isSneaking(),
       lastWindow = self.lastWindow,
       health = healthOf(p),
+      kills = p:getZombieKills(),
+      seen = look.seen, wearing = look.wearing, weapon = look.weapon,
+      wounds = look.wounds, blood = look.blood, drunk = look.drunk,
     },
     child = {
       x = npc:getX(), y = npc:getY(), z = npc:getZ(),
@@ -324,8 +542,13 @@ function PZWorld:snapshot()
       thirst = statOf(npc, CharacterStat.THIRST),
       pantry = self:pantry(npc, now),
       path = self.body:currentPath(),
+      wounds = self:ownWounds(npc, now),
+      cared = self:cared(npc),
     },
+    firstAid = self:firstAid(npc, p, now),
     zombies = zombiesNear(npc),
+    weather = self:weather(npc, now),
+    bodies = self:bodies(npc, now),
   }
 end
 

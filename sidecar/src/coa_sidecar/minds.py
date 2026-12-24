@@ -100,6 +100,12 @@ TOOLS = (
               "required": ["text", "kind"], "additionalProperties": False}),
     ToolSpec("eat", "Eat some of the food you carry (see carrying in <game_state>).", NO_ARGS),
     ToolSpec("drink", "Drink some of what you carry to drink (see carrying in <game_state>).", NO_ARGS),
+    ToolSpec("treat_player", "Bandage a wound of the player's: you go to them, take a bandage from your things or "
+                             "theirs, and put it on (see first_aid in <game_state>). You will hear how it went.",
+             {"type": "object", "properties": {
+                 "part": {"type": "string", "description": "The body part, as in first_aid player_wounds, or one the "
+                                                           "player tells you of. Leave it out for the worst you see."}},
+              "required": [], "additionalProperties": False}),
     ToolSpec("drop_house_rule", "A house rule no longer holds (the player lifted it), by its id in <game_state>.",
              {"type": "object", "properties": {"id": {"type": "string", "description": "The rule's id, e.g. r1."}},
               "required": ["id"], "additionalProperties": False}),
@@ -134,6 +140,12 @@ def house_rule_problem(args: dict) -> str | None:
         return "a bedtime needs at, an hour of the day, 0 to 24"
     return None
 
+
+def treat_command(args: dict) -> Command:
+    part = str(args.get("part", "")).strip()
+    return Command("treat_player", {"part": part} if part else {})
+
+
 # Tool name -> game command (docs/protocol.md).
 TOOL_COMMANDS: dict[str, Callable[[dict], Command]] = {
     "say": lambda args: Command("say", {"text": str(args.get("text", "")).strip()}),
@@ -143,6 +155,7 @@ TOOL_COMMANDS: dict[str, Callable[[dict], Command]] = {
     "go_home": lambda args: Command("go_home"),
     "eat": lambda args: Command("eat"),
     "drink": lambda args: Command("drink"),
+    "treat_player": treat_command,
     "forget_area": lambda args: Command("unavoid", {"name": str(args.get("name", "")).strip()}),
 }
 
@@ -188,6 +201,20 @@ How to act:
   drink by yourself when hungry or thirsty (food and water in <game_state>
   are how full you are, 0 to 100); eat or drink when asked, or when you
   choose to. Nothing left: you may say you are hungry.
+- <game_state> first_aid: your wounds, those you can see on the player, and
+  how many clean bandages each of you has. When the player asks, or you see
+  them hurt and want to help, call treat_player: you do the bandaging. It
+  can't be done without a bandage. A wound you can't see is not listed: the
+  player may tell you of it, or hide it. You may be too scared, or refuse.
+- <game_state> player_look: how the player looked when you last saw them:
+  what they are wearing, and the weapon they are holding, if any. You may
+  mention it, not list it.
+- <game_state> player_clearing: the player is out killing zombies right now,
+  or was a moment ago (kills: how many this time). Being far from you then is
+  not running off or leaving you: they fight so that you don't have to. habit
+  is how used to it you are: "first", you have not seen this before; "again";
+  "used_to_it", it is what they do: shrug, tease, ask how many. You may still
+  be scared, or not like being on your own.
 - <game_state> secrets: house rules you broke when nobody saw. If asked, you
   may own up, or fib, the way a child would.
 """
@@ -216,10 +243,21 @@ TIRED_LINE = "I'm so tired... Can we talk tomorrow?"  # the day's budget is spen
 class Wakeup:
     """An event that wakes the mind: what to tell the model, and the game's own
     line for it (a key of his template's LINES, and its {placeholders}) when
-    the budget says no. No line: then he says nothing."""
+    the budget says no. No line: then he says nothing. An event with a tone
+    (TONES) tells the model so, and has a line for each: <line>_<tone>, or
+    <line>_<variant>_<tone>, the variant being that field of its data. The kind
+    is the budget its call comes from: an urgent "event", or a "remark"."""
     note: Callable[[dict, str], str]  # (event data, the player's name) -> what happened
     line: str | None = None
     line_vars: Callable[[dict], dict] = lambda data: {}
+    kind: str = "event"
+    variant: str | None = None
+
+    def line_for(self, data: dict) -> str | None:
+        """The key of his own line for this one."""
+        if self.line is None:
+            return None
+        return "_".join([self.line] + [str(data[k]) for k in (self.variant, "tone") if k and data.get(k)])
 
 
 BELONGINGS_WORDS = {
@@ -234,6 +272,87 @@ def belongings_note(data: dict, player: str) -> str:
     """What the player gave, took, put on and took off, one sentence each."""
     return " ".join(f"{player} has just {words}: {', '.join(data[key])}."
                     for key, words in BELONGINGS_WORDS.items() if data.get(key))
+
+
+IF_YOU_LIKE = "Say something about it if you feel like it, or nothing."
+
+
+def outfit_note(data: dict, player: str) -> str:
+    """What the player put on and took off, as the child sees it."""
+    changes = [f"{words}: {', '.join(data[key])}" for key, words in
+               (("put_on", "they have put on"), ("took_off", "they have taken off")) if data.get(key)]
+    return f"You see that {player} looks different: {'; '.join(changes)}. {IF_YOU_LIKE}"
+
+
+WEATHER_WORDS = {"thunder": "It is thundering.", "rain": "It has started to rain.", "cold": "It is cold where you are."}
+NEED_WORDS = {
+    "thirsty": "You are thirsty, and you have nothing to drink on you.",
+    "hungry": "You are hungry, and you have nothing to eat on you.",
+    "tired": "It is late at night, and you are tired.",
+}
+DRUNK_WORDS = {"tipsy": "a bit tipsy", "drunk": "properly drunk"}
+
+
+def bloody_note(data: dict, player: str) -> str:
+    seen = f"You see that {player} is covered in blood" if data["amount"] == "lots" else f"You see blood on {player}"
+    return f"{seen}. You don't know whose it is. {IF_YOU_LIKE}"
+
+
+# A thought of his own (COA/domain/senses/Musing): what about, after "about".
+MUSING_WORDS = {
+    "world": "why the world is the way it is now: the dead, how it started, where everyone went, what is fair",
+    "before": "life before: home, school, friends, food, the small things you miss",
+    "player": "{player}: who they were before, what they like, what they are afraid of",
+    "future": "what comes next: where you will live, growing up, whether it will ever be normal again",
+    "here": "something right around you, or something that happened to you both lately",
+    "silly": "something silly: a what-if, a would-you-rather, a joke, a game to play",
+}
+MUSE = ("Ask it or say it the way a child your age would, out of the blue: one short question or thought, your own, "
+        "never one you have had already. Or keep it to yourself.")
+
+
+# How treating the player went, after "You wanted to bandage Bob (Neck), but".
+TREATED_WORDS = {
+    "no_wound": "you see no wound that needs it",
+    "no_bandage": "neither of you has a clean bandage",
+    "scared": "you are too scared to",
+    "gave_up": "could not: they moved, or you could not get to them",
+}
+
+
+def treated_note(data: dict, player: str) -> str:
+    if data["outcome"] == "done":
+        return f"You have just bandaged {player}: {data['where']}. {IF_YOU_LIKE}"
+    where = f" ({data['where']})" if data.get("where") else ""
+    return f"You wanted to bandage {player}{where}, but {TREATED_WORDS[data['outcome']]}. {IF_YOU_LIKE}"
+
+
+# How used he is to the player clearing zombies out (COA/domain/Clearing).
+HABIT_WORDS = {
+    "first": " It is the first time you see them clear out so many.",
+    "again": " They are clearing them out again: they have done it {times} times now.",
+    "used_to_it": " They have done it {times} times now. You are used to it: it is just what they do.",
+}
+
+
+def encounter_note(data: dict, player: str) -> str:
+    """Safe again: how it went, and what of it was the player's doing."""
+    note = (f"The zombies are gone and you are safe again (it lasted about {data['seconds']} seconds, "
+            f"{data['zombies']} zombie(s) around you at most).")
+    if data.get("kills"):
+        note += f" {player} was fighting, not running off: they killed {data['kills']} of them."
+        if data.get("habit"):
+            note += HABIT_WORDS[data["habit"]].format(times=data["times"])
+    return f"{note} {IF_YOU_LIKE}"
+
+
+# How he says it: the tone the game made of his alert (COA/domain/Senses), in words.
+TONES = {
+    "calm": "You feel calm right now: you can be curious, or joke a little.",
+    "uneasy": "You are on edge right now: keep it short and quiet.",
+    "scared": "You are scared right now: a few words at most, nothing playful.",
+    "panicked": "You are terrified right now: a word or two, or nothing.",
+}
 
 
 WAKEUPS: dict[str, Wakeup] = {
@@ -253,12 +372,37 @@ WAKEUPS: dict[str, Wakeup] = {
         lambda d, player: f"{player} has just caught you breaking a house rule (\"{d.get('rule', 'a rule')}\"): "
                           f"you were {DOING_WORDS.get(d.get('activity'), 'doing it')}.",
         "caught"),
-    "belongings": Wakeup(belongings_note),
-    "encounter_over": Wakeup(
-        lambda d, player: f"The zombies are gone and you are safe again (it lasted about {d.get('seconds', '?')} "
-                          f"seconds, {d.get('zombies', 'some')} zombie(s) around you at most). Say something about "
-                          "it if you feel like it, or nothing.",
-        "fightOver"),
+    "belongings": Wakeup(belongings_note, kind="remark"),
+    "player_armed": Wakeup(
+        lambda d, player: f"You see that {player} has a weapon in hand: {d.get('weapon', 'something')}"
+                          f"{' (a gun)' if d.get('kind') == 'gun' else ''}. {IF_YOU_LIKE}",
+        "playerArmed", lambda d: {"weapon": d.get("weapon") or "That"}, kind="remark"),
+    "player_outfit": Wakeup(outfit_note, "playerOutfit", kind="remark"),
+    "treated_player": Wakeup(treated_note, "treatedPlayer", kind="remark", variant="outcome"),
+    "was_treated": Wakeup(
+        lambda d, player: f"{player} has just bandaged you: {', '.join(d['where'])}. {IF_YOU_LIKE}",
+        "wasTreated", kind="remark"),
+    "player_wounded": Wakeup(
+        lambda d, player: f"You see that {player} is bleeding: {', '.join(d['where'])}. {IF_YOU_LIKE}",
+        "playerWounded", kind="remark"),
+    "player_bloody": Wakeup(bloody_note, "playerBloody", kind="remark"),
+    "player_drunk": Wakeup(
+        lambda d, player: f"You notice that {player} has been drinking: {DRUNK_WORDS[d['level']]}. {IF_YOU_LIKE}",
+        "playerDrunk", kind="remark", variant="level"),
+    "own_needs": Wakeup(lambda d, player: f"{NEED_WORDS[d['need']]} {IF_YOU_LIKE}", "ownNeeds",
+                        kind="remark", variant="need"),
+    "bodies_near": Wakeup(lambda d, player: f"You see dead bodies lying near you: {d['count']}. {IF_YOU_LIKE}",
+                          "bodiesNear", kind="remark"),
+    "weather": Wakeup(lambda d, player: f"{WEATHER_WORDS[d['what']]} {IF_YOU_LIKE}", "weather",
+                      kind="remark", variant="what"),
+    "musing": Wakeup(
+        lambda d, player: "Nothing much is going on, and a thought crosses your mind, about "
+                          f"{MUSING_WORDS[d['about']].format(player=player)}. {MUSE}",
+        "musing", kind="remark", variant="about"),
+    "player_bitten": Wakeup(
+        lambda d, player: f"You see a bite on {player}: {', '.join(d['where'])}. You know what a bite can mean.",
+        "playerBitten"),
+    "encounter_over": Wakeup(encounter_note, "fightOver", variant="habit"),
     "player_back": Wakeup(
         lambda d, player: f"{player} has just come back to you, after about {d.get('hours', 'a few')} "
                           "hours away.",
@@ -557,14 +701,17 @@ class TalkingMind:
         """Something happened that he should react to (an event from the game),
         if the budget allows; else the game says a line of its own."""
         state = data.get("state") or self.status
+        tone = data.get("tone")
+        line = wakeup.line_for(data)
         self.observe(state)
-        if not self.budget.allows("event", self.hours):
-            self.log(f"budget: no call for this event, a line of his own ({wakeup.line or 'none'})")
-            if not wakeup.line:
+        if not self.budget.allows(wakeup.kind, self.hours, minor=bool(data.get("minor"))):
+            self.log(f"budget: no call for this {wakeup.kind}, a line of his own ({line or 'none'})")
+            if not line:
                 return []
-            return [Command("say_line", {"key": wakeup.line, "vars": wakeup.line_vars(data)})]
+            return [Command("say_line", {"key": line, "vars": wakeup.line_vars(data)})]
         note = wakeup.note(data, self.player_label())
-        return self.converse(f"<event>{note}</event>", state, "(what happened)", note, "event")
+        how = f" {TONES[tone]}" if tone in TONES else ""
+        return self.converse(f"<event>{note}{how}</event>", state, "(what happened)", note, wakeup.kind)
 
     def observe(self, state: dict) -> None:
         hours = state.get("world_hours")

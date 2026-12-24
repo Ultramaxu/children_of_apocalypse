@@ -30,8 +30,12 @@ local TEMPLATE = COA.Domain.Templates[TEMPLATE_ORDER[1]]
 local store = COA.Adapters.PZStore.new(log)
 
 local world = COA.Adapters.PZWorld.new(body)
+world:watchThunder()
 body.onConsumed = function() world:pantryChanged() end
 local inventory = COA.Adapters.PZInventory.new(body)
+
+body.toHand = function(id, from) return inventory:toHand(id, from) end
+body.handBack = function(id) inventory:handBack(id) end
 
 local service = COA.App.ChildService.new({
   world = world,
@@ -85,6 +89,15 @@ function C.sayLine(key, vars) try("sayLine", function() service:sayLine(key, var
 -- Eat or drink now: "eat" | "drink" (the mind's eat / drink, or the player's
 -- on the inventory window, who says which: the item's id).
 function C.eatNow(kind, id) try("eatNow", function() service:eatNow(kind, id) end) end
+
+-- Bandage a wound of the player's. part: that one, by its name (the mind's
+-- treat_player); any: hidden ones too (the player asks, and shows him).
+function C.treatPlayer(part, any)
+  try("treatPlayer", function() service:treatPlayer({ part = part, any = any }) end)
+end
+
+-- The player talks to him (COA_Talk).
+function C.playerTalked() try("playerTalked", function() service:playerTalked() end) end
 
 -- What he wears and carries, by name, for the mind.
 function C.carrying()
@@ -221,6 +234,9 @@ function C.status()
   end)
   pcall(function() -- home life: what he is doing, the house rules, the ones he broke unseen
     status.carrying = C.carrying()
+    status.player_look = service:playerLook() -- as he last saw them
+    status.first_aid = service:firstAid()
+    status.player_clearing = service:playerClearing()
     status.home_activity = service:homeActivity()
     local o = service:obedience() -- how willing he is to go along, 0..100 (none: the basic child)
     if o then status.willingness = math.floor(math.max(0, math.min(1, o)) * 100 + 0.5) end
@@ -280,12 +296,17 @@ function C.statusLines()
     local i = service.lastIntent or {}
     lines[#lines + 1] = string.format("pos %.1f, %.1f, %d   dist %.1f", npc:getX(), npc:getY(), math.floor(npc:getZ()), dist)
     lines[#lines + 1] = string.format("%s: orders %s   activity %s", tostring(service.template and service.template.name),
-      tostring(service:orders().kind), tostring(service.child.activity or "-"))
+      tostring(service:orders().kind), service.child.treating and "first aid" or tostring(service.child.activity or "-"))
     lines[#lines + 1] = string.format("posture %s   gait %s", tostring(i.posture), tostring(i.gait))
     local m = service:mood()
     lines[#lines + 1] = string.format("health %.2f   state %s", npc:getHealth(), npc:getActionStateName())
-    lines[#lines + 1] = string.format("alert %.1f   hope %d   hardship %.1f min (x%.2f)",
-      m.alert, m.hope, m.hardshipMs / 60000, m.efficiency)
+    lines[#lines + 1] = string.format("alert %.1f (%s)   hope %d   hardship %.1f min (x%.2f)",
+      m.alert, service.senses.tone or "busy", m.hope, m.hardshipMs / 60000, m.efficiency)
+    local look = world.look
+    if look then
+      lines[#lines + 1] = string.format("you: %s   blood %.2f   drunk %d   wounds %d   bodies %d", look.seen and "in sight" or "out of sight",
+        look.blood, look.drunk, #look.wounds, #(world.dead or {}))
+    end
   end
   if C.lastError then lines[#lines + 1] = "ERROR " .. C.lastError end
   return lines

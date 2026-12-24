@@ -12,3 +12,5 @@ java/build/
 ChildrenOfApocalypse/42/media/java/*.jar
 # mutmut working copy
 sidecar/mutants/
+# luac -p leftovers
+luac.out

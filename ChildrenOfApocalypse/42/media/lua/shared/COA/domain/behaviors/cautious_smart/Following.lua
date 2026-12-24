@@ -140,10 +140,13 @@ function Following:fightOver(c, w, intent, st)
 end
 
 -- Safe again: news for the game (the mind may say something about it; with
--- none online, he may remark on it himself: remark, rolled here).
+-- none online, he may remark on it himself: remark, rolled here), and what
+-- of it was the player's doing (Child:playerClearing).
 function Following:encounterOver(c, startedAt, now, most)
-  self:news(c, "encounter_over", { seconds = math.floor((now - (startedAt or now)) / 1000 + 0.5),
-                                   zombies = most or 0, remark = c.random() < c.cfg.encounterLineChance })
+  local data = c:playerClearing(now) or {}
+  data.seconds = math.floor((now - (startedAt or now)) / 1000 + 0.5)
+  data.zombies, data.remark = most or 0, c.random() < c.cfg.encounterLineChance
+  self:news(c, "encounter_over", data)
 end
 
 function Following:fightTree()

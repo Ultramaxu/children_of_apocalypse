@@ -62,7 +62,7 @@ def test_the_mind_takes_everything_the_game_sends():
 # What Claude calls each tool with, and the game's answer: the known places and
 # the house rule are those of the game's own example.
 CALLS = [
-    ("say", {"text": 'I\'m "fine".'}), ("follow", {}), ("stay_here", {}), ("hide", {}), ("eat", {}), ("drink", {}),
+    ("say", {"text": 'I\'m "fine".'}), ("follow", {}), ("stay_here", {}), ("hide", {}), ("eat", {}), ("drink", {}), ("treat_player", {"part": "Neck"}), ("treat_player", {}),
     ("remember", {"text": "We go north."}),
     ("set_home", {"place": "here", "name": "home"}), ("go_home", {}),
     ("avoid_area", {"place": "note:1", "name": "the shed", "radius": 15}), ("forget_area", {"name": "the shed"}),
@@ -89,7 +89,7 @@ def everything_the_mind_sends():
                      {"session": "g1", "events": [{**hello, "id": 3}, {**said, "id": 4}]},
                      {"session": "g1", "events": [event(5 + i, kind, WAKEUP_DATA[kind]) for i, kind in enumerate(WAKEUPS)]},
                      {"session": "g1", "events": [event(50, "hello", {"child": {"present": False}, "context": {"save_id": "unreadable"}})]}])
-    budget = Budget(Limits(events_per_game_hour=0, calls_per_day=10), store=InMemoryBudgetStore(), today=lambda: "2026-12-20")
+    budget = Budget(Limits(events_per_game_hour=0, remarks_per_game_hour=0, calls_per_day=10), store=InMemoryBudgetStore(), today=lambda: "2026-12-20")
     mind = TalkingMind(FakeLLM((CALLS, "", "done")), persona="Your name is {child_name}.", log=lambda line: None, budget=budget,
                        memory=Unreadable())
     runner = Runner(GameLink(http, session="side1", clock_ms=lambda: 0), mind, log=lambda line: None)
