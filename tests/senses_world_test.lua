@@ -14,6 +14,7 @@ local R = CFG.reactions
 local function setup(before)
   local g = { s = Senses.new() }
   g.c = Child.new({ template = Templates.basic, random = function() return 0 end })
+  g.c.cfg.musingEveryHours = math.huge -- his own thoughts: senses_musing_test.lua
   g.w = { now = 1000000, hours = 100, hour = 12, zombies = {}, bodies = {}, weather = {},
           player = { x = 1.5, y = 0.5, z = 0, seen = true, wearing = {}, wounds = {}, blood = 0, drunk = 0 },
           child = { x = 0.5, y = 0.5, z = 0, panic = 0, hunger = 0, thirst = 0, pantry = { foods = {}, drinks = {} } } }

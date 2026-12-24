@@ -30,7 +30,7 @@ health 1.00   state idle
 alert 12.3 (calm)   hope 50   hardship 0.0 min (x1.00)
 you: in sight   blood 0.00   drunk 0   wounds 0   bodies 0
 mind: online
-llm: events 1/4, remarks 0/2 this game hour, calls 37/300 today
+llm: events 1/4, remarks 0/2 this game hour, calls 37/unlimited today
 llm cost: $0.0842 today, $0.0310 this session
 ```
 

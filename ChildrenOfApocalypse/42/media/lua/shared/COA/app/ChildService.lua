@@ -24,7 +24,7 @@
 --           the tone (COA/domain/Senses), and minor if it is small talk:
 --           treated_player { outcome, where? }, was_treated { where },
 --           player_wounded { where }, player_bloody { amount }, player_drunk { level },
---           own_needs { need }, bodies_near { count }, weather { what },
+--           own_needs { need }, bodies_near { count }, weather { what }, musing { about },
 --           player_armed { weapon, kind }, player_outfit { put_on?, took_off? }
 --           (with no mind online he says a line), belongings { given?, taken?, put_on?, took_off? }
 --           (what the player gave him, took, put on him or took off him),
@@ -170,6 +170,11 @@ end
 -- the player asked.
 function ChildService:treatPlayer(opts)
   if self.body:exists() then self.child:treatPlayer(opts) end
+end
+
+-- The player said something to him.
+function ChildService:playerTalked()
+  if self.lastSnap then Senses.talked(self.senses, self.lastSnap.now) end
 end
 
 -- Wounds and bandages, for the mind (FirstAid.forMind); nil before his first tick.

@@ -95,6 +95,9 @@ function C.treatPlayer(part, any)
   try("treatPlayer", function() service:treatPlayer({ part = part, any = any }) end)
 end
 
+-- The player talks to him (COA_Talk).
+function C.playerTalked() try("playerTalked", function() service:playerTalked() end) end
+
 -- What he wears and carries, by name, for the mind.
 function C.carrying()
   local things = inventory:things()

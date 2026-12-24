@@ -12,7 +12,7 @@ Four kinds of call:
 - "upkeep": folding his memories. Always allowed (rare, and memory must not
   be lost), but counted.
 
-The day's cap counts every call made on this real-world (local) day, whatever
+The day's cap (none unless asked for) counts every call made on this real-world (local) day, whatever
 the save; it is kept in <data dir>/budget.json, an LlmBudget record
 (docs/records.md), so restarting the sidecar does not reset it. The in-game
 hour's events and remarks are kept only while the sidecar runs.
@@ -28,6 +28,7 @@ from typing import Callable, Protocol
 
 from .records import RecordError, Records
 from .schema import Schema
+from typing import Optional
 
 KIND = "LlmBudget"
 
@@ -36,7 +37,7 @@ KIND = "LlmBudget"
 class Limits:
     events_per_game_hour: int = 4   # calls he starts himself on urgent things, per in-game hour
     remarks_per_game_hour: int = 2  # ...and on what he notices
-    calls_per_day: int = 300        # every call, per real-world day
+    calls_per_day: Optional[int] = None        # every call, per real-world day (None: no cap)
 
 
 @dataclass
@@ -122,7 +123,7 @@ class Budget:
     def allows(self, kind: str, hours: float, minor: bool = False) -> bool:
         if kind == "upkeep":
             return True
-        if self._roll().calls >= self.limits.calls_per_day:
+        if self.limits.calls_per_day is not None and self._roll().calls >= self.limits.calls_per_day:
             return False
         if kind not in self.per_hour:
             return True
@@ -146,9 +147,10 @@ class Budget:
     def status(self, hours: float) -> dict:
         """For the debug panel."""
         day = self._roll()
+        cap = self.limits.calls_per_day
         return {"events_this_hour": self._in_hour("event", hours),
                 "events_per_game_hour": self.limits.events_per_game_hour,
                 "remarks_this_hour": self._in_hour("remark", hours),
                 "remarks_per_game_hour": self.limits.remarks_per_game_hour,
-                "calls_today": day.calls, "calls_per_day": self.limits.calls_per_day,
+                "calls_today": day.calls, **({} if cap is None else {"calls_per_day": cap}),  # no cap: left out
                 "cost_today_usd": round(day.cost_usd, 6)}  # pragma: no mutate (rounding for show)

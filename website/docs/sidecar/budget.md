@@ -14,11 +14,11 @@ Every LLM call costs money. The budget keeps the child from spending freely:
 | **Talk**: you said something to him. | The day's cap only. |
 | **Upkeep**: folding his memories. | Never refused (memories must not be lost), but counted. |
 
-Small talk (your weapon, your clothes, the weather) leaves the hour's last remark
+Small talk (your weapon, your clothes, the weather, his own thoughts) leaves the hour's last remark
 for what matters. Events and remarks are counted apart: however much he remarks on, the urgent
 calls are still there when someone gets hurt.
 
-The day's cap, `--calls-per-day` (default **300**), counts every call made on
+The day's cap is **off** unless you set one with `--calls-per-day`. It counts every call made on
 this real-world day, in every save. It is kept in
 `~/.local/share/coa-sidecar/budget.json`, so restarting the sidecar does not
 reset it. The in-game hour's counts are kept only while the sidecar runs.
@@ -36,7 +36,7 @@ reset it. The in-game hour's counts are kept only while the sidecar runs.
 The game's [debug panel](../mod/debug-panel.md) shows, after each call:
 
 ```
-llm: events 1/4, remarks 0/2 this game hour, calls 37/300 today
+llm: events 1/4, remarks 0/2 this game hour, calls 37/unlimited today
 llm cost: $0.0842 today, $0.0310 this session
 ```
 

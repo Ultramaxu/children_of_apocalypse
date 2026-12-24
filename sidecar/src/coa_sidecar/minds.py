@@ -292,6 +292,19 @@ def bloody_note(data: dict, player: str) -> str:
     return f"{seen}. You don't know whose it is. {IF_YOU_LIKE}"
 
 
+# A thought of his own (COA/domain/senses/Musing): what about, after "about".
+MUSING_WORDS = {
+    "world": "why the world is the way it is now: the dead, how it started, where everyone went, what is fair",
+    "before": "life before: home, school, friends, food, the small things you miss",
+    "player": "{player}: who they were before, what they like, what they are afraid of",
+    "future": "what comes next: where you will live, growing up, whether it will ever be normal again",
+    "here": "something right around you, or something that happened to you both lately",
+    "silly": "something silly: a what-if, a would-you-rather, a joke, a game to play",
+}
+MUSE = ("Ask it or say it the way a child your age would, out of the blue: one short question or thought, your own, "
+        "never one you have had already. Or keep it to yourself.")
+
+
 # How treating the player went, after "You wanted to bandage Bob (Neck), but".
 TREATED_WORDS = {
     "no_wound": "you see no wound that needs it",
@@ -357,6 +370,10 @@ WAKEUPS: dict[str, Wakeup] = {
                           "bodiesNear", kind="remark"),
     "weather": Wakeup(lambda d, player: f"{WEATHER_WORDS[d['what']]} {IF_YOU_LIKE}", "weather",
                       kind="remark", variant="what"),
+    "musing": Wakeup(
+        lambda d, player: "Nothing much is going on, and a thought crosses your mind, about "
+                          f"{MUSING_WORDS[d['about']].format(player=player)}. {MUSE}",
+        "musing", kind="remark", variant="about"),
     "player_bitten": Wakeup(
         lambda d, player: f"You see a bite on {player}: {', '.join(d['where'])}. You know what a bite can mean.",
         "playerBitten"),

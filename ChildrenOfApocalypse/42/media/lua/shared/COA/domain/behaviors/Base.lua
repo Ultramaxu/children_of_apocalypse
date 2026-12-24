@@ -91,6 +91,7 @@ Base.config = {
   tiredFromHour = 22,       -- still up from this hour of the day...
   tiredToHour = 5,          -- ...to this one, he is tired
   needAgainHours = 4,       -- hungry, thirsty or tired still: said again after this many game hours
+  musingEveryHours = 3,     -- a thought of his own crosses his mind this often (game hours)
   -- What raises his alert, where the template's MOOD_RULES have it (COA/domain/Mood)
   thunderAlert = 6,         -- a clap of thunder: this much...
   thunderAlertMax = 45,     -- ...up to this
@@ -114,6 +115,8 @@ Base.config = {
                     chance = { calm = 0.8, uneasy = 0.8, scared = 0.4 } },
     weather = { minor = true, quietMs = 1500, cooldownMs = 90000, keepMs = 60000,
                 chance = { calm = 0.5, uneasy = 0.6, scared = 0.3 } },
+    musing = { minor = true, quietMs = 5000, cooldownMs = 90000, keepMs = 600000,
+               chance = { calm = 0.7 } },
     belongings = { quietMs = 3000, cooldownMs = 0, keepMs = 300000,
                    chance = { calm = 1, uneasy = 1 } },
     player_armed = { minor = true, quietMs = 2000, cooldownMs = 90000, keepMs = 60000,
@@ -178,6 +181,12 @@ Base.LINES = {
   weather_cold_calm = { "I'm cold.", "Brrr." },
   weather_cold_uneasy = { "It's freezing out here.", "Can we go somewhere warm?" },
   weather_cold_scared = { "I'm c-cold...", "I'm shivering." },
+  musing_world_calm = { "Do you think they know they're dead?", "Why did it have to happen here?" },
+  musing_before_calm = { "I miss pizza.", "I never thought I'd miss school." },
+  musing_player_calm = { "What did you want to be when you were little?", "Were you ever scared of the dark?" },
+  musing_future_calm = { "When it's over, I want a dog.", "Do you think other kids are out there?" },
+  musing_here_calm = { "I wonder who used to live around here.", "It's so quiet without cars." },
+  musing_silly_calm = { "Zombies would be terrible at hide and seek.", "If I had a tank, I'd drive it to the beach." },
 }
 
 -- How treating the player went: the same words in every tone.

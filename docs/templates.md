@@ -145,6 +145,7 @@ sense is a file in `COA/domain/senses/`):
 - **his own things**: what the player gave, took, put on him or took off him;
 - **his own needs**: thirsty or hungry with nothing on him, or up late;
 - **dead bodies** he had not seen before;
+- **a thought of his own**: every `musingEveryHours`, with the player in sight.
 - **the weather**: thunder, rain, cold.
 
 For what is on the player he must see them: a clear line, the same floor,
@@ -156,8 +157,8 @@ and how. It gives a **tone** (`Base:tone`): calm, uneasy (15+), scared (50+),
 panicked (80+). `reactions` has, for each sense, the chance of a remark in each
 tone. No chance in this tone: he waits until he is calmer, and lets it go when
 it is old news (`keepMs`). `minor` ones
-(small talk: the weapon, the clothes, the weather) go last, and never make the
-others wait. `cooldownMs` keeps remarks apart (the
+(small talk: the weapon, the clothes, the weather, his own thoughts) go last,
+never make the others wait, and wait while the player talks to him. `cooldownMs` keeps remarks apart (the
 mind's budget for them is its own, apart from urgent things'). cautious_smart has no tone (no remarks)
 in a fight, fleeing, bolting or asleep: his alert rises slowly, so it can
 still be low then.

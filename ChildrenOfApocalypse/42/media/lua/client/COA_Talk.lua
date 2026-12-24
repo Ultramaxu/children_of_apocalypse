@@ -92,6 +92,7 @@ function COATalkBox.send(text)
   local status = COA.Child.status()
   if not status.present then return end
   if COA.Bridge and COA.Bridge.mindOnline() then
+    COA.Child.playerTalked()
     COA.Bridge.emit("player_said", { text = text, state = status })
     COA.Child.say("...")
   else

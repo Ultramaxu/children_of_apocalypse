@@ -1,6 +1,7 @@
 """TalkingMind: events that wake him, and the budget that keeps them in check."""
 from coa_sidecar.budget import Budget, InMemoryBudgetStore, Limits
-from coa_sidecar.minds import IF_YOU_LIKE, TIRED_LINE, TONES, WAKEUPS, Command, TalkingMind
+from coa_sidecar.minds import IF_YOU_LIKE, MUSE, MUSING_WORDS, TIRED_LINE, TONES, WAKEUPS, Command, TalkingMind
+from coa_sidecar.schema import load_schema
 from fakes import event
 from test_talking_mind import FakeLLM, said, talks
 
@@ -174,7 +175,7 @@ def test_a_tone_this_side_does_not_know_is_left_out():
 REMARKS = {"belongings": {"given": ["Hat"]}, "player_armed": {"weapon": "Axe"}, "player_outfit": {"put_on": ["Hat"]},
            "player_wounded": {"where": ["Head"]}, "player_bloody": {"amount": "some"}, "player_drunk": {"level": "tipsy"},
            "treated_player": {"outcome": "done", "where": "Neck"}, "was_treated": {"where": ["Neck"]},
-           "own_needs": {"need": "hungry"}, "bodies_near": {"count": 1}, "weather": {"what": "rain"}}
+           "own_needs": {"need": "hungry"}, "bodies_near": {"count": 1}, "weather": {"what": "rain"}, "musing": {"about": "world"}}
 
 
 def test_what_he_notices_is_a_remark_with_a_budget_of_its_own():
@@ -242,6 +243,14 @@ def test_how_first_aid_went():
         assert m.budget.status(10.0)["remarks_this_hour"] == 1, "not urgent"
 
 
+def test_a_thought_of_his_own_is_for_him_to_put_in_words():
+    for about, words in MUSING_WORDS.items():
+        text, _ = noticed("musing", {"about": about, "tone": "calm"})
+        assert text == (f"Nothing much is going on, and a thought crosses your mind, about {words.format(player='Bob')}. "
+                        f"{MUSE} {TONES['calm']}")
+    assert set(MUSING_WORDS) == set(load_schema("Event", "coa/v1")["$defs"]["musing"]["properties"]["about"]["enum"])
+
+
 def test_a_bite_on_the_player_is_urgent():
     text, m = noticed("player_bitten", {"where": ["Neck"]})
     assert text == "You see a bite on Bob: Neck. You know what a bite can mean."
@@ -260,6 +269,7 @@ def test_over_the_budget_the_line_is_the_one_for_what_it_is():
                             ("player_bloody", {"amount": "lots"}, "playerBloody_calm"),
                             ("treated_player", {"outcome": "no_bandage"}, "treatedPlayer_no_bandage_calm"),
                             ("was_treated", {"where": ["Head"]}, "wasTreated_calm"),
+                            ("musing", {"about": "silly"}, "musing_silly_calm"),
                             ("bodies_near", {"count": 2}, "bodiesNear_calm")]:
         assert m.handle(wake(kind, {**data, "tone": "calm"})) == [Command("say_line", {"key": key, "vars": {}})]
 

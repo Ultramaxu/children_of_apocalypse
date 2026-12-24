@@ -21,7 +21,7 @@ uv run coa-sidecar [--port PORT] [--echo] [--persona FILE]
 | `--no-memory` | off | Keep memories only while the sidecar runs; write nothing to disk (memories and the budget count). |
 | `--events-per-hour N` | `4` | LLM calls he may start **himself** on something urgent (someone hurt, many zombies, ...) per in-game hour. See [the budget](budget.md). |
 | `--remarks-per-hour N` | `2` | LLM calls he may start **himself** on what he notices (your wounds, your clothes, his needs, the weather, ...) per in-game hour, apart from the urgent ones. |
-| `--calls-per-day N` | `300` | LLM calls per real-world day, **all** included (talking, reacting, folding memories). |
+| `--calls-per-day N` | no cap | LLM calls per real-world day, **all** included (talking, reacting, folding memories). |
 
 `uv run coa-sidecar --help` prints the same list.
 

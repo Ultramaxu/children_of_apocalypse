@@ -317,7 +317,8 @@ later, and he still remembers both, and acts on them.
       within 20 tiles; the player getting injured; the child getting
       injured; you came back after a long time; a bite on you. And what he
       notices (`COA/domain/Senses.lua`), as calm as he is: your wounds,
-      blood, drink, weapon and clothes, his own needs, bodies, the weather.
+      blood, drink, weapon and clothes, his own needs, bodies, the weather;
+      and thoughts of his own.
       Still to do: a TV or radio playing
 - [ ] Simple autonomy at home: wander between rooms, sleep at night, hide
       when there's danger. Built in the domain (cautious_smart home life:
@@ -328,7 +329,7 @@ later, and he still remembers both, and acts on them.
 - [x] **Budget:** a cap on LLM calls per in-game hour and per real-time day,
       shown in a debug panel with the cost so far (`coa_sidecar/budget.py`:
       per game hour 4 calls he starts himself on urgent things and 2 on what
-      he notices, 300 calls in all per day, `--events-per-hour`,
+      he notices, no cap per day unless you set one, `--events-per-hour`,
       `--remarks-per-hour`, `--calls-per-day`; over it he says his own lines)
 
 ### Phase 6: The look (Blender, can run in parallel)

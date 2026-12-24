@@ -32,7 +32,8 @@
 {"session": "side1", "id": 32, "action": "say_line", "args": {"key": "ownNeeds_hungry_calm", "vars": {}}}
 {"session": "side1", "id": 33, "action": "say_line", "args": {"key": "bodiesNear_calm", "vars": {}}}
 {"session": "side1", "id": 34, "action": "say_line", "args": {"key": "weather_rain_calm", "vars": {}}}
-{"session": "side1", "id": 35, "action": "say_line", "args": {"key": "playerBitten", "vars": {}}}
-{"session": "side1", "id": 36, "action": "say_line", "args": {"key": "fightOver", "vars": {}}}
-{"session": "side1", "id": 37, "action": "say_line", "args": {"key": "playerBack", "vars": {}}}
-{"session": "side1", "id": 38, "action": "memory_trouble", "args": {"what": "read", "error": "damaged"}}
+{"session": "side1", "id": 35, "action": "say_line", "args": {"key": "musing_world_calm", "vars": {}}}
+{"session": "side1", "id": 36, "action": "say_line", "args": {"key": "playerBitten", "vars": {}}}
+{"session": "side1", "id": 37, "action": "say_line", "args": {"key": "fightOver", "vars": {}}}
+{"session": "side1", "id": 38, "action": "say_line", "args": {"key": "playerBack", "vars": {}}}
+{"session": "side1", "id": 39, "action": "memory_trouble", "args": {"what": "read", "error": "damaged"}}

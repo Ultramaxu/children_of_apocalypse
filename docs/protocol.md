@@ -74,17 +74,18 @@ and read their diff.
 | `own_needs` | `{ need = "thirsty", "hungry" or "tired", tone }`: thirsty or hungry with nothing on him for it; tired: up late |
 | `bodies_near` | `{ count, tone }`: dead bodies he had not seen before; how many he sees |
 | `weather` | `{ what = "thunder", "rain" or "cold", tone }` |
+| `musing` | `{ about = "world", "before", "player", "future", "here" or "silly", tone }`: a thought of his own crosses his mind; the words are the mind's |
 | `encounter_over` | `{ seconds, zombies }`: safe again after zombies (a fight or a flee): how long, how many around him at most. The mind may say something, or not; like the wakeups, only while a mind is online, else he may say a line |
 | `broke_rule` | `{ id, rule, activity, caught = true }`: the player saw him break a house rule (`activity` `sleep`: up past bedtime). Like the wakeups: only while a mind is online, else he says a line |
 
-`belongings`, `own_needs`, `bodies_near`, `weather`, `treated_player`, `was_treated` and the `player_...` ones
+`belongings`, `own_needs`, `bodies_near`, `weather`, `musing`, `treated_player`, `was_treated` and the `player_...` ones
 with a `tone` are what he notices
 (`COA/domain/Senses.lua`). His alert decides whether he remarks on it at all,
 and the `tone`: `calm`, `uneasy`, `scared` or `panicked`, which the mind is
 told in words. With no mind online, or over its budget, he says his own line
 for that tone (`playerArmed_uneasy`, ...); `belongings` has none. Their calls
 are "remarks", with an hourly budget apart from the urgent events'. `minor =
-true` marks small talk (`player_armed`, `player_outfit`, `weather`): it leaves
+true` marks small talk (`player_armed`, `player_outfit`, `weather`, `musing`): it leaves
 the hour's last remark for the others.
 
 `zombies_many`, `player_hurt`, `child_hurt`, `player_bitten` and `player_back` wake the mind whatever his alert (`COA/domain/Wakeups.lua`; the numbers are his
@@ -111,7 +112,7 @@ budget (`coa_sidecar/budget.py`); over it, it sends `say_line` instead.
 |---|---|
 | `say` | `{ text }` |
 | `say_line` | `{ key, vars? }`: one of his own lines (his template's `LINES[key]`), `{placeholders}` filled from `vars` |
-| `mind_status` | `{ events_this_hour, events_per_game_hour, remarks_this_hour, remarks_per_game_hour, calls_today, calls_per_day, cost_today_usd, cost_session_usd }`: where the mind's LLM budget stands, for the debug panel (sent after each call) |
+| `mind_status` | `{ events_this_hour, events_per_game_hour, remarks_this_hour, remarks_per_game_hour, calls_today, calls_per_day, cost_today_usd, cost_session_usd }`: where the mind's LLM budget stands, for the debug panel (sent after each call; no `calls_per_day`: no cap) |
 | `follow`, `stay`, `hide` | `{}` |
 | `eat`, `drink` | `{}`: eat or drink some of what he carries now (with nothing, he says so) |
 | `treat_player` | `{ part? }`: go to the player and bandage that wound (a body part as in `first_aid`, or one the player told him of), else the worst he sees. How it went comes as `treated_player` |

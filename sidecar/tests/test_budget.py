@@ -107,6 +107,16 @@ def test_status_for_the_debug_panel():
                              "calls_today": 4, "calls_per_day": LIMITS.calls_per_day, "cost_today_usd": 0.28}
 
 
+def test_without_a_days_cap_every_call_counts_but_none_is_refused():
+    b = budget(Limits(calls_per_day=None))
+    for i in range(1000):
+        b.spend("talk", float(i), 0.0)
+    assert b.allows("talk", 2000.0)
+    status = b.status(2000.0)
+    assert status["calls_today"] == 1000
+    assert "calls_per_day" not in status, "left out: the game takes only a whole number there"
+
+
 def test_the_day_is_kept_across_sidecar_restarts(tmp_path):
     store = FileBudgetStore(tmp_path, clock_ms=lambda: 0)
     b = budget(store=store)

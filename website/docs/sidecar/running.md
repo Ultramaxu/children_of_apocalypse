@@ -16,7 +16,7 @@ It prints what it is and where it looks for the game:
 
 ```
 coa-sidecar: claude-sonnet-5-5 mind, memories in ~/.local/share/coa-sidecar,
-budget 4 event call(s) and 2 remark call(s) per game hour, 300 call(s) per day, game at 127.0.0.1:7124 (Ctrl+C to stop)
+budget 4 event call(s) and 2 remark call(s) per game hour, unlimited calls per day, game at 127.0.0.1:7124 (Ctrl+C to stop)
 ```
 
 Stop it with **Ctrl+C**.

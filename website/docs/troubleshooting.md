@@ -26,7 +26,7 @@ title: Troubleshooting
 | Red text: "...'s memories couldn't be saved" | The sidecar could not write its file: is the disk full? It tries again after each talk. console.txt says why. |
 | The sidecar says `game not reachable` | The game is not running, not in a save yet, or the Java half did not load (above). It keeps retrying. |
 | He answers "Huh?" to everything | The mind is offline: start the sidecar. The debug panel says `mind: online` once it is connected. |
-| "I'm so tired... Can we talk tomorrow?" | The day's LLM budget is spent (`budget:` lines in the sidecar's log). Raise `--calls-per-day`, or wait for tomorrow. |
+| "I'm so tired... Can we talk tomorrow?" | The day's LLM budget is spent (`budget:` lines in the sidecar's log). Raise `--calls-per-day` or leave it out, or wait for tomorrow. |
 | He reacts with his own short lines, not his words, while the sidecar runs | The budget for this game hour is spent. Raise `--events-per-hour` (urgent things) or `--remarks-per-hour` (what he notices). |
 | He does not know the place you mean | He picks from the building you are in, recent buildings, and your map notes: put a map note on it. |
 | A reply never came | Look for `command_dropped` in the sidecar's log: a command that waited over 10 seconds while the game ran is dropped. (Time in the pause menu does not count.) |

@@ -232,6 +232,8 @@ local function everyEvent(game)
   settle("bodies_near")                            -- bodies_near
   snap.weather = { raining = true }
   settle("weather")                                -- weather
+  snap.hours = snap.hours + cfg.musingEveryHours
+  settle("musing")                                 -- musing
   B.emit("heartbeat", C.status())                  -- with how the player looks
   local child = service.child
   child.behavior:watchCaught(child, snap, {}, rule, "tv")

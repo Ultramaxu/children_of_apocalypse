@@ -98,6 +98,10 @@
       "then": {"properties": {"data": {"$ref": "#/$defs/weather"}}}
     },
     {
+      "if": {"properties": {"type": {"const": "musing"}}},
+      "then": {"properties": {"data": {"$ref": "#/$defs/musing"}}}
+    },
+    {
       "if": {"properties": {"type": {"const": "player_armed"}}},
       "then": {"properties": {"data": {"$ref": "#/$defs/player_armed"}}}
     },
@@ -372,6 +376,11 @@
       "type": "object",
       "required": ["what"],
       "properties": {"what": {"enum": ["thunder", "rain", "cold"]}, "tone": {"$ref": "#/$defs/tone"}, "minor": {"$ref": "#/$defs/minor"}}
+    },
+    "musing": {
+      "type": "object",
+      "required": ["about"],
+      "properties": {"about": {"enum": ["world", "before", "player", "future", "here", "silly"]}, "tone": {"$ref": "#/$defs/tone"}, "minor": {"$ref": "#/$defs/minor"}}
     },
     "player_armed": {
       "type": "object",

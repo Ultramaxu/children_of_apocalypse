@@ -3,7 +3,8 @@
 --
 -- A sense (COA/domain/senses/*) tells what is different from what he last took
 -- in: the player armed, dressed otherwise, bleeding, bloody or drunk; his own
--- things and needs; first aid, given or had; the weather, bodies about. Whether
+-- things and needs; first aid, given or had; the weather, bodies about;
+-- or a thought of his own. Whether
 -- he says something about it, and how, is up to his alert: his behaviour turns
 -- it into a tone (Base:tone: "calm" | "uneasy" | "scared" | "panicked", or nil:
 -- busy, not now), and his config has the rest, for each sense:
@@ -43,6 +44,7 @@ require "COA/domain/senses/BodiesNear"
 require "COA/domain/senses/PlayerArmed"
 require "COA/domain/senses/PlayerOutfit"
 require "COA/domain/senses/Weather"
+require "COA/domain/senses/Musing"
 local Sight = COA.Domain.Sight
 local All = COA.Domain.SenseTypes
 
@@ -51,7 +53,7 @@ local Senses = {}
 -- In order: the first with something to say goes first, the minor ones last.
 Senses.LIST = {
   All.TreatedPlayer, All.WasTreated, All.PlayerWounded, All.PlayerBloody, All.BelongingsChanged, All.PlayerDrunk, All.OwnNeeds, All.BodiesNear,
-  All.PlayerArmed, All.PlayerOutfit, All.Weather,
+  All.PlayerArmed, All.PlayerOutfit, All.Weather, All.Musing,
 }
 
 local NO_REACTION = { quietMs = 0, keepMs = 0, chance = {} }
@@ -61,6 +63,7 @@ function Senses.new()
     of = {},          -- by type: { seen, key, since, changedAt }
     spokeAt = nil,    -- his last remark (Senses.spoke)...
     spokeMinor = nil, -- ...and whether it was a small one
+    talkedAt = nil,   -- the player last talked to him (Senses.talked)
     tone = nil,       -- the latest, to show
   }
   for _, sense in ipairs(Senses.LIST) do s.of[sense.type] = { seen = sense.new() } end
@@ -88,8 +91,9 @@ local function lineOf(sense, data, tone)
 end
 
 -- His last remark was too recent for this one. A small one does not hold back
--- what matters.
+-- what matters, and waits while the player talks to him.
 local function tooSoon(s, rule, now)
+  if rule.minor and s.talkedAt and now - s.talkedAt < rule.cooldownMs then return true end
   if not s.spokeAt or (s.spokeMinor and not rule.minor) then return false end
   return now - s.spokeAt < rule.cooldownMs
 end
@@ -128,6 +132,9 @@ end
 function Senses.spoke(s, now, minor)
   s.spokeAt, s.spokeMinor = now, minor
 end
+
+-- The player has just said something to him.
+function Senses.talked(s, now) s.talkedAt = now end
 
 -- The player changed what he has on him (COA/domain/senses/BelongingsChanged).
 function Senses.belongingsChanged(s, what, item)

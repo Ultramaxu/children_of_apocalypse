@@ -43,6 +43,7 @@ from 80 he says nothing (but how treating you went). In a fight, running away or
 | *Small talk:* **you are armed** | A weapon in your hands he does not know, or has not seen for 30 minutes. | 60% / 80% / 30% | "Do you know how to use that?", "Is something out there?", "Please don't miss." |
 | *Small talk:* **your clothes** | You put something on, or took off a hat, a mask or a bag. | 70% / 30% / waits | "You look different." |
 | *Small talk:* **the weather** | Thunder, rain, or cold (below 3 °C where he is), after 6 game hours without. | 50% / 60% / 30% | "I don't like thunder." |
+| *Small talk:* **a thought of his own** | Every 3 game hours or so, calm, with you in sight. | 70% / waits / waits | "Do you think they know they're dead?" |
 
 He has to see you for what is on you: within 10 tiles, on the same floor, with
 nothing in between. When he waits, he speaks once he is calmer, or forgets it
@@ -55,6 +56,13 @@ because of it.
 **Thunder** and **bodies** also raise his alert, by 6 for each clap and each
 body he had not seen before, up to 45: uneasy, never scared by that alone. With
 a body in sight he does not calm down below 20. (cautious_smart only.)
+
+**His own thoughts** are about, in turn: why the world is this way, life before,
+you, what comes next, something around him, or something silly. The mind finds
+the words, with what he remembers of you both. Answer him with **T**, like
+anything else he says.
+
+Small talk also waits for 90 seconds after you last said something to him.
 
 The mind also knows what you wear and hold, as he last saw you, when you talk.
 
