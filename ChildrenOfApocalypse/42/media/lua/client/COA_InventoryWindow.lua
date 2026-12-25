@@ -53,7 +53,7 @@ end
 
 local function notes(i)
   local out = {}
-  if i.rotten then out[#out + 1] = "rotten" end
+  if i.bad then out[#out + 1] = COA.Domain.Pantry.BAD[i.bad] end
   if i.broken then out[#out + 1] = "torn" end
   if i.inBag then out[#out + 1] = "in bag" end
   return table.concat(out, ", ")
@@ -94,7 +94,7 @@ function COAThingsList:doDrawItem(y, entry, alt)
   self:drawTextRight(weight, right, textY, 0.6, 0.6, 0.6, 1, FONT)
   local nameEnd = right - getTextManager():MeasureStringX(FONT, weight) - 10
   if note ~= "" then
-    self:drawTextRight(note, nameEnd, textY, 0.75, i.rotten and 0.45 or 0.65, 0.35, 1, FONT)
+    self:drawTextRight(note, nameEnd, textY, 0.75, i.bad and 0.45 or 0.65, 0.35, 1, FONT)
     nameEnd = nameEnd - getTextManager():MeasureStringX(FONT, note) - 10
   end
   local name = #row.ids > 1 and (i.name .. " (" .. #row.ids .. ")") or i.name

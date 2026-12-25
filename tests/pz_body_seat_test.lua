@@ -2,6 +2,7 @@
 -- actions, up again before he walks, and on the ground when it cannot be.
 -- With fakes of the game.
 package.path = "ChildrenOfApocalypse/42/media/lua/client/?.lua;" .. package.path
+local Bed = require "COA/domain/Bed"
 local describe, it, eq, truthy = T.describe, T.it, T.eq, T.truthy
 
 local SEAT = { kind = "seat", x = 8, y = 20, z = 0 }
@@ -14,13 +15,19 @@ local function list(t) return { size = function() return #t end, get = function(
 -- and g.vars: what the body was told. g.act(name): that action is over.
 local function seating(o, fn)
   local before = {}
-  local g = { queue = {}, events = {}, vars = {}, log = {}, now = 0, rests = nil, faced = 0, sneaking = nil, cleared = 0, reset = 0 }
+  local g = { at = { 8.5, 21.5, 0 }, queue = {}, events = {}, vars = {}, log = {}, now = 0, rests = nil, faced = 0, sneaking = nil, cleared = 0, reset = 0 }
   local furniture = {
-    name = "chair", getProperties = always({ get = function(_, k) return k == "CustomName" and (o.name or "Chair") or nil end }),
+    name = "chair", getProperties = always({
+      get = function(_, k) return k == "CustomName" and (o.name or "Chair") or k == "Facing" and o.facing ~= false and "S" or nil end,
+      has = function(_, flag) return flag == "bed flag" end }),
+    getX = always(BED.x), getY = always(BED.y), getZ = always(0),
     isFurnitureOccupied = function() return g.occupied or false end,
-    getSprite = always({ getSpriteGrid = always(o.grid ~= false and {} or nil) }),
+    getSprite = always({ getSpriteGrid = always(o.grid ~= false and {
+      getSpriteGridPosX = always(0), getSpriteGridPosY = always(1), getWidth = always(1), getHeight = always(2) } or nil) }),
   }
   local other = { getProperties = always(nil) }
+  local head = { name = "head", getSprite = always({ getName = always("furniture_bedding_01_16") }), getProperties = always({ get = always(nil), has = always(true) }),
+                 getX = always(BED.x), getY = always(BED.y - 1), getZ = always(0) }
   local npc = {
     isOnBed = function() return g.rests == "bed" end,
     isSittingOnFurniture = function() return g.rests == "seat" end,
@@ -34,8 +41,12 @@ local function seating(o, fn)
     getVariableBoolean = function(_, k) return g.vars[k] == true end,
     getVariableString = function(_, k) return g.vars[k] end,
     setSneaking = function(_, v) g.sneaking = v end, setSprinting = function() end,
-    faceLocationF = function() g.faced = g.faced + 1 end,
-    getX = always(8.5), getY = always(21.5), getZ = always(0),
+    faceLocationF = function(_, x, y) g.faced, g.looks = g.faced + 1, { x, y } end,
+    getX = function() return g.at[1] end, getY = function() return g.at[2] end, getZ = function() return g.at[3] end,
+    shouldBeTurning = function() return g.turning or false end,
+    setTargetAndCurrentDirection = function(_, x, y) g.turned = { x, y } end,
+    setSitOnFurnitureObject = function(_, v) g.sitsOn = v end,
+    setX = function(_, v) g.at[1] = v end, setY = function(_, v) g.at[2] = v end, setZ = function(_, v) g.at[3] = v end,
   }
   local function action(name, more)
     local a = { name = name }
@@ -45,9 +56,18 @@ local function seating(o, fn)
   local square = { getObjects = always(list(o.gone and { other } or { other, furniture })), isFree = always(true),
                    getX = always(1), getY = always(1), getZ = always(0) }
   local globals = {
+    coaNpcSetProportions = o.java ~= false and function(who, config) g.lifted = { who, config.bedHeight }; return true end or nil,
     coaNpcOffBed = function(who) g.freed, g.rests = who, nil end,
     getTimestampMs = function() return g.now end,
-    getCell = always({ getGridSquare = function() if not o.unloaded then return square end end }),
+    getCell = always({ getGridSquare = function(_, x, y)
+      if o.unloaded then return nil end
+      if x == BED.x and y == BED.y - 1 then return { getObjects = always(list(o.half and { other } or { other, head })) } end
+      if o.name ~= "Bed" or x < BED.x - 1 or x == BED.x and y == BED.y then return square end
+      if o.crammed and y == BED.y then return nil end -- the edge of what is loaded
+      return { isFree = always(y == BED.y or x == BED.x - 1), -- a nightstand by his head on one side
+               isBlockedTo = function(_, to) return x == BED.x - 1 and to ~= square end } -- a wall on the other
+    end }),
+    IsoFlagType = { bed = "bed flag" },
     instanceof = always(false),
     PlayerSitOnGroundState = { instance = always({}) },
     CharacterActionAnims = { Read = "Read" },
@@ -58,19 +78,20 @@ local function seating(o, fn)
     },
     ISWalkToTimedAction = { new = function() return action("walk") end },
     ISWaitWhileGettingUp = { new = function() return action("get up", { forceComplete = function(a) a.over = true end }) end },
-    ISPathFindAction = { pathToSitOnFurniture = function(_, who, what, any)
+    ISGetOnBedAction = { new = function(_, who, what)
+      truthy(who == npc, "he does")
+      return action("get in bed", { bed = what })
+    end },
+    ISPathFindAction = { pathToNearest = function(_, who, spots)
+      truthy(who == npc, "he walks")
+      return action("path", { spots = spots })
+    end, pathToSitOnFurniture = function(_, who, what, any)
       truthy(who == npc and what == furniture and any, "the path to it")
       return action("path", { setOnComplete = function(a, f) a.done = f end })
     end },
     ISRestAction = { new = function(_, who, what, animated)
       truthy(who == npc and what == furniture and animated, "to rest on it")
       return action("sit down", { forceProgressBar = true })
-    end },
-    ISWorldObjectContextMenu = { onGetOnBed = function(who, what)
-      truthy(who == npc and what == furniture, "in that bed")
-      if o.broken then error("no such half of the bed") end
-      g.queue[#g.queue + 1] = action("path")
-      g.queue[#g.queue + 1] = action("get in bed")
     end },
     ISBaseTimedAction = { new = function() return action("read", {
       setAnimVariable = function(_, k, v) g.vars[k] = v end,
@@ -362,11 +383,119 @@ describe("PZBody: in bed", function()
     end)
   end)
 
-  it("the game fails to: on the ground, and the log says so", function()
-    seating({ name = "Bed", broken = true }, function(g)
-      g.apply(sleep())
-      eq({ g.names(), g.events, #g.log }, { {}, { "EventSitOnGround" }, 1 })
+  it("asleep on a couch, he sits on it: it is no bed, though it is of several pieces too", function()
+    local nap = { posture = "sleep", on = SEAT }
+    seating({ name = "Couch" }, function(g) eq(g.apply(nap), { "path" }) end)
+    seating({ name = "Couch" }, function(g)
+      settled(g, nap, "seat")
+      eq({ g.vars.OnBedAnim, g.events, #g.log }, { nil, {}, 0 })
+      eq(g.apply(nap, 60000), {}, "and stays there")
     end)
+  end)
+
+  it("by the way the bed itself faces, from its head, whatever half he was sent to", function()
+    seating({ name = "Bed" }, function(g)
+      g.apply(sleep())
+      local s = Bed.spots("S", BED.x, BED.y - 1)
+      eq(g.queue[1].spots, { s[3].x, s[3].y, BED.z }, "not through a wall, nor where something stands")
+      local a = g.queue[2]
+      eq(a.bed.name, "head")
+      a:setBeforeSitDirection() -- he stands at 8.5, 21.5
+      local way, x, y = Bed.wayIn("S", BED.x, BED.y - 1, 8.5, 21.5)
+      eq({ g.vars.OnBedDirection, g.looks }, { way, { x, y } })
+      a:setWhileSittingDirection()
+      eq(g.looks, { Bed.ahead("S", 8.5, 21.5) })
+    end)
+  end)
+
+  -- The animation carries him the way his body points: he must point across the bed first.
+  it("he gets in only once he has turned to the bed, and stood so for a moment", function()
+    seating({ name = "Bed" }, function(g)
+      g.apply(sleep())
+      local a = g.queue[2]
+      local function waits(now, turning)
+        g.now, g.turning = now, turning
+        return a:waitToStart()
+      end
+      eq(waits(1000, false), true, "just there: the game has not begun to turn him")
+      eq({ g.sitsOn.name, g.faced }, { "head", 1 })
+      eq(waits(1100, true), true, "turning")
+      eq(waits(1500, true), true)
+      eq({ waits(1600, false), waits(1799, false) }, { true, true }, "turned, for a moment")
+      eq(g.turned, nil)
+      eq(waits(1800, false), false)
+      local _, x, y = Bed.wayIn("S", BED.x, BED.y - 1, 8.5, 21.5)
+      eq(g.turned, { x - 8.5, y - 21.5 }, "and exactly so")
+    end)
+  end)
+
+  it("he is drawn at the height of that bed, from when he gets in; without the Java half, as he was", function()
+    for _, java in ipairs({ true, false }) do
+      seating({ name = "Bed", java = java }, function(g)
+        g.apply(sleep())
+        local a = g.queue[2]
+        a:waitToStart()
+        eq(g.lifted, nil, "not yet")
+        g.now = 1000
+        eq(a:waitToStart(), false)
+        local want = COA.Domain.ChildBody.onBed("furniture_bedding_01_16").bedHeight
+        eq(g.lifted and g.lifted[2], java and want or nil)
+        if java then truthy(g.lifted[1] == g.npc, "he is") end
+      end)
+    end
+  end)
+
+  it("he lies beside it all the same: put in the middle of it, and the log says so", function()
+    seating({ name = "Bed" }, function(g)
+      g.apply(sleep())
+      g.queue, g.rests, g.at = {}, "bed", { BED.x - 0.3, BED.y + 0.5, 0 }
+      g.apply(sleep())
+      eq({ g.at[1], #g.log }, { BED.x - 0.3, 0 }, "getting in, from its foot")
+      g.vars.OnBedStarted = true
+      g.apply(sleep())
+      eq({ g.at, #g.log }, { { BED.x + 0.5, BED.y - 0.5, 0 }, 1 })
+      g.state, g.at = "getup", { BED.x - 0.3, BED.y + 0.5, 0 }
+      g.apply(stand(AWAY))
+      eq(g.at[1], BED.x - 0.3, "getting out, beside it is where he goes")
+    end)
+  end)
+
+  it("the game pushes him through the wall as he gets in, or out: he is held on the bed, and the log says so once", function()
+    seating({ name = "Bed" }, function(g)
+      g.apply(sleep())
+      g.queue, g.rests, g.at = {}, "bed", { BED.x + 0.4, BED.y + 0.5, 0 }
+      g.apply(sleep())
+      eq(g.at, { BED.x + 0.4, BED.y + 0.5, 0 })
+      for _ = 1, 2 do
+        g.at = { BED.x - 0.1, BED.y + 0.5, -0.02 }
+        g.apply(sleep())
+        eq(g.at, { BED.x + 0.4, BED.y + 0.5, 0 })
+      end
+      eq(#g.log, 1)
+      g.state, g.at = "getup", { BED.x - 0.1, BED.y + 0.5, 0 }
+      g.apply(stand(AWAY))
+      eq(g.at[1], BED.x + 0.4, "getting out")
+      g.state, g.rests, g.at = nil, nil, { 1, 1, 0 }
+      g.apply(stand(AWAY))
+      eq(g.at, { 1, 1, 0 }, "out of it, he goes where he likes")
+    end)
+  end)
+
+  it("no way to lie in it: asleep sitting on it", function()
+    for what, o in pairs({ half = { half = true }, nowhere = { facing = false }, no_room = { crammed = true } }) do
+      o.name = "Bed"
+      seating(o, function(g) eq({ g.apply(sleep()), g.events, #g.log }, { { "path" }, {}, 0 }, what) end)
+    end
+  end)
+
+  it("nor to sit on it: on the ground, and the log says so", function()
+    for what, o in pairs({ half = { half = true }, nowhere = { facing = false }, no_room = { crammed = true } }) do
+      o.name, o.positions = "Bed", 0
+      seating(o, function(g)
+        g.apply(sleep())
+        eq({ g.names(), g.events, #g.log }, { {}, { "EventSitOnGround" }, 1 }, what)
+      end)
+    end
   end)
 end)
 
@@ -453,5 +582,19 @@ describe("PZBody: loaded where he sat", function()
     eq(loaded({ free = { ["0,0"] = true, ["0,1"] = true } }), { 5.4, 5.4 })
     eq(loaded({ free = {} }), { 5.4, 5.4 })
     eq(loaded({ free = {}, nowhere = true }), { 5.4, 5.4 })
+  end)
+end)
+
+describe("PZBody: healed (the debug panel)", function()
+  it("all his wounds gone, by the game's own way; with no body, nothing", function()
+    seating({}, function(g, body)
+      local healed = 0
+      g.npc.getBodyDamage = always({ RestoreToFullHealth = function() healed = healed + 1 end })
+      body:heal()
+      eq(healed, 1)
+      body.body = nil
+      body:heal()
+      eq(healed, 1)
+    end)
   end)
 end)

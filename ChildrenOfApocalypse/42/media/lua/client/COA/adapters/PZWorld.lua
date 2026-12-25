@@ -90,17 +90,34 @@ local function hearingOf(npc)
   return ok and v or nil
 end
 
+-- How sick he feels, 0..4: the game's own mood for it.
+function PZWorld.sickOf(npc) return npc:getMoodles():getMoodleLevel(MoodleType.SICK) end
+
+-- Being sick takes less than this in a tick (of 100) at normal speed: the game takes at
+-- most 0.0105 for poison (BodyDamage.Update). More at once is something else.
+local SICKNESS_DROP = 0.05
+
+-- Is it being sick that cost him this much? Not while he bleeds: that takes as little.
+local function isSickness(npc, lost)
+  return PZWorld.sickOf(npc) > 0 and npc:getBodyDamage():getNumPartsBleeding() == 0
+    and lost < SICKNESS_DROP * getGameTime():getMultiplier()
+end
+
 -- Damage this tick: his overall body health dropped. From a zombie if the
--- one that attacked him last is a zombie still within reach, else "other".
+-- one that attacked him last is a zombie still within reach; from "sickness" if he is sick
+-- and it is little (however little: it adds up); else "other".
 function PZWorld:hurtThisTick(npc)
   local health = npc:getBodyDamage():getOverallBodyHealth()
   local before = self.health
   self.health = health
-  if not before or health >= before - 0.01 then return {} end
+  if not before or health >= before then return {} end
+  local lost = before - health
   local attacker = npc:getAttackedBy()
   local byZombie = attacker and instanceof(attacker, "IsoZombie")
     and math.abs(attacker:getX() - npc:getX()) <= 3 and math.abs(attacker:getY() - npc:getY()) <= 3
-  return { { source = byZombie and "zombie" or "other" } }
+  if byZombie and lost > 0.01 then return { { source = "zombie" } } end
+  if self:optional("what being sick costs him", false, isSickness, npc, lost) then return { { source = "sickness" } } end
+  return lost > 0.01 and { { source = "other" } } or {}
 end
 
 local function panicOf(npc)
@@ -148,20 +165,51 @@ local function isDrink(item)
   return fluid ~= nil and fluid:isCategory(FluidCategory.Beverage)
 end
 
+-- Why he would not have that food or drink as it is, or nil (COA/domain/Pantry): what
+-- the game's own double click leaves alone (ISInventoryPane), frozen food and tainted
+-- water. The plainest reason first. npc: who would know a poison when he sees it.
+function PZWorld.badness(item, npc)
+  if not instanceof(item, "Food") then
+    local fc = item:getFluidContainer()
+    return fc:isTainted() and "tainted" or fc:isPoisonous() and "poison" or nil
+  end
+  if item:isRotten() then return "rotten" end
+  if item:getScriptItem():isCantEat() then return item:getOpeningRecipe() and "closed" or "inedible" end
+  if item:isBurnt() then return "burnt" end
+  if item:isbDangerousUncooked() and not item:isCooked() then return "raw" end
+  if item:isFrozen() then return "frozen" end
+  if npc and npc:isKnownPoison(item) then return "poison" end
+  if item:isTainted() then return "tainted" end
+  return item:getHungChange() >= 0 and "inedible" or nil
+end
+
+-- To carry water in: empty, or with nothing but clean water in it, and not too big for
+-- a child (a bucket, a petrol can).
+local BOTTLE_LITRES = 3
+
+local function isBottle(item)
+  local fc = item:getFluidContainer()
+  if not fc or fc:getCapacity() > BOTTLE_LITRES or not fc:canAddFluid(Fluid.Water) then return false end
+  return fc:isEmpty() or (fc:isAllCategory(FluidCategory.Water) and not fc:isTainted() and not fc:isPoisonous())
+end
+
 local function pantryOf(npc)
-  local foods, drinks = {}, {}
+  local foods, drinks, bottles = {}, {}, {}
   local items = npc:getInventory():getAllEvalRecurse(function(item)
-    return instanceof(item, "Food") or isDrink(item)
+    return instanceof(item, "Food") or isDrink(item) or isBottle(item)
   end)
   for i = 0, items:size() - 1 do
     local item = items:get(i)
     if instanceof(item, "Food") then
-      foods[#foods + 1] = { id = item:getID(), name = item:getDisplayName(), rotten = item:isRotten() }
-    else
-      drinks[#drinks + 1] = { id = item:getID(), name = item:getDisplayName() }
+      foods[#foods + 1] = { id = item:getID(), name = item:getDisplayName(), bad = PZWorld.badness(item, npc) }
+    elseif isDrink(item) then
+      drinks[#drinks + 1] = { id = item:getID(), name = item:getDisplayName(), bad = PZWorld.badness(item, npc) }
+    end
+    if not instanceof(item, "Food") and isBottle(item) then
+      bottles[#bottles + 1] = { id = item:getID(), name = item:getDisplayName(), filled = item:getFluidContainer():getFilledRatio() }
     end
   end
-  return { foods = foods, drinks = drinks }
+  return { foods = foods, drinks = drinks, bottles = bottles }
 end
 
 PZWorld.isDrink = isDrink
@@ -420,6 +468,7 @@ local LAYOUT_MS = 30000
 local MAX_FLOORS = 8
 local SEAT_NAMES = { Chair = true, Chairs = true, Couch = true, Sofa = true, Armchair = true, Stool = true,
                      Bench = true, Ottoman = true }
+local NO_BACK = { Stool = true, Bench = true, Ottoman = true } -- not to sleep on
 
 -- A tile property (B42: get, nil if the tile has none). No pcall here: the
 -- game logs every error a pcall catches, with its stack, and this runs for
@@ -490,9 +539,24 @@ local function windowSpot(cell, sq, win)
   return nil
 end
 
+-- Clean water runs from it. Not from a toilet, whatever the game says.
+local function isTap(o)
+  return o:hasWater() and not o:isTaintedWater() and prop(o, "CustomName") ~= "Toilet"
+end
+
+-- The tap there, or nil: gone, or dry by now.
+function PZWorld.tapAt(x, y, z)
+  local sq = getCell():getGridSquare(x, y, z)
+  local objects = sq and sq:getObjects()
+  for i = 0, (objects and objects:size() or 0) - 1 do
+    if isTap(objects:get(i)) then return objects:get(i) end
+  end
+  return nil
+end
+
 local function scanLayout(b)
   local cell = getCell()
-  local out = { rooms = {}, windows = {}, seats = {}, beds = {}, tvs = {} }
+  local out = { rooms = {}, windows = {}, seats = {}, beds = {}, tvs = {}, water = {} }
   local roomSquares = {}
   for z = 0, MAX_FLOORS - 1 do
     local any = false
@@ -522,7 +586,11 @@ local function scanLayout(b)
                 if farFromAll(out.beds, x, y, z, 2) then out.beds[#out.beds + 1] = { x = x, y = y, z = z, room = room } end
               elseif SEAT_NAMES[name] then
                 local looks = FRONT[prop(o, "Facing") or ""] or {}
-                out.seats[#out.seats + 1] = { x = x, y = y, z = z, room = room, faceX = looks[1], faceY = looks[2] }
+                out.seats[#out.seats + 1] = { x = x, y = y, z = z, room = room, faceX = looks[1], faceY = looks[2],
+                                              back = not NO_BACK[name] or nil }
+              elseif isTap(o) then
+                local sx, sy = spotNear(cell, x, y, z, room, 1)
+                out.water[#out.water + 1] = { x = x, y = y, z = z, spotX = sx, spotY = sy, room = room }
               end
             end
           end
@@ -647,6 +715,8 @@ function PZWorld:snapshot()
       room = roomOf(npc),
       hunger = statOf(npc, CharacterStat.HUNGER),
       thirst = statOf(npc, CharacterStat.THIRST),
+      sick = self:optional("how sick he is", nil, PZWorld.sickOf, npc),
+      stench = self:optional("the stench", nil, function() return npc:getCorpseSicknessRate() > 0 end),
       pantry = self:pantry(npc, now),
       path = self.body:currentPath(),
       wounds = self:ownWounds(npc, now),

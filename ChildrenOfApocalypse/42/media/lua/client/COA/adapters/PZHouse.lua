@@ -16,8 +16,9 @@ local PZHouse = {}
 PZHouse.__index = PZHouse
 
 -- body: the PZBody adapter, to find the child's IsoPlayer.
+-- grab(item), to set: he takes that item of the game's (PZInventory).
 function PZHouse.new(body)
-  return setmetatable({ body = body, open = {} }, PZHouse) -- open: by spot id, a function giving its items
+  return setmetatable({ body = body, open = {}, grab = function() end }, PZHouse) -- open: by spot id, a function giving its items
 end
 
 -- As the loot window names it.
@@ -102,20 +103,45 @@ function PZHouse.lyingOn(squares)
   return { size = function() return #items end, get = function(_, i) return items[i + 1] end }
 end
 
--- What is in it, bags and boxes in it too: { name, type, category }.
+-- Good to eat as it is.
+local function isMeal(item, npc) return instanceof(item, "Food") and not PZWorld.badness(item, npc) end
+
+-- What is in it, bags and boxes in it too: { name, type, category, food = its id, when
+-- he can eat it as it is }.
 function PZHouse:lookIn(id) return try("a container", self.itemsIn, self, id) or {} end
 
-function PZHouse:itemsIn(id)
+-- Every item of the game's in it.
+function PZHouse:allIn(id)
   local out, items = {}, self.open[id]
   local function read(list)
     for i = 0, list:size() - 1 do
       local item = list:get(i)
-      out[#out + 1] = { name = item:getDisplayName(), type = item:getType(), category = item:getDisplayCategory() or "" }
+      out[#out + 1] = item
       if instanceof(item, "InventoryContainer") then read(item:getInventory():getItems()) end
     end
   end
   if items then read(items()) end
   return out
+end
+
+function PZHouse:itemsIn(id)
+  local out = {}
+  for i, item in ipairs(self:allIn(id)) do
+    out[i] = { name = item:getDisplayName(), type = item:getType(), category = item:getDisplayCategory() or "",
+               food = isMeal(item, self.body:npc()) and item:getID() or nil }
+  end
+  return out
+end
+
+-- He takes those (ids, item.food) out of it, the ones that are still there.
+function PZHouse:take(id, ids) try("taking food", self.takeFrom, self, id, ids) end
+
+function PZHouse:takeFrom(id, ids)
+  local wanted = {}
+  for _, n in ipairs(ids) do wanted[n] = true end
+  for _, item in ipairs(self:allIn(id)) do
+    if wanted[item:getID()] then self.grab(item) end
+  end
 end
 
 COA.Adapters.PZHouse = PZHouse

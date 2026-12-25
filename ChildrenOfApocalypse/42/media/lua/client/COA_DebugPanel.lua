@@ -22,6 +22,8 @@ local BUTTONS = {
     end },
   { "Go to mark",             function() if mark then COA.Child.goTo(mark[1], mark[2], mark[3]) end end },
   { "Sit",                    function() COA.Child.sit() end },
+  { "Sleep (at home)",        function() COA.Child.sleep() end },
+  { "Heal",                   function() COA.Child.heal() end },
   { "Hide (crouch)",          function() COA.Child.hide() end },
   { "Say hello",              function() COA.Child.say("Hi! I'm right here.") end },
   { "Switch template",        function() COA.Child.nextTemplate() end },

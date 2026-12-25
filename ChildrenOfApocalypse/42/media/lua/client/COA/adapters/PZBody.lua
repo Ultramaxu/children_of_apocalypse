@@ -12,8 +12,8 @@
 --   anything, is forceGetUp.
 -- - Sitting on furniture is what "Rest" does: ISPathFindAction to where the seat
 --   is sat on from, then ISRestAction. Lying in a bed is ISGetOnBedAction, which
---   the game has with its animations but never uses. He walks off only once he
---   is up (getUp).
+--   the game has with its animations but never uses; where from, and which way
+--   round, is ours (COA/domain/Bed). He walks off only once he is up (getUp).
 -- - Reading is an action of ours: the game's reading animation, and its book's
 --   model in his hands. There is no real book.
 -- - Climbing through a window: vanilla's walkAdjWindowOrDoor + ISClimbThroughWindow.
@@ -27,6 +27,7 @@
 -- - The look goes on the descriptor before the body is made (IsoPlayer.new
 --   copies it); clothes are real items, worn, so they save with the body.
 
+require "COA/domain/Bed"
 require "COA/domain/ChildBody"
 require "COA/adapters/PZWorld"
 
@@ -85,13 +86,14 @@ local function forgetState(self)
   self.seating, self.toGround, self.reading = nil, nil, nil
 end
 
--- Child proportions on or off, as COA/domain/ChildBody.lua says.
-local function giveProportions(self, npc)
+-- Child proportions on or off, as COA/domain/ChildBody.lua says. bed: the one he gets
+-- into, if any, to lie on top of.
+local function giveProportions(self, npc, bed)
   if not coaNpcSetProportions then return end -- the Java half isn't loaded
   local ChildBody = COA.Domain.ChildBody
   if not ChildBody.enabled then
     coaNpcClearProportions(npc)
-  elseif not coaNpcSetProportions(npc, ChildBody) then
+  elseif not coaNpcSetProportions(npc, bed and ChildBody.onBed(bed:getSprite():getName()) or ChildBody) then
     self.log("child proportions refused, see console.txt")
   end
 end
@@ -383,15 +385,96 @@ local function furnitureAt(on)
   return nil
 end
 
--- Up to that seat or bed, and on it. False: it is gone, taken, or the game has
--- no way onto it.
-local function getOn(npc, on, lying)
+-- The piece of a bed standing there, or nil.
+local function bedPieceAt(x, y, z)
+  local sq = getCell():getGridSquare(x, y, z)
+  local objects = sq and sq:getObjects()
+  for i = 0, (objects and objects:size() or 0) - 1 do
+    local props = objects:get(i):getProperties()
+    if props and props:has(IsoFlagType.bed) then return objects:get(i) end
+  end
+  return nil
+end
+
+-- Of the places to get in from, those he can stand at with no wall between it and the
+-- bed.
+local function openSpots(spots, z)
+  local out, cell = {}, getCell()
+  for _, s in ipairs(spots) do
+    local sq, bed = cell:getGridSquare(math.floor(s.x), math.floor(s.y), z), cell:getGridSquare(s.bx, s.by, z)
+    if sq and sq:isFree(false) and not sq:isBlockedTo(bed) then
+      out[#out + 1] = s
+    end
+  end
+  return out
+end
+
+-- { x, y, z, x, y, z, ... }, as the game's pathfinder wants it.
+local function flat(spots, z)
+  local out = {}
+  for _, s in ipairs(spots) do
+    out[#out + 1] = s.x
+    out[#out + 1] = s.y
+    out[#out + 1] = z
+  end
+  return out
+end
+
+local STEADY_MS = 200 -- so long turned to the bed before he gets in, as the game waits before a chair
+
+-- Up to that bed and into it, with the game's own action but our directions
+-- (COA/domain/Bed). Returns the bed to keep him on (Bed.place), or nil: half of it is
+-- gone, it faces nowhere, or there is no room to stand by it.
+local function getInBed(self, npc, piece)
+  local Bed = COA.Domain.Bed
+  local facing, sprite = COA.Adapters.PZWorld.prop(piece, "Facing"), piece:getSprite()
+  local grid = sprite:getSpriteGrid()
+  local half = { col = grid:getSpriteGridPosX(sprite), row = grid:getSpriteGridPosY(sprite),
+                 cols = grid:getWidth(), rows = grid:getHeight() }
+  local dx, dy = Bed.toHead(facing, half)
+  if not dx then return nil end
+  local hx, hy, z = piece:getX() + dx, piece:getY() + dy, piece:getZ()
+  local head = bedPieceAt(hx, hy, z)
+  local spots = openSpots(Bed.spots(facing, hx, hy), z)
+  if not head or #spots == 0 then return nil end
+  local action = ISGetOnBedAction:new(npc, head)
+  function action.setBeforeSitDirection()
+    local way, x, y = Bed.wayIn(facing, hx, hy, npc:getX(), npc:getY())
+    npc:setVariable("OnBedDirection", way)
+    npc:faceLocationF(x, y)
+  end
+  function action.setWhileSittingDirection() npc:faceLocationF(Bed.ahead(facing, npc:getX(), npc:getY())) end
+  -- The game asks if he is still turning before he has begun to, and so lets him in as he
+  -- came; and the animation then carries him that way, off the bed.
+  local steadyAt
+  function action.waitToStart(a)
+    npc:setSitOnFurnitureObject(head)
+    a:setBeforeSitDirection()
+    local now = getTimestampMs()
+    if npc:shouldBeTurning() then steadyAt = nil else steadyAt = steadyAt or now end
+    if not steadyAt or now - steadyAt < STEADY_MS then return true end
+    local px, py = npc:getX(), npc:getY()
+    local _, x, y = Bed.wayIn(facing, hx, hy, px, py)
+    npc:setTargetAndCurrentDirection(x - px, y - py)
+    giveProportions(self, npc, head)
+    return false
+  end
+  ISTimedActionQueue.add(ISPathFindAction:pathToNearest(npc, flat(spots, z)))
+  ISTimedActionQueue.add(action)
+  return Bed.place(piece:getX(), piece:getY(), z, half, { x = hx, y = hy }, spots)
+end
+
+-- Up to that seat or bed, and on it: in a bed he can't lie in, sitting. False: it is
+-- gone, taken, or the game has no way onto it.
+function PZBody:getOn(on, lying)
+  local npc = self.body
   local thing = furnitureAt(on)
   if not thing or thing:isFurnitureOccupied(npc) then return false end
   ISTimedActionQueue.clear(npc)
   if onFurniture(npc) or onGround(npc) then getUp(npc) end
-  if lying and thing:getSprite():getSpriteGrid() then
-    return (pcall(ISWorldObjectContextMenu.onGetOnBed, npc, thing))
+  if lying and on.kind == "bed" and thing:getSprite():getSpriteGrid() then -- a couch has a grid too
+    self.bed = getInBed(self, npc, thing)
+    if self.bed then return true end
   end
   if SeatingManager.getInstance():getTilePositionCount(thing) == 0 then return false end
   local path = ISPathFindAction:pathToSitOnFurniture(npc, thing, true)
@@ -408,16 +491,35 @@ end
 local BETWEEN_MS = 1500     -- between two actions the queue is empty for a moment: that is not failing
 local GET_ON_MS = 30000     -- not on it by then: he gives up
 
+-- In a bed, getting in or out: the game would let him through a wall, and here he falls.
+function PZBody:stayOnBed()
+  local npc, bed = self.body, self.bed
+  if not bed or not npc:isOnBed() then return end
+  local px, py, pz = npc:getX(), npc:getY(), npc:getZ()
+  local lying = npc:getCurrentActionContextStateName() == "onbed" and npc:getVariableBoolean("OnBedStarted")
+  local x, y, z = COA.Domain.Bed.keepOn(bed, px, py, pz, lying)
+  if not x then return end
+  if not bed.slipped then
+    bed.slipped = true
+    self.log(string.format("off the bed at %.2f,%.2f,%.2f (%s): back to %.2f,%.2f,%d", px, py, pz,
+      tostring(npc:getVariableString("OnBedDirection")), x, y, z))
+  end
+  npc:setX(x)
+  npc:setY(y)
+  npc:setZ(z)
+end
+
 -- One tick of getting down, and staying down: on the seat or bed he was told, or
 -- on the ground if that fails; up from furniture he is not to be on.
 function PZBody:settle(now)
+  self:stayOnBed()
   local npc, s = self.body, self.seating
   local kind = onFurniture(npc)
   if s then
     local failed = false
     if not s.since then
       s.since, s.busyAt = now, now
-      failed = not getOn(npc, s.on, s.lying)
+      failed = not self:getOn(s.on, s.lying)
     elseif kind then
       s.there, s.busyAt = true, now
       if kind == "bed" and s.lying and npc:getVariableBoolean("OnBedStarted")
@@ -429,7 +531,7 @@ function PZBody:settle(now)
       failed = now - s.busyAt >= BETWEEN_MS or (not s.there and now - s.since >= GET_ON_MS)
     end
     if not failed then return end
-    self.log("cannot stay on the " .. s.on.kind .. " at " .. s.on.x .. "," .. s.on.y .. ": on the ground")
+    self.log("cannot stay on the " .. s.on.kind .. " at " .. s.on.x .. "," .. s.on.y .. "," .. s.on.z .. ": on the ground")
     ISTimedActionQueue.clear(npc)
     self.seating, self.toGround = nil, true
   end
@@ -670,6 +772,11 @@ function PZBody:move(m)
   end
 end
 
+-- As good as new (the debug panel): wounds, sickness, hunger and thirst, all gone.
+function PZBody:heal()
+  if self.body then self.body:getBodyDamage():RestoreToFullHealth() end
+end
+
 -- Carry out one intent (see COA/domain/Child.lua). Posture first, so he gets
 -- up before walking off.
 function PZBody:apply(intent)
@@ -700,6 +807,7 @@ function PZBody:apply(intent)
   end
   if intent.device then self:useDevice(intent.device) end
   if intent.consume then self:consume(intent.consume) end
+  if intent.fill then self:fill(intent.fill) end
   if intent.treat then self:treat(intent.treat) end
   if intent.say then self:say(intent.say) end
 end
@@ -714,6 +822,30 @@ function PZBody:consume(c)
   if c.kind == "eat" then npc:Eat(item, c.portion) else npc:DrinkFluid(item, c.portion) end
   self.log(c.kind .. ": " .. tostring(item:getDisplayName()))
   if self.onConsumed then self.onConsumed() end
+end
+
+-- At a tap: f = { x, y, z, ids, drink } (COA/domain/Child). He drinks from it, then
+-- fills those items of his, with the game's own action. To set (PZInventory):
+-- toHand, as for a bandage, and putAway(item), back in his bag. Untested in the game.
+function PZBody:fill(f)
+  local npc, tap = self.body, COA.Adapters.PZWorld.tapAt(f.x, f.y, f.z)
+  if not tap then return end
+  ISTimedActionQueue.clear(npc)
+  local function take(item)
+    local action = ISTakeWaterAction:new(npc, item, tap, false)
+    function action.perform(a)
+      ISTakeWaterAction.perform(a)
+      if item then self.putAway(item) end
+      if self.onConsumed then self.onConsumed() end
+    end
+    ISTimedActionQueue.add(action)
+  end
+  if f.drink then take(nil) end -- nil: the game's way to say from the tap
+  for _, id in ipairs(f.ids) do
+    local item = self.toHand(id, "his")
+    if item and tap:canTransferFluidTo(item:getFluidContainer()) then take(item) end
+  end
+  self.log("at the tap: " .. #f.ids .. " to fill")
 end
 
 -- Bandage the player: t = { index, id, from, reach } (COA/domain/Child). To

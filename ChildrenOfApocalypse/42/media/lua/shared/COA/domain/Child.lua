@@ -29,7 +29,12 @@
 --                cared,                             -- the player checks or treats him now
 --                room,                              -- the room he is in (lower case), nil outside
 --                hunger, thirst,                    -- the game's, 0..1 (0: full)
---                pantry = nil | { foods = { { id, name, rotten } }, drinks = { { id, name } } },
+--                pantry = nil | { foods = { { id, name, bad } }, drinks = { { id, name, bad } }, -- bad: COA/domain/Pantry
+--                                 bottles = { { id, name, filled } } }, -- to carry water in; filled: 0..1
+--                sick = nil | 0..4, stench,         -- COA/domain/Sickness
+--                sickness = nil | { how, ate },     -- how sick he feels (Child:feeling)
+--                getting = nil | "get_water" | "get_food",      -- what he needs and sees to now (Child:getting)
+--                lookedFor = { thirsty, hungry },           -- true: he went for it in vain
 --                hurt = { { source }, ... },        -- damage this tick: "zombie" | "other"
 --                path = { { x, y, z }, ... } },     -- his current path (empty: none yet)
 --     firstAid = { his, yours },                      -- bandages (COA/domain/FirstAid)
@@ -39,8 +44,10 @@
 --     houseRules = { rules, nextId },                 -- COA/domain/HouseRules
 --     home = nil | { rooms = { { name, x, y, z } },   -- his home's layout (home life)
 --                    windows = { { x, y, z, faceX, faceY, room } }, -- inside square, and outside
---                    seats = { { x, y, z, room, faceX?, faceY? } }, -- where it looks, as (1, 0)
+--                    seats = { { x, y, z, room, faceX?, faceY?, back? } }, -- where it looks, as (1, 0);
+--                                                    -- back = true: it has one (he can sleep on it)
 --                    beds = { { x, y, z, room } },
+--                    water = { { x, y, z, spotX, spotY, room } }, -- taps that run, and where to stand
 --                    tvs = { ... } },                -- COA/domain/Television
 --     house = nil | { spots = { { id, x, y, z, spotX, spotY, what, room } } }, -- while he looks for
 --                                                    -- something: the containers of the building he is in,
@@ -78,7 +85,10 @@
 --     device  = nil | { kind = "tv", x, y, z, on?, channel?, volume? }, -- work it: on or off (true or
 --                                                    -- false), that channel, that loud (0..1)
 --     look    = nil | id,                            -- open that container (of w.house)
+--     take    = nil | { id, items },                 -- those of what he saw in it (item.food)
 --     consume = nil | { kind = "eat" | "drink", id, portion }, -- that item of his, that much
+--     fill    = nil | { x, y, z, ids, drink },       -- at the tap there: fill those items of his,
+--                                                    -- drink = true: after he drank from it
 --     treat   = nil | { index, id, from, reach },    -- bandage that wound of the player's with
 --                                                    -- that item, from = "his" | "yours",
 --                                                    -- while they are within reach (tiles)
@@ -91,11 +101,13 @@ require "COA/domain/Geo"
 require "COA/domain/Mood"
 require "COA/domain/Tiredness"
 require "COA/domain/Clearing"
+require "COA/domain/Sickness"
 require "COA/domain/behaviors/Base"
 local Geo = COA.Domain.Geo
 local Mood = COA.Domain.Mood
 local Tiredness = COA.Domain.Tiredness
 local Clearing = COA.Domain.Clearing
+local Sickness = COA.Domain.Sickness
 local Base = COA.Domain.Behaviors.Base
 
 local Child = {}
@@ -121,7 +133,8 @@ function Child.new(opts)
   c.moodData = Mood.new(opts.mood)
   c.clearing = Clearing.new(opts.mood and opts.mood.clearings)
   c.tired = Tiredness.new(opts.mood and opts.mood.tired)
-  c.sleeping = nil -- what he sleeps on, "bed" | "ground"; nil: awake
+  c.wentFor, c.lookedFor = {}, {} -- at home, for his own needs (cautious_smart: Supplies)
+  c.sleeping = nil -- what he sleeps on, "bed" | "seat" | "ground"; nil: awake
   c:order(Child.restoreOrders(opts.orders))
   return c
 end
@@ -135,6 +148,12 @@ end
 
 -- How tired he is, 0..100 (COA/domain/Tiredness); nil: not known, or he does not tire.
 function Child:tiredness() return self.tired.level end
+
+-- How sick he feels, with the world as it is now: { how, ate } (COA/domain/Sickness), or nil.
+function Child:feeling(w)
+  self.sickness = Sickness.feeling(self.sickness, w, self.lastMeal, self.cfg)
+  return self.sickness
+end
 
 -- His mood, to save, with how often he has seen the player clear zombies out,
 -- and how tired he is.
@@ -200,6 +219,17 @@ function Child:wishFor(o)
   if self.talk then self.talk.wish = self.wish end
 end
 
+-- Is he to be told what containers there are here (w.house), next tick?
+function Child:wantsHouse()
+  return self.wantHouse == true or self.searching ~= nil and not self.searching.spots
+end
+
+-- What he needs and is seeing to now ("get_water", "get_food"), or nil.
+function Child:getting()
+  local wish = self.wish
+  return wish and self.behavior:isSupply(wish.name) and wish.name or nil
+end
+
 -- The player says something to him. At home, he comes and stays beside them until
 -- neither has said anything for cfg.talkHoldMs (cautious_smart's home life):
 --   talk = { at = the last word, wish? = what he was told to do meanwhile (wishFor),
@@ -254,6 +284,7 @@ end
 -- One tick: what does he intend to do, given the world snapshot?
 function Child:decide(w)
   Clearing.update(self.clearing, w, self.cfg)
+  self.wantHouse = nil
   return self.behavior:decide(self, w)
 end
 

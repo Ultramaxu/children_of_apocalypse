@@ -1,6 +1,6 @@
 """TalkingMind: events that wake him, and the budget that keeps them in check."""
 from coa_sidecar.budget import Budget, InMemoryBudgetStore, Limits
-from coa_sidecar.minds import IF_YOU_LIKE, MUSE, MUSING_WORDS, TIRED_LINE, TONES, WAKEUPS, Command, TalkingMind
+from coa_sidecar.minds import IF_YOU_LIKE, MUSE, MUSING_WORDS, SICK_WORDS, SLEPT_WORDS, TIRED_LINE, TONES, WAKEUPS, Command, TalkingMind
 from coa_sidecar.schema import load_schema
 from fakes import event
 from test_talking_mind import FakeLLM, said, talks
@@ -32,6 +32,7 @@ def test_many_zombies_wake_him():
 
 def test_each_wakeup_tells_the_model_what_happened():
     cases = {"player_hurt": ({}, "Bob"), "child_hurt": ({"by": "zombie"}, "zombie"),
+             "sickness_hurts": ({}, "You are sick, and it is wearing you out: you feel weaker than before."),
              "player_back": ({"hours": 5}, "5"), "entered_avoid_area": ({"name": "the mall"}, "the mall")}
     for type, (data, needle) in cases.items():
         llm = FakeLLM(SAYS)
@@ -200,7 +201,9 @@ REMARKS = {"belongings": {"given": ["Hat"]}, "player_armed": {"weapon": "Axe"}, 
            "player_wounded": {"where": ["Head"]}, "player_bloody": {"amount": "some"}, "player_drunk": {"level": "tipsy"},
            "treated_player": {"outcome": "done", "where": "Neck"}, "was_treated": {"where": ["Neck"]},
            "own_needs": {"need": "hungry"}, "weather": {"what": "rain"}, "musing": {"about": "world"},
-           "heard_broadcast": {"source": "tv", "lines": ["Hi."]}, "free_time": {}, "woken": {"by": "tv"}}
+           "heard_broadcast": {"source": "tv", "lines": ["Hi."]}, "free_time": {}, "woken": {"by": "tv"},
+           "woke_up": {"hours": 8, "on": "bed"}, "got_supplies": {"what": "water", "outcome": "got"},
+           "feeling_sick": {"how": "sick"}}
 
 
 def test_what_he_notices_is_a_remark_with_a_budget_of_its_own():
@@ -240,6 +243,21 @@ def test_what_he_notices_of_the_player_and_around_him():
         ("player_drunk", {"level": "drunk"}, "You notice that Bob has been drinking: properly drunk."),
         ("own_needs", {"need": "thirsty"}, "You are thirsty, and you have nothing to drink on you."),
         ("own_needs", {"need": "hungry"}, "You are hungry, and you have nothing to eat on you."),
+        ("own_needs", {"need": "thirsty", "looked": True},
+         "You are thirsty, and you have nothing to drink on you. You went to get water at home, and there was none."),
+        ("got_supplies", {"what": "water", "outcome": "got", "room": "kitchen"},
+         "You have been to the tap (kitchen): you have water now."),
+        ("got_supplies", {"what": "water", "outcome": "none"}, "You went to get water, but you could not get any."),
+        ("own_needs", {"need": "hungry", "looked": True},
+         "You are hungry, and you have nothing to eat on you. You looked for food at home, and there was none."),
+        ("got_supplies", {"what": "food", "outcome": "got", "room": "kitchen", "container": "Fridge", "items": ["Apple", "Pear"]},
+         "You have helped yourself to something to eat: Apple, Pear, from the Fridge (kitchen). You have it on you."),
+        ("got_supplies", {"what": "food", "outcome": "none"},
+         "You looked for something to eat in the whole house, but there is nothing you can eat."),
+        ("feeling_sick", {"how": "queasy"}, "You feel a little sick to your stomach."),
+        ("feeling_sick", {"how": "sick", "ate": "Stew"},
+         "You feel sick, as if you could throw up. Not long before, you ate: Stew. Maybe it was that."),
+        ("feeling_sick", {"how": "awful"}, "You feel awful, sicker than you have ever been."),
         ("own_needs", {"need": "tired"}, "You are tired: you have been up too long."),
         ("weather", {"what": "thunder"}, "It is thundering."),
         ("weather", {"what": "rain"}, "It has started to rain."),
@@ -284,6 +302,21 @@ def test_a_loud_tv_or_radio_wakes_him_and_he_grumbles():
     assert m.handle(wake("woken", {"by": "tv"})) == [Command("say_line", {"key": "tooLoud", "vars": {}})]
 
 
+def test_waking_up_by_himself_he_knows_how_he_slept_and_may_choose_what_to_do():
+    for on, hours, words in [("bed", 9, "about 9 hours in a bed"), ("seat", 1.5, "about 1.5 hours sitting on a chair or a couch"),
+                             ("ground", 1, "about 1 hour on the ground")]:
+        text, _ = noticed("woke_up", {"on": on, "hours": hours, "tone": "calm"})
+        assert text == (f"You have just woken up by yourself, after {words}. If you are at home, you may choose what to do "
+                        f"now (do_at_home). {IF_YOU_LIKE} {TONES['calm']}")
+    assert set(SLEPT_WORDS) == set(load_schema("Event", "coa/v1")["$defs"]["sleeps_on"]["enum"])
+
+
+def test_the_words_for_how_sick_he_is_are_the_games():
+    assert set(SICK_WORDS) == set(load_schema("Event", "coa/v1")["$defs"]["feeling_sick"]["properties"]["how"]["enum"])
+    m = mind(FakeLLM(), Limits(events_per_game_hour=0, remarks_per_game_hour=9, calls_per_day=5))
+    assert m.handle(wake("sickness_hurts")) == [Command("say_line", {"key": "sicknessHurts", "vars": {}})]
+
+
 def test_a_bite_on_the_player_is_urgent():
     text, m = noticed("player_bitten", {"where": ["Neck"]})
     assert text == "You see a bite on Bob: Neck. You know what a bite can mean."
@@ -302,7 +335,10 @@ def test_over_the_budget_the_line_is_the_one_for_what_it_is():
                             ("player_bloody", {"amount": "lots"}, "playerBloody_calm"),
                             ("treated_player", {"outcome": "no_bandage"}, "treatedPlayer_no_bandage_calm"),
                             ("was_treated", {"where": ["Head"]}, "wasTreated_calm"),
-                            ("musing", {"about": "silly"}, "musing_silly_calm")]:
+                            ("musing", {"about": "silly"}, "musing_silly_calm"),
+                            ("woke_up", {"hours": 8, "on": "ground"}, "wokeUp_ground_calm"),
+                            ("got_supplies", {"what": "water", "outcome": "got"}, "gotSupplies_got_calm"),
+                            ("feeling_sick", {"how": "awful"}, "feelingSick_awful_calm")]:
         assert m.handle(wake(kind, {**data, "tone": "calm"})) == [Command("say_line", {"key": key, "vars": {}})]
 
 

@@ -26,7 +26,7 @@
 --           the tone (COA/domain/Senses), and minor if it is small talk:
 --           treated_player { outcome, where? }, was_treated { where },
 --           player_wounded { where }, player_bloody { amount }, player_drunk { level },
---           own_needs { need }, weather { what }, musing { about },
+--           own_needs { need }, feeling_sick { how, ate? }, weather { what }, musing { about }, woke_up { hours, on },
 --           player_armed { weapon, kind }, player_outfit { put_on?, took_off? }
 --           (with no mind online he says a line), belongings { given?, taken?, put_on?, took_off? }
 --           (what the player gave him, took, put on him or took off him),
@@ -34,12 +34,15 @@
 --           free_time {} (at home, with nothing to do: his mind may choose),
 --           search_over { what, outcome, looked, items?, container?, room? }
 --           (he looked for something; with no mind online he says how it went),
+--           got_supplies { what, outcome, room?, container?, items? } (at home, he saw to his water or food: asked to, or
+--           of his own accord, then small talk),
 --           encounter_over { seconds, zombies, kills?, times?, habit? } (safe
 --           again after zombies, and what the player did of it, COA/domain/Clearing;
 --           with no mind online he may remark on it himself)
 --   mind:  online() -> bool  (optional) is a mind there to react? If not, he
 --          reacts with a line of his own
---   house: spots() -> { spot, ... } | nil, lookIn(id) -> { item, ... }  (optional)
+--   house: spots() -> { spot, ... } | nil, lookIn(id) -> { item, ... },
+--          take(id, { item.food, ... })  (optional)
 --          the containers of the building he is in (nil: he is in none), and
 --          what is in one he opens (Child.lua: house, looked)
 --   log:   function(message)
@@ -294,6 +297,8 @@ function ChildService:passNews(snap)
       end
     elseif n.type == "treated_player" then
       Senses.treated(self.senses, n.data) -- he tells it next tick
+    elseif n.type == "woke_up" then
+      Senses.wokeUp(self.senses, n.data)
     elseif n.type == "encounter_over" then
       if self.mind.online() then
         self.events:emit("encounter_over", { seconds = n.data.seconds, zombies = n.data.zombies,
@@ -306,6 +311,14 @@ function ChildService:passNews(snap)
         self.events:emit("search_over", n.data)
       else
         self:sayLine("searchOver_" .. n.data.outcome, { item = n.data.items and n.data.items[1], container = n.data.container })
+      end
+    elseif n.type == "got_supplies" then
+      local asked = n.data.asked
+      n.data.asked = nil
+      if asked then
+        self.events:emit("got_supplies", n.data) -- only a mind asks it of him
+      elseif n.data.outcome == "got" then
+        Senses.gotSupplies(self.senses, n.data)
       end
     elseif n.type == "free_time" then
       if self.mind.online() then
@@ -367,9 +380,13 @@ function ChildService:mood()
   return self.child:mood()
 end
 
--- How tired he is, 0..100, or nil (Child:tiredness), and whether he is asleep.
+-- How tired he is, 0..100, or nil (Child:tiredness), whether he is asleep, and on what:
+-- "bed" | "seat" | "ground", or nil.
 function ChildService:tiredness() return self.child:tiredness() end
 function ChildService:asleep() return self.child.sleeping ~= nil end
+-- How sick he feels: { how, ate } (COA/domain/Sickness), or nil.
+function ChildService:sickness() return self.child.sickness end
+function ChildService:asleepOn() return self.child.sleeping end
 
 function ChildService:saveOrders()
   local o = self.child:orders()
@@ -474,11 +491,13 @@ function ChildService:tick()
   snap.houseRules = self:houseRules()
   local home = snap.places.home
   snap.home = home and self.world.homeLayout and self.world:homeLayout(home) or nil
-  if self.child.searching and not self.child.searching.spots then
+  if self.child:wantsHouse() then
     local spots = self.house:spots()
     snap.house = spots and { spots = spots } or nil
   end
   snap.child.tired = self.child:tiredness()
+  snap.child.sickness = self.child:feeling(snap)
+  snap.child.getting, snap.child.lookedFor = self.child:getting(), self.child.lookedFor
   snap.looked, self.looked = self.looked, nil
   self.lastSnap = snap
   self:checkAreas(snap)
@@ -491,6 +510,8 @@ function ChildService:tick()
   self.body:apply(self.lastIntent)
   local id = self.lastIntent.look
   if id then self.looked = { id = id, items = self.house:lookIn(id) } end
+  local take = self.lastIntent.take
+  if take then self.house:take(take.id, take.items) end
   local now = self.child:orders()
   if not self.savedOrders or not sameOrders(now, self.savedOrders) then self:saveOrders() end
   self.store:saveMood(self.child:moodState())

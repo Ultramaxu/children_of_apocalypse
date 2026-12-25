@@ -6,6 +6,7 @@
 --   Following   the player's lead on crouching, windows, fight episodes
 --   Staying     stay and hide away from home: hiding spots, activities, sleep
 --   HomeLife    staying at home: activities, sleep, hiding in the house
+--   Supplies    at home: filling his bottles, getting food
 --   Obedience   keeping house rules, being caught, secrets
 --
 -- His tree (buildTree), most urgent first:
@@ -25,12 +26,15 @@
 
 require "COA/domain/bt/BT"
 require "COA/domain/behaviors/Base"
+require "COA/domain/Slept"
 require "COA/domain/behaviors/cautious_smart/Reflexes"
 require "COA/domain/behaviors/cautious_smart/Following"
 require "COA/domain/behaviors/cautious_smart/Staying"
 require "COA/domain/behaviors/cautious_smart/HomeLife"
+require "COA/domain/behaviors/cautious_smart/Supplies"
 require "COA/domain/behaviors/cautious_smart/Obedience"
 local BT = COA.Domain.BT
+local Slept = COA.Domain.Slept
 local Base = COA.Domain.Behaviors.Base
 local Parts = COA.Domain.Behaviors.CautiousSmartParts
 
@@ -104,6 +108,12 @@ local CautiousSmart = Base:extend({
       { name = "tv", weight = 0.15 },
       { name = "see_player", weight = 0.2 }, -- what is the player up to?
     },
+    refillBelow = 0.3,        -- all he can carry water in is this empty (0..1): he goes and fills it...
+    fillReachTiles = 2,       -- ...from the tap no farther than this...
+    fillSettleMs = 1500,      -- ...is done this long after his hands stopped...
+    fillGiveUpMs = 60000,     -- ...or gives up after this long at the tap
+    foodToTake = 2,           -- hungry, with nothing on him: he takes this many things to eat
+    supplyAgainHours = 2,     -- he goes for water, or for food, by himself at most this often (game hours)
     preferBoost = 3,          -- an activity a house rule favours: odds times this
     obedience = 0.85,         -- chance he keeps a house rule, each time it matters...
     lowHope = 30,             -- ...less, with hope below this...
@@ -113,7 +123,7 @@ local CautiousSmart = Base:extend({
 })
 
 -- Its parts' methods. A method in two parts (or one of the above) is a mistake.
-for _, partName in ipairs({ "Reflexes", "Following", "Staying", "HomeLife", "Obedience" }) do
+for _, partName in ipairs({ "Reflexes", "Following", "Staying", "HomeLife", "Supplies", "Obedience" }) do
   for k, v in pairs(Parts[partName]) do
     if rawget(CautiousSmart, k) ~= nil then error("cautious_smart: " .. k .. " is defined twice") end
     CautiousSmart[k] = v
@@ -178,6 +188,7 @@ function CautiousSmart:onOrder(c, o)
   c.activity = nil        -- staying: "wander" | "idle" | "sit" | "sleep"
   c.sleptRough = nil      -- staying: he fell asleep there tonight
   c.napping = nil         -- at home: too tired to stay up, until he is rested
+  c.slept = Slept.new()   -- how long he has been asleep
   c.nextActivityAt = nil
   c.pathCheck = nil       -- staying: the move whose path must stay inside the radius
   c.slip = nil            -- the latest crouch roll, while panicked
@@ -201,6 +212,20 @@ function CautiousSmart:beforeTree(c, w)
       c.flight = nil
       if c.random() < c.cfg.flightChance then c.flight = self:flightTarget(c, w) end
     end
+  end
+end
+
+-- Waking up by himself is news, and he is not also asked what to do with his time
+-- (HomeLife:freeTime). A talk, a zombie, a scare or a wound to bandage woke him: it
+-- is not; nor are new orders (onOrder). The talk that sent him to bed does not wake him.
+function CautiousSmart:afterTree(c, w)
+  local woke = Slept.update(c.slept, w.hours, {
+    sleeping = c.sleeping, toBed = c.homeActivity == "sleep",
+    woken = c:talking(w.now) and not c.talk.toBed or c.treating ~= nil or self:perceivesZombie(c, w) or self:isPanicked(c, w),
+  }, c.cfg)
+  if woke then
+    c.freeAt = w.hours
+    self:news(c, "woke_up", woke)
   end
 end
 

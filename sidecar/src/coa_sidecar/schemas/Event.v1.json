@@ -58,12 +58,24 @@
       "then": {"properties": {"data": {"$ref": "#/$defs/child_hurt"}}}
     },
     {
+      "if": {"properties": {"type": {"const": "sickness_hurts"}}},
+      "then": {"properties": {"data": {"$ref": "#/$defs/sickness_hurts"}}}
+    },
+    {
       "if": {"properties": {"type": {"const": "player_back"}}},
       "then": {"properties": {"data": {"$ref": "#/$defs/player_back"}}}
     },
     {
       "if": {"properties": {"type": {"const": "woken"}}},
       "then": {"properties": {"data": {"$ref": "#/$defs/woken"}}}
+    },
+    {
+      "if": {"properties": {"type": {"const": "woke_up"}}},
+      "then": {"properties": {"data": {"$ref": "#/$defs/woke_up"}}}
+    },
+    {
+      "if": {"properties": {"type": {"const": "got_supplies"}}},
+      "then": {"properties": {"data": {"$ref": "#/$defs/got_supplies"}}}
     },
     {
       "if": {"properties": {"type": {"const": "belongings"}}},
@@ -96,6 +108,10 @@
     {
       "if": {"properties": {"type": {"const": "own_needs"}}},
       "then": {"properties": {"data": {"$ref": "#/$defs/own_needs"}}}
+    },
+    {
+      "if": {"properties": {"type": {"const": "feeling_sick"}}},
+      "then": {"properties": {"data": {"$ref": "#/$defs/feeling_sick"}}}
     },
     {
       "if": {"properties": {"type": {"const": "weather"}}},
@@ -243,6 +259,8 @@
         "water": {"$ref": "#/$defs/measure"},
         "energy": {"$ref": "#/$defs/measure"},
         "asleep": {"type": "boolean"},
+        "asleep_on": {"$ref": "#/$defs/sleeps_on"},
+        "sick": {"$ref": "#/$defs/feeling_sick"},
         "outside": {"type": "boolean"},
         "zombies_near": {"$ref": "#/$defs/measure"},
         "bodies_near": {"$ref": "#/$defs/measure"},
@@ -441,7 +459,19 @@
     "own_needs": {
       "type": "object",
       "required": ["need"],
-      "properties": {"need": {"enum": ["thirsty", "hungry", "tired"]}, "tone": {"$ref": "#/$defs/tone"}, "minor": {"$ref": "#/$defs/minor"}}
+      "properties": {"need": {"enum": ["thirsty", "hungry", "tired"]}, "looked": {"description": "true: the child went for some at home, in vain.", "type": "boolean"}, "tone": {"$ref": "#/$defs/tone"}, "minor": {"$ref": "#/$defs/minor"}}
+    },
+    "sickness_hurts": {"description": "Being sick has cost the child health.", "type": "object"},
+    "feeling_sick": {
+      "description": "How sick the child feels; ate: what they had eaten not long before it came on.",
+      "type": "object",
+      "required": ["how"],
+      "properties": {
+        "how": {"enum": ["queasy", "sick", "awful"]},
+        "ate": {"type": "string"},
+        "tone": {"$ref": "#/$defs/tone"},
+        "minor": {"$ref": "#/$defs/minor"}
+      }
     },
     "weather": {
       "type": "object",
@@ -472,6 +502,35 @@
       "type": "object",
       "required": ["by"],
       "properties": {"by": {"$ref": "#/$defs/source"}, "channel": {"type": "string"}}
+    },
+    "sleeps_on": {
+      "description": "What the child sleeps on; seat: a chair or a couch.",
+      "enum": ["bed", "seat", "ground"]
+    },
+    "woke_up": {
+      "description": "The child woke up without being woken: in the morning, or rested.",
+      "type": "object",
+      "required": ["hours", "on"],
+      "properties": {
+        "hours": {"description": "How long the child slept, in game hours, to the nearest half.", "type": "number"},
+        "on": {"$ref": "#/$defs/sleeps_on"},
+        "tone": {"$ref": "#/$defs/tone"},
+        "minor": {"$ref": "#/$defs/minor"}
+      }
+    },
+    "got_supplies": {
+      "description": "At home, the child saw to what they need. With a tone: of their own accord; without: they were told to.",
+      "type": "object",
+      "required": ["what", "outcome"],
+      "properties": {
+        "what": {"enum": ["water", "food"]},
+        "outcome": {"enum": ["got", "none"]},
+        "room": {"type": "string"},
+        "container": {"description": "food: what it was in.", "type": "string"},
+        "items": {"$ref": "#/$defs/names"},
+        "tone": {"$ref": "#/$defs/tone"},
+        "minor": {"$ref": "#/$defs/minor"}
+      }
     },
     "heard_broadcast": {
       "type": "object",

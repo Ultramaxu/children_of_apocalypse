@@ -40,6 +40,12 @@ local function item(name, o)
   function i:getEquippedWeight() return i.weight * 0.3 end
   function i:isBroken() return i.broken == true end
   function i:isRotten() return i.rotten == true end
+  function i:isBurnt() return false end
+  function i:isFrozen() return false end
+  function i:isTainted() return false end
+  function i:isbDangerousUncooked() return false end
+  function i:getHungChange() return -0.1 end
+  function i:getScriptItem() return { isCantEat = function() return false end } end
   function i:getContainer() return i.container end
   function i:getFluidContainer() return nil end
   function i:IsInventoryContainer() return i.inner ~= nil end
@@ -63,6 +69,7 @@ local function character()
   c.inventory = container(c)
   function c:getInventory() return c.inventory end
   function c:getInventoryWeight() return 2 end
+  function c:isKnownPoison() return false end
   function c:getWornItems()
     return { size = function() return #c.worn end,
              get = function(_, n)
@@ -116,7 +123,7 @@ describe("PZInventory: what is on the child", function()
     local by = {}
     for _, i in ipairs(t.items) do by[i.name] = i end
     eq({ by.Hat.kind, by.Hat.worn, by.Hat.location }, { "clothes", true, "base:hat" })
-    eq({ by.Apple.kind, by.Apple.worn, by.Apple.rotten, by.Apple.inBag }, { "food", false, true, false })
+    eq({ by.Apple.kind, by.Apple.worn, by.Apple.bad, by.Apple.inBag }, { "food", false, "rotten", false })
     eq({ by.Rope.kind, by.Rope.inBag }, { "other", true })
     eq(by["School Bag"].kind, "bag")
     eq(t.bag, { id = bag.id, name = "School Bag", free = 6, reduction = 0.6 })
@@ -383,5 +390,39 @@ describe("PZInventory: a bandage in his hands", function()
     npc.inventory.add = add
     transfer(player, yours, npc.inventory)
     eq(changes, { "given Bandage" })
+  end)
+end)
+
+describe("PZInventory: helping himself", function()
+  local function fridge(...)
+    local f, drawn = container(), {}
+    for _, i in ipairs({ ... }) do f:add(i) end
+    function f:setDrawDirty(v) drawn[#drawn + 1] = v end
+    function f:getParent() return "the fridge" end
+    _G.ItemPicker = { updateOverlaySprite = function(o) drawn[#drawn + 1] = o end }
+    return f, drawn
+  end
+
+  it("into his bag, or his pockets: no news of a gift; the container shows it", function()
+    local inv, npc, _, changes = setup()
+    local apple, pear = item("Apple"), item("Pear")
+    local _, drawn = fridge(apple, pear)
+    inv:grab(apple)
+    truthy(apple.container == npc.inventory)
+    eq(drawn, { true, "the fridge" })
+    local bag = bagItem("School Bag")
+    npc.inventory:add(bag); npc:setWornItem("base:back", bag, false)
+    inv:grab(pear)
+    truthy(pear.container == bag.inner)
+    eq(changes, {})
+  end)
+
+  it("no room for it on him: he leaves it", function()
+    local inv, npc = setup()
+    local sack = item("Sack of Potatoes", { weight = 9 })
+    local f = fridge(sack)
+    npc.inventory:setCapacity(8)
+    inv:grab(sack)
+    truthy(sack.container == f)
   end)
 end)

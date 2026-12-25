@@ -14,7 +14,7 @@ Every LLM call costs money. The budget keeps the child from spending freely:
 | **Talk**: you said something to him. | The day's cap only. |
 | **Upkeep**: folding his memories. | Never refused (memories must not be lost), but counted. |
 
-Small talk (your weapon, your clothes, the weather, his own thoughts) leaves the hour's last remark
+Small talk (your weapon, your clothes, the weather, how he slept, his own thoughts) leaves the hour's last remark
 for what matters. Events and remarks are counted apart: however much he remarks on, the urgent
 calls are still there when someone gets hurt.
 

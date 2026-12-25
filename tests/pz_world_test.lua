@@ -325,3 +325,39 @@ describe("PZWorld: whose snapshot it is", function()
       end)
   end)
 end)
+
+describe("PZWorld: how sick he is", function()
+  local PZWorld = require "COA/adapters/PZWorld"
+  local function npc(o)
+    return { getX = function() return 0 end, getY = function() return 0 end,
+             getMoodles = function() return { getMoodleLevel = function(_, what) return what == "sick" and o.level or 0 end } end,
+             getBodyDamage = function() return { getOverallBodyHealth = function() return o.health end, getNumPartsBleeding = function() return o.bleeding or 0 end } end,
+             getAttackedBy = function() return o.zombie end }
+  end
+
+  it("as the game's own mood for it", function()
+    with({ MoodleType = { SICK = "sick" } }, function() eq(PZWorld.sickOf(npc({ level = 3 })), 3) end)
+  end)
+
+  -- What the game takes for poison, at most, in one tick at normal speed (BodyDamage.Update).
+  local POISON = 0.0035 * 3
+
+  it("the little health it costs is the sickness; more, by a zombie, or while he bleeds, is not", function()
+    local zombie = { getX = function() return 1 end, getY = function() return 1 end }
+    local speed = 1
+    with({ MoodleType = { SICK = "sick" }, instanceof = function(o, class) return o == zombie and class == "IsoZombie" end,
+           getGameTime = function() return { getMultiplier = function() return speed end } end }, function()
+      local function lost(drop, level, by, bleeding)
+        local world = PZWorld.new()
+        world:hurtThisTick(npc({ level = level, health = 100 }))
+        local hurt = world:hurtThisTick(npc({ level = level, health = 100 - drop, zombie = by, bleeding = bleeding }))
+        return hurt[1] and hurt[1].source
+      end
+      eq({ lost(POISON, 1), lost(POISON / 3, 1), lost(3, 1), lost(0.02, 0), lost(0.02, 1, nil, 1), lost(0.02, 1, zombie) },
+         { "sickness", "sickness", "other", "other", "other", "zombie" })
+      eq({ lost(0, 1), lost(POISON / 3, 0) }, {}, "none, or too little to tell")
+      speed = 40
+      eq({ lost(40 * POISON, 1), lost(3, 1) }, { "sickness", "other" }, "time runs faster")
+    end)
+  end)
+end)

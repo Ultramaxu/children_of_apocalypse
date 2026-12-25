@@ -355,7 +355,7 @@ def test_a_known_place_upstairs_keeps_its_floor_and_avoiding_it_is_done():
 
 def test_an_unknown_rule_activity_lists_them_all():
     assert house_rule_problem({"kind": "forbid", "activity": "juggle"}) == (
-        "unknown activity 'juggle'; the activities are: harmonica, read, roam, see_player, sit, tv, window")
+        "unknown activity 'juggle'; the activities are: get_food, get_water, harmonica, read, roam, see_player, sit, tv, window")
     assert house_rule_problem({"kind": "forbid", "activity": "tv", "from": 22, "to": 30}) == (
         "from and to are hours of the day, 0 to 24")
 

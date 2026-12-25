@@ -237,13 +237,16 @@ describe("senses: his own needs", function()
     g.w.child.thirst = CFG.drinkAtThirst - 0.01
     eq(g.told("own_needs"), nil, "not yet")
     g.w.child.hunger, g.w.child.thirst = CFG.eatAtHunger, CFG.drinkAtThirst
-    g.w.child.pantry = { foods = { { id = 1, rotten = false } }, drinks = { { id = 2 } } }
+    g.w.child.pantry = { foods = { { id = 1 } }, drinks = { { id = 2 } } }
     eq(g.told("own_needs"), nil, "he has some")
-    g.w.child.pantry = { foods = { { id = 1, rotten = true } }, drinks = {} }
+    g.w.child.pantry = { foods = { { id = 1, bad = "rotten" } }, drinks = {} }
     local data, line = g.told("own_needs")
     eq({ data, line }, { { need = "thirsty" }, "ownNeeds_thirsty_calm" })
     eq(g.told("own_needs"), { need = "hungry" }, "the food is rotten")
     eq(g.told("own_needs"), nil, "both said")
+    g = setup()
+    g.w.child.thirst, g.w.child.pantry = CFG.drinkAtThirst, { foods = {}, drinks = { { id = 1, bad = "tainted" } } }
+    eq(g.told("own_needs"), { need = "thirsty" }, "nothing he can drink")
   end)
 
   it("said again when it has lasted for hours, or when it comes back", function()

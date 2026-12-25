@@ -94,6 +94,47 @@ describe("PZHouse: the containers", function()
     end)
   end)
 
+  it("what he can eat as it is has its id: as the game's own double click would, and not frozen", function()
+    local function eaten(o)
+      local i = item("Stew", "Food")
+      i.class, i.getID = "Food", always(7)
+      i.getHungChange, i.isFrozen, i.isRotten, i.isBurnt = always(o.hunger or -0.1), always(o.frozen or false), always(o.rotten or false), always(o.burnt or false)
+      i.isTainted, i.getOpeningRecipe = always(o.tainted or false), always(nil)
+      i.getScriptItem = always({ isCantEat = always(o.closed or false) })
+      i.isbDangerousUncooked, i.isCooked = always(o.raw or o.cooked or false), always(o.cooked or false)
+      i.poison = o.poison
+      local id
+      game({ ["0,0"] = { objects = { object(container("fridge", { i })) } } }, function(house)
+        local npc = house.body:npc()
+        npc.isKnownPoison = function(_, what) return what.poison == true end
+        id = house:lookIn(house:spots()[1].id)[1].food
+      end)
+      return id
+    end
+    eq({ eaten({}), eaten({ cooked = true }) }, { 7, 7 })
+    for _, bad in ipairs({ "frozen", "rotten", "burnt", "closed", "raw", "poison", "tainted" }) do eq(eaten({ [bad] = true }), nil, bad) end
+    eq(eaten({ hunger = 0 }), nil, "a spice")
+  end)
+
+  it("taking: those of its items, if they are still there", function()
+    local apple, pear = item("Apple", "Food"), item("Pear", "Food")
+    apple.getID, pear.getID = always(1), always(2)
+    local lunch = item("Lunch Bag", "Container", { pear })
+    lunch.getID = always(3)
+    game({ ["0,0"] = { objects = { object(container("fridge", { apple, lunch })) } } }, function(house)
+      local taken = {}
+      house.grab = function(what) taken[#taken + 1] = what:getDisplayName() end
+      local id = house:spots()[1].id
+      house:lookIn(id)
+      house:take(id, { 2, 1, 9 })
+      eq(taken, { "Apple", "Pear" })
+      house:take("nothing", { 1 })
+      house.grab = function() error("no") end
+      house:take(id, { 1 })
+      eq(#taken, 2, "he is not stopped")
+    end)
+  end)
+
   it("what lies on a room's floor is a place to look, once a room", function()
     local function lying(name) return { getItem = always(item(name, "Tool")) } end
     game({ ["1,0"] = { floor = { lying("Hammer") } }, ["2,0"] = { floor = { lying("Saw") } } }, function(house)
@@ -169,12 +210,15 @@ describe("PZWorld: TVs", function()
 end)
 
 describe("PZWorld: the seats and beds of his house", function()
-  it("each seat, and which way it looks, if the game says; a bed once, not each of its halves", function()
-    local function thing(name, facing)
-      return { getProperties = always({ get = function(_, k) return ({ CustomName = name, Facing = facing })[k] end }) }
+  it("each seat, which way it looks, if the game says, and whether it has a back; a bed once, not each of its halves; the taps", function()
+    local function thing(name, facing, water)
+      return { getProperties = always({ get = function(_, k) return ({ CustomName = name, Facing = facing })[k] end }),
+               hasWater = always(water ~= nil), isTaintedWater = always(water == "tainted") }
     end
     local THINGS = { ["0,0"] = thing("Chair", "N"), ["1,0"] = thing("Couch", "E"), ["2,0"] = thing("Stool"),
-                     ["0,2"] = thing("Bed", "S"), ["0,3"] = thing("Bed", "S"), ["2,2"] = thing("Fridge", "S") }
+                     ["0,2"] = thing("Bed", "S"), ["0,3"] = thing("Bed", "S"), ["2,2"] = thing("Fridge", "S"),
+                     ["3,0"] = thing("Sink", "S", "clean"), ["3,3"] = thing("Toilet", "S", "clean"), ["3,2"] = thing("Rain Barrel", "S", "tainted"),
+                     ["3,1"] = thing("Sink", "S") }
     local cell = { getGridSquare = function(_, x, y, z)
       if z > 0 then return nil end
       return { getX = always(x), getY = always(y), getZ = always(z), isFree = always(true),
@@ -184,9 +228,13 @@ describe("PZWorld: the seats and beds of his house", function()
            getZomboidRadio = always({ getScriptManager = always({ getCurrentTimeStamp = always(0), getChannelsList = always(list({})) }) }) },
       function()
         local layout = PZWorld.new():homeLayout({ bounds = { x1 = 0, y1 = 0, x2 = 3, y2 = 3 } })
-        eq(layout.seats, { { x = 0, y = 0, z = 0, room = "den", faceX = 0, faceY = -1 },
-                           { x = 1, y = 0, z = 0, room = "den", faceX = 1, faceY = 0 }, { x = 2, y = 0, z = 0, room = "den" } })
+        eq(layout.seats, { { x = 0, y = 0, z = 0, room = "den", faceX = 0, faceY = -1, back = true },
+                           { x = 1, y = 0, z = 0, room = "den", faceX = 1, faceY = 0, back = true }, { x = 2, y = 0, z = 0, room = "den" } })
         eq(layout.beds, { { x = 0, y = 2, z = 0, room = "den" } })
+        eq(#layout.water, 1, "a tap that runs, with clean water; not the toilet")
+        local tap = layout.water[1]
+        eq({ tap.x, tap.y, tap.z, tap.room }, { 3, 0, 0, "den" })
+        eq(math.max(math.abs(tap.spotX - 3), math.abs(tap.spotY)), 1, "where to stand")
       end)
   end)
 end)

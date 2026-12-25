@@ -14,6 +14,7 @@ local NIGHT = CFG.bedtimeHour + 0.5
 local TV = { x = 12, y = 8, z = 0, spotX = 12, spotY = 10, room = "livingroom" } -- it looks south
 local CHAIR = { x = 8, y = 20, z = 0, room = "livingroom" }
 local BED = { x = 16, y = 16, z = 0, room = "bedroom" }
+local COUCH = { x = 9, y = 24, z = 0, room = "livingroom", back = true }
 
 local function seat(o)
   local s = { x = 12, y = 11, z = 0, room = "livingroom" }
@@ -79,7 +80,25 @@ describe("home life: what he sits and lies on", function()
     eq({ i.posture, i.on }, { "sleep", { kind = "bed", x = 16, y = 16, z = 0 } })
   end)
 
-  it("no bed in the house: he sleeps on the ground", function()
+  it("no bed in the house: he sleeps on the nearest seat with a back", function()
+    local far = { x = 30, y = 30, z = 0, room = "den", back = true }
+    local off, i = there(child("sit"), { hour = NIGHT, beds = {}, seats = { far, COUCH, CHAIR } })
+    eq(off.move, { kind = "goto", x = 9, y = 24, z = 0 })
+    eq({ i.posture, i.on }, { "sleep", { kind = "seat", x = 9, y = 24, z = 0 } })
+  end)
+
+  it("on his own floor, if there is one", function()
+    local upstairs = { x = 6, y = 6, z = 1, room = "den", back = true }
+    local off = there(child("sit"), { hour = NIGHT, beds = {}, seats = { upstairs, COUCH } })
+    eq(off.move, { kind = "goto", x = 9, y = 24, z = 0 })
+  end)
+
+  it("a bed comes first, however near the couch", function()
+    local off = there(child("sit"), { hour = NIGHT, x = 9.5, y = 23.5, seats = { COUCH } })
+    eq(off.move, { kind = "goto", x = 16, y = 16, z = 0 })
+  end)
+
+  it("no bed, and nothing with a back: he sleeps on the ground", function()
     local i = child("sit"):decide(world({ hour = NIGHT, beds = {} }))
     eq({ i.posture, i.on }, { "sleep", nil })
   end)
@@ -89,6 +108,21 @@ describe("home life: what he sits and lies on", function()
     c:wishFor({ name = "sleep" })
     local _, i = there(c)
     eq({ i.posture, i.on }, { "sleep", { kind = "bed", x = 16, y = 16, z = 0 } })
+  end)
+
+  it("told to nap: the bed, not the couch; the couch when there is no bed, or he is to nap in its room", function()
+    local function on(wish, o)
+      local c = child("sit")
+      c:wishFor(wish)
+      local _, i = there(c, o)
+      eq(i.posture, "sleep")
+      return i.on and i.on.kind
+    end
+    local both = { seats = { COUCH, CHAIR } }
+    eq({ on({ name = "sleep" }, both), on({ name = "sleep", room = "bedroom" }, both),
+         on({ name = "sleep", room = "Livingroom" }, both), on({ name = "sleep", room = "kitchen" }, both),
+         on({ name = "sleep" }, { beds = {}, seats = { CHAIR, COUCH } }), on({ name = "sleep" }, { beds = {} }) },
+       { "bed", "bed", "seat", "bed", "seat", nil })
   end)
 
   it("looking out of a window or roaming he sits on nothing", function()

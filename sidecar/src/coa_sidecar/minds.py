@@ -90,10 +90,12 @@ TOOLS = (
                  "text": {"type": "string", "description": "The rule in a few words, as agreed, e.g. "
                                                            "\"no TV after 10 pm\"."},
                  "kind": {"type": "string", "enum": ["forbid", "prefer", "bedtime"]},
-                 "activity": {"type": "string", "enum": ["roam", "window", "sit", "read", "tv", "see_player", "harmonica"],
+                 "activity": {"type": "string", "enum": ["roam", "window", "sit", "read", "tv", "see_player", "harmonica",
+                                                         "get_water", "get_food"],
                               "description": "roam: wander between rooms; window: look out of the windows; "
                                              "see_player: go to the player to see what they are up to, out of "
-                                             "the house too (forbid it for \"stay inside\")."},
+                                             "the house too (forbid it for \"stay inside\"); get_water, get_food: take "
+                                             "water from the tap, or food from the cupboards, by yourself."},
                  "room": {"type": "string", "description": "A room's name, e.g. \"basement\", \"bedroom\"."},
                  "from": {"type": "number", "description": "The hour of the day it starts holding (0-24); "
                                                            "with to. Leave both out for always."},
@@ -122,11 +124,16 @@ TOOLS = (
               "required": ["what", "words"], "additionalProperties": False}),
     ToolSpec("do_at_home", "Do something at home, now (what there is: home in <game_state>). You keep at it for a while.",
              {"type": "object", "properties": {
-                 "activity": {"type": "string", "enum": ["roam", "window", "sit", "read", "tv", "tv_off", "sleep", "see_player"],
+                 "activity": {"type": "string", "enum": ["roam", "window", "sit", "read", "tv", "tv_off", "sleep", "see_player",
+                                                         "get_water", "get_food"],
                               "description": "roam: go to another room; window: look out of a window; tv: go to the TV, "
                                              "turn it on and watch, or change the channel; tv_off: turn it off; "
-                                             "sleep: go to bed (at night, or for a nap); see_player: go and see what the player "
-                                             "is up to, and stay with them a while, just outside the house too."},
+                                             "sleep: go to bed (at night, or for a nap; no bed: on a chair, a couch or the "
+                                             "floor); see_player: go and see what the player "
+                                             "is up to, and stay with them a while, just outside the house too; "
+                                             "get_water: go to a tap, fill the bottles you carry, and drink if you are "
+                                             "thirsty; get_food: look for something to eat in the house, and take "
+                                             "some (you will hear how either went)."},
                  "room": {"type": "string", "description": "In that room, one of home's rooms. Leave it out for any."},
                  "channel": {"type": "string", "description": "tv: the channel to watch, one of the TV's. Leave it out to "
                                                               "find something that is on."},
@@ -139,15 +146,15 @@ TOOLS = (
 )
 
 # What the game's house rules can say (COA/domain/HouseRules.lua).
-HOUSE_ACTIVITIES = {"roam", "window", "sit", "read", "tv", "see_player", "harmonica"}
+HOUSE_ACTIVITIES = {"roam", "window", "sit", "read", "tv", "see_player", "harmonica", "get_water", "get_food"}
 
 # What he can choose to do at home (HouseRules.CHOICES).
-HOME_CHOICES = {"roam", "window", "sit", "read", "tv", "tv_off", "sleep", "see_player"}
+HOME_CHOICES = {"roam", "window", "sit", "read", "tv", "tv_off", "sleep", "see_player", "get_water", "get_food"}
 
 # What he was doing, in words, when caught breaking a rule.
 DOING_WORDS = {"tv": "watching TV", "sleep": "still up after bedtime", "read": "reading", "roam": "wandering around",
                "window": "at the window", "sit": "sitting around", "harmonica": "playing the harmonica",
-               "see_player": "out with the player"}
+               "see_player": "out with the player", "get_water": "taking water", "get_food": "helping yourself to food"}
 
 
 def house_rule_problem(args: dict) -> str | None:
@@ -191,6 +198,8 @@ def do_at_home(args: dict, home: dict | None) -> tuple[Command | None, str, bool
         return None, "there is no TV that works in your home", True
     if activity == "see_player" and activity not in (home.get("activities") or []):
         return None, "the player is too far from the house to go to them", True
+    if activity == "get_water" and activity not in (home.get("activities") or []):
+        return None, "no clean water runs in your home", True
     channels = [name for tv in tvs for key in ("showing", "nothing_on") for name in tv.get(key) or []]
     result = "done"
     if channel and not any(channel in name.lower() or name.lower() in channel for name in channels):
@@ -291,11 +300,21 @@ How to act:
   things, take them, and dress you. You eat and
   drink by yourself when hungry or thirsty (food and water in <game_state>
   are how full you are, 0 to 100); eat or drink when asked, or when you
-  choose to. Nothing left: you may say you are hungry.
+  choose to. At home, by yourself, you also fill your bottles at the tap when they
+  run low, and get something to eat when you are hungry and have nothing left;
+  told to, or wanting to, call do_at_home get_water or get_food. Away from home
+  with nothing left, you may say you are hungry. What is marked in brackets you
+  won't eat or drink, told to or not: (rotten), (raw: it has to be cooked), (closed:
+  a can the player has to open), (frozen), (burnt), (poisonous), (tainted water).
 - <game_state> energy (0 to 100) is how rested you are: you tire as the day
-  goes, and only sleep helps, in a bed best. Below 30 you are tired: you may
+  goes, and only sleep helps: in a bed best, then a chair or a couch, then the floor. Below 30 you are tired: you may
   yawn, whine, or ask to go to bed. At home you go to bed by yourself when you
-  can't stay up. asleep: you were sleeping; talked to, you have just woken up.
+  can't stay up. asleep: you were sleeping, on what asleep_on says
+  (seat: a chair or a couch); talked to, you have just woken up.
+- <game_state> sick (only when you are): how sick you feel (queasy, sick, awful), and
+  ate: what you ate not long before it came on, which may be why; you can't be sure.
+  Without ate you don't know why. Nothing you can do cures it: it passes with time.
+  Let it show: you are slower to play, want to sit or lie down, and to be looked after.
 - <game_state> first_aid: your wounds, those you can see on the player, and
   how many clean bandages each of you has. When the player asks, or you see
   them hurt and want to help, call treat_player: you do the bandaging. It
@@ -398,7 +417,40 @@ NEED_WORDS = {
     "hungry": "You are hungry, and you have nothing to eat on you.",
     "tired": "You are tired: you have been up too long.",
 }
+# He went for it at home, in vain.
+LOOKED_WORDS = {"thirsty": "You went to get water at home, and there was none.",
+                "hungry": "You looked for food at home, and there was none."}
 DRUNK_WORDS = {"tipsy": "a bit tipsy", "drunk": "properly drunk"}
+
+
+def needs_note(data: dict, player: str) -> str:
+    looked = f" {LOOKED_WORDS[data['need']]}" if data.get("looked") else ""
+    return f"{NEED_WORDS[data['need']]}{looked} {IF_YOU_LIKE}"
+
+
+# How sick he feels (COA/domain/Sickness), after "You".
+SICK_WORDS = {"queasy": "feel a little sick to your stomach", "sick": "feel sick, as if you could throw up",
+              "awful": "feel awful, sicker than you have ever been"}
+
+
+def sick_note(data: dict, player: str) -> str:
+    ate = f" Not long before, you ate: {data['ate']}. Maybe it was that." if data.get("ate") else ""
+    return f"You {SICK_WORDS[data['how']]}.{ate} {IF_YOU_LIKE}"
+
+
+# How seeing to what he needs went (COA/domain/behaviors/cautious_smart/Supplies): what, then outcome.
+SUPPLIES_WORDS = {
+    "water": {"got": "You have been to the tap{room}: you have water now.",
+              "none": "You went to get water{room}, but you could not get any."},
+    "food": {"got": "You have helped yourself to something to eat: {items}, from the {container}{room}. You have it on you.",
+             "none": "You looked for something to eat in the whole house, but there is nothing you can eat."},
+}
+
+
+def supplies_note(data: dict, player: str) -> str:
+    room = f" ({data['room']})" if data.get("room") else ""
+    words = SUPPLIES_WORDS[data["what"]][data["outcome"]]
+    return f"{words.format(room=room, items=', '.join(data.get('items') or []), container=data.get('container'))} {IF_YOU_LIKE}"
 
 
 def bloody_note(data: dict, player: str) -> str:
@@ -477,6 +529,16 @@ def heard_note(data: dict, player: str) -> str:
     return f"You are listening to {where}{channel}. It just said: \"{' / '.join(data['lines'])}\" {IF_YOU_LIKE}"
 
 
+# What he slept on (COA/domain/Slept), after "about 9 hours".
+SLEPT_WORDS = {"bed": "in a bed", "seat": "sitting on a chair or a couch", "ground": "on the ground"}
+
+
+def woke_note(data: dict, player: str) -> str:
+    hours = f"{data['hours']:g} hour{'' if data['hours'] == 1 else 's'}"
+    return (f"You have just woken up by yourself, after about {hours} {SLEPT_WORDS[data['on']]}. If you are at home, "
+            f"you may choose what to do now (do_at_home). {IF_YOU_LIKE}")
+
+
 FREE_TIME = ("You are at home with some time to yourself. Choose what to do now (do_at_home): something you were promised "
              "or have been wanting (your memories), something you talked about, or just what you feel like; see home in "
              "<game_state> for what there is. You need not say anything about it. Or do nothing special.")
@@ -504,6 +566,8 @@ WAKEUPS: dict[str, Wakeup] = {
     "child_hurt": Wakeup(
         lambda d, player: "You just got hurt" + (" by a zombie." if d.get("by") == "zombie" else "."),
         "childHurt"),
+    "sickness_hurts": Wakeup(
+        lambda d, player: "You are sick, and it is wearing you out: you feel weaker than before.", "sicknessHurts"),
     "broke_rule": Wakeup(
         lambda d, player: f"{player} has just caught you breaking a house rule (\"{d.get('rule', 'a rule')}\"): "
                           f"you were {DOING_WORDS.get(d.get('activity'), 'doing it')}.",
@@ -512,6 +576,7 @@ WAKEUPS: dict[str, Wakeup] = {
         lambda d, player: f"You were asleep, and a loud {'radio' if d['by'] == 'radio' else 'TV'} woke you up. "
                           f"You are going to {player}, if they are in the house. Grumble about it, briefly.",
         "tooLoud", kind="remark"),
+    "woke_up": Wakeup(woke_note, "wokeUp", kind="remark", variant="on"),
     "belongings": Wakeup(belongings_note, kind="remark"),
     "player_armed": Wakeup(
         lambda d, player: f"You see that {player} has a weapon in hand: {d.get('weapon', 'something')}"
@@ -529,8 +594,9 @@ WAKEUPS: dict[str, Wakeup] = {
     "player_drunk": Wakeup(
         lambda d, player: f"You notice that {player} has been drinking: {DRUNK_WORDS[d['level']]}. {IF_YOU_LIKE}",
         "playerDrunk", kind="remark", variant="level"),
-    "own_needs": Wakeup(lambda d, player: f"{NEED_WORDS[d['need']]} {IF_YOU_LIKE}", "ownNeeds",
-                        kind="remark", variant="need"),
+    "own_needs": Wakeup(needs_note, "ownNeeds", kind="remark", variant="need"),
+    "feeling_sick": Wakeup(sick_note, "feelingSick", kind="remark", variant="how"),
+    "got_supplies": Wakeup(supplies_note, "gotSupplies", kind="remark", variant="outcome"),
     "weather": Wakeup(lambda d, player: f"{WEATHER_WORDS[d['what']]} {IF_YOU_LIKE}", "weather",
                       kind="remark", variant="what"),
     "musing": Wakeup(

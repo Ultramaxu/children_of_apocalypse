@@ -30,8 +30,20 @@ local ChildBody = {
   -- How high a chair's seat and a bed are, where a grown-up's hips are at 0.505.
   -- A smaller body would sink into them: it is lifted by what it lost. Higher
   -- if the child still sinks in, lower if there is a gap.
+  -- bedHeight is the low bed the game's animations are made for; for the others, see onBed.
   seatHeight = 0.24,
   bedHeight = 0.29,
+
+  -- How high beds are, in tiles, from the game's media/tileGeometry.txt. Its lying animation
+  -- fits only the low ones: in the others even a grown-up sinks in.
+  TILE = 1.5,           -- the skeleton's measure is so many tiles
+  mattress = 0.72,      -- most beds, and those not listed
+  mattresses = {        -- by tileset: the first and the last sprite, and their height
+    furniture_bedding_01 = {
+      { 16, 27, 0.444 }, { 36, 39, 0.6 }, { 40, 43, 0.523 }, { 44, 47, 0.499 }, { 48, 51, 0.261 }, { 52, 55, 0.464 },
+      { 56, 59, 0.051 }, { 60, 67, 0.62 }, { 84, 87, 0.65 }, { 88, 91, 0.6 }, -- 36 to 39, 84 to 87: the lower bunk
+    },
+  },
 
   DEFAULT_SEX = "boy",  -- saves from before the choice
 
@@ -60,6 +72,23 @@ local ChildBody = {
   -- Hairstyles the player is not offered: a balding man's.
   notForChildren = { Baldspot = true, Picard = true, Recede = true },
 }
+
+local function mattressOf(sprite)
+  local tileset, n = string.match(sprite or "", "^(.-)_(%d+)$")
+  n = tonumber(n)
+  for _, m in ipairs(ChildBody.mattresses[tileset] or {}) do
+    if n >= m[1] and n <= m[2] then return m[3] end
+  end
+  return ChildBody.mattress
+end
+
+-- His proportions, for Java, in that bed (its sprite's name): bedHeight such that he lies on
+-- top of it. Java lifts him by (1 - size) * bedHeight, and as he is, he lies at size * bedHeight.
+function ChildBody.onBed(sprite)
+  local size = ChildBody.size
+  local lift = mattressOf(sprite) / ChildBody.TILE - size * ChildBody.bedHeight
+  return { size = size, bones = ChildBody.bones, seatHeight = ChildBody.seatHeight, bedHeight = lift / (1 - size) }
+end
 
 -- "boy" or "girl"; anything else is the default.
 function ChildBody.sexOr(sex)

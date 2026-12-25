@@ -25,6 +25,34 @@ describe("child body proportions", function()
     truthy(positive(ChildBody.seatHeight) and ChildBody.seatHeight <= ChildBody.bedHeight, "seat")
     truthy(ChildBody.bedHeight < 0.505, "bed")
   end)
+
+  -- Java lifts him by (1 - size) * bedHeight; the pose, size times an adult's, lies at size * ChildBody.bedHeight.
+  local function liesAt(sprite)
+    local on = ChildBody.onBed(sprite)
+    return ((1 - on.size) * on.bedHeight + on.size * ChildBody.bedHeight) * ChildBody.TILE
+  end
+  local function near(got, want, what) truthy(math.abs(got - want) < 1e-9, what .. ": " .. got .. ", not " .. want) end
+
+  it("lies on top of the bed he is in, whatever its height", function()
+    local most = ChildBody.mattress
+    local heights = { most, most, most, most, 0.444, 0.444, 0.444, most, most, 0.6, 0.523, 0.499, -- the game's, for each 4 sprites
+                      0.261, 0.464, 0.051, 0.62, 0.62, most, most, most, most, 0.65, 0.6, most }
+    for i, height in ipairs(heights) do
+      for n = 4 * i - 4, 4 * i - 1 do near(liesAt("furniture_bedding_01_" .. n), height, n) end
+    end
+  end)
+
+  it("a bed it does not know is as high as most", function()
+    for _, sprite in ipairs({ "some_mod_beds_02_16", "furniture_bedding_01", "" }) do near(liesAt(sprite), ChildBody.mattress, sprite) end
+    near(liesAt(nil), ChildBody.mattress, "no name")
+  end)
+
+  it("the rest of him stays as it was, and the config too", function()
+    local bedHeight = ChildBody.bedHeight
+    local on = ChildBody.onBed("furniture_bedding_01_0")
+    eq({ on.size, on.bones, on.seatHeight }, { ChildBody.size, ChildBody.bones, ChildBody.seatHeight })
+    eq(ChildBody.bedHeight, bedHeight)
+  end)
 end)
 
 describe("a son or a daughter", function()

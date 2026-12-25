@@ -213,7 +213,7 @@ describe("ChildService: food and drink", function()
   it("told to eat, he eats on the next tick", function()
     local s, p = setup()
     p.snap.child.hunger = 0
-    p.snap.child.pantry = { foods = { { id = 7, name = "Crackers", rotten = false } }, drinks = {} }
+    p.snap.child.pantry = { foods = { { id = 7, name = "Crackers" } }, drinks = {} }
     s:eatNow("eat")
     s:tick()
     eq(s.lastIntent.consume, { kind = "eat", id = 7, portion = CFG.eatPortion })

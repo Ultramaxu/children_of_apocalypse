@@ -38,12 +38,19 @@ local inventory = COA.Adapters.PZInventory.new(body)
 
 body.toHand = function(id, from) return inventory:toHand(id, from) end
 body.handBack = function(id) inventory:handBack(id) end
+body.putAway = function(item) inventory:putAway(item) end
+
+local house = COA.Adapters.PZHouse.new(body)
+house.grab = function(item)
+  inventory:grab(item)
+  world:pantryChanged()
+end
 
 local service = COA.App.ChildService.new({
   world = world,
   body = body,
   store = store,
-  house = COA.Adapters.PZHouse.new(body),
+  house = house,
   log = log,
   -- Is a mind there to react to what happens? (COA_Bridge, loaded later.)
   mind = { online = function() return COA.Bridge ~= nil and COA.Bridge.mindOnline() end },
@@ -111,6 +118,12 @@ function C.doAtHome(o)
   local ok, err = service:doAtHome(o)
   if not ok then error("do at home: " .. err) end
 end
+
+-- To sleep, now, at home (the debug panel). What he can't do shows there.
+function C.sleep() try("sleep", function() C.doAtHome({ activity = "sleep" }) end) end
+
+-- All his wounds gone (the debug panel).
+function C.heal() try("heal", function() body:heal() end) end
 
 -- The player talks to him (COA_Talk).
 function C.playerTalked() try("playerTalked", function() service:playerTalked() end) end
@@ -272,6 +285,8 @@ function C.status()
     status.player_clearing = service:playerClearing()
     status.home_activity = service:homeActivity()
     status.asleep = service:asleep() or nil
+    status.asleep_on = service:asleepOn()
+    status.sick = service:sickness()
     status.home = service:homeChoices()   -- what there is to do there; nil when he is not at home
     status.heard = service:heard()        -- on a TV or a radio, lately
     status.searching = service:searchState()

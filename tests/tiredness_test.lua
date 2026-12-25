@@ -1,5 +1,5 @@
 -- Spec: how tired he is (COA/domain/Tiredness), 0 (rested) to 100: it builds
--- up while he is awake and goes down while he sleeps, faster in a bed than on
+-- up while he is awake and goes down while he sleeps, fastest in a bed, slowest on
 -- the ground. By the world's hours, so it follows a night slept through at
 -- high speed. And how the child keeps it (cautious_smart; the basic child,
 -- who never sleeps, does not tire).
@@ -18,7 +18,7 @@ local function near(actual, expected, what)
   end
 end
 
--- From `level`, `hours` later, asleep on that ("bed" | "ground") or awake (nil).
+-- From `level`, `hours` later, asleep on that ("bed" | "seat" | "ground") or awake (nil).
 local function after(level, hours, sleeping)
   local t = Tiredness.new(level)
   Tiredness.update(t, { hours = 100, hour = 12 }, sleeping, CFG)
@@ -37,10 +37,12 @@ describe("tiredness: up and down", function()
     near(after(10, 2, nil), 10 + 2 * CFG.tiredPerHour)
   end)
 
-  it("goes down while he sleeps, faster in a bed", function()
+  it("goes down while he sleeps, faster in a bed, and on a seat somewhere between", function()
     near(after(90, 2, "bed"), 90 - 2 * CFG.restPerHourBed)
+    near(after(90, 2, "seat"), 90 - 2 * CFG.restPerHourSeat)
     near(after(90, 2, "ground"), 90 - 2 * CFG.restPerHourGround)
-    truthy(CFG.restPerHourBed > CFG.restPerHourGround)
+    truthy(CFG.restPerHourBed > CFG.restPerHourSeat)
+    truthy(CFG.restPerHourSeat > CFG.restPerHourGround)
   end)
 
   it("between 0 and 100", function()

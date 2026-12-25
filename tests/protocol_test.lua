@@ -118,7 +118,7 @@ local function inGame(fn)
   }, { __index = function() return nothing end })
   local things = { items = {
     { id = 1, name = "Red T-shirt", kind = "clothes", worn = true, location = "base:tshirt" },
-    { id = 2, name = "Apple", kind = "food" }, { id = 3, name = "Old Apple", kind = "food", rotten = true },
+    { id = 2, name = "Apple", kind = "food" }, { id = 3, name = "Old Apple", kind = "food", bad = "rotten" },
     { id = 4, name = "Nails", kind = "other" }, { id = 5, name = "Nails", kind = "other" },
     { id = 6, name = "School Bag", kind = "bag", worn = true, location = "base:back" } }, bag = { id = 6, name = "School Bag" } }
   COA = setmetatable({ Adapters = {
@@ -194,6 +194,8 @@ local function everyEvent(game)
   for i = 1, cfg.manyZombies + 1 do snap.zombies[i] = { x = 101, y = 20 } end
   service:checkAreas(snap)                         -- entered_avoid_area
   service:checkWakeups(snap)                       -- zombies_many, player_hurt, child_hurt, player_back
+  snap.now, snap.child.health, snap.child.hurt = snap.now + cfg.hurtCooldownMs, 100 - 2 * cfg.hurtMinDrop, { { source = "sickness" } }
+  service:checkWakeups(snap)                       -- sickness_hurts
   service:belongingsChanged("given", { id = 1, name = "Apple" })
   service:belongingsChanged("taken", { id = 2, name = "Nails" })
   service:belongingsChanged("put_on", { id = 3, name = "Cap" })
@@ -239,11 +241,22 @@ local function everyEvent(game)
   settle("player_drunk")                           -- player_drunk
   snap.child.pantry, snap.child.hunger = { foods = {}, drinks = {} }, 1
   settle("own_needs")                              -- own_needs
+  service.child.lastMeal, snap.child.sick = { name = "Stew", hours = snap.hours }, 1
+  snap.child.sickness = service.child:feeling(snap)
+  settle("feeling_sick")                           -- feeling_sick (and in the next status)
   snap.bodies = { { id = "b1", seen = true } }
   snap.weather = { raining = true }
   settle("weather")                                -- weather
   snap.hours = snap.hours + cfg.musingEveryHours
   settle("musing")                                 -- musing
+  service.child.news = { { type = "woke_up", data = { hours = 8.5, on = "seat" } } }
+  service:passNews(snap)
+  settle("woke_up")                                -- woke_up
+  service.child.news = { { type = "got_supplies", data = { what = "water", outcome = "got", room = "kitchen", asked = false } },
+                         { type = "got_supplies", data = { what = "water", outcome = "none", asked = true } },
+                         { type = "got_supplies", data = { what = "food", outcome = "got", room = "kitchen", container = "Fridge", items = { "Apple" }, asked = true } } }
+  service:passNews(snap)
+  settle("got_supplies")                           -- got_supplies: told to, and of his own accord
   B.emit("heartbeat", C.status())                  -- with how the player looks
   local child = service.child
   child.behavior:watchCaught(child, snap, {}, rule, "tv")
@@ -415,6 +428,24 @@ describe("protocol: commands", function()
       end
       eq(#game.hints, 2)
       truthy(game.hints[1] ~= game.hints[2], "two texts")
+    end)
+  end)
+end)
+
+describe("the debug panel's Sleep", function()
+  it("sends him to sleep as the mind does; when he can't, the panel shows why", function()
+    inGame(function()
+      local C, asked, no = COA.Child, {}, nil
+      function C.service.doAtHome(_, o)
+        asked[#asked + 1] = o
+        if no then return nil, no end
+        return true
+      end
+      C.sleep()
+      eq({ asked, C.lastError }, { { { activity = "sleep" } }, nil })
+      no = "he is not in his home"
+      C.sleep()
+      truthy(C.lastError:find("^sleep: .*he is not in his home$"), C.lastError)
     end)
   end)
 end)

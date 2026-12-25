@@ -3,7 +3,7 @@
 --
 -- A sense (COA/domain/senses/*) tells what is different from what he last took
 -- in: the player armed, dressed otherwise, bleeding, bloody or drunk; his own
--- things and needs; first aid, given or had; the weather; what is on the
+-- things and needs; feeling sick; first aid, given or had; having slept; the weather; what is on the
 -- TV or the radio; or a thought of his own. Dead bodies are nothing to him. Whether
 -- he says something about it, and how, is up to his alert: his behaviour turns
 -- it into a tone (Base:tone: "calm" | "uneasy" | "scared" | "panicked", or nil:
@@ -40,6 +40,9 @@ require "COA/domain/senses/PlayerBloody"
 require "COA/domain/senses/BelongingsChanged"
 require "COA/domain/senses/PlayerDrunk"
 require "COA/domain/senses/OwnNeeds"
+require "COA/domain/senses/WokeUp"
+require "COA/domain/senses/GotSupplies"
+require "COA/domain/senses/FeelingSick"
 require "COA/domain/senses/PlayerArmed"
 require "COA/domain/senses/PlayerOutfit"
 require "COA/domain/senses/Broadcast"
@@ -52,8 +55,9 @@ local Senses = {}
 
 -- In order: the first with something to say goes first, the minor ones last.
 Senses.LIST = {
-  All.TreatedPlayer, All.WasTreated, All.PlayerWounded, All.PlayerBloody, All.BelongingsChanged, All.PlayerDrunk, All.OwnNeeds,
-  All.PlayerArmed, All.PlayerOutfit, All.Broadcast, All.Weather, All.Musing,
+  All.TreatedPlayer, All.WasTreated, All.PlayerWounded, All.PlayerBloody, All.BelongingsChanged, All.PlayerDrunk, All.FeelingSick,
+  All.OwnNeeds,
+  All.WokeUp, All.GotSupplies, All.PlayerArmed, All.PlayerOutfit, All.Broadcast, All.Weather, All.Musing,
 }
 
 local NO_REACTION = { quietMs = 0, keepMs = 0, chance = {} }
@@ -144,6 +148,16 @@ end
 -- How treating the player went (COA/domain/senses/TreatedPlayer): { outcome, where? }.
 function Senses.treated(s, data)
   s.of.treated_player.seen.news = data
+end
+
+-- He has just woken up by himself (COA/domain/senses/WokeUp): { hours, on }.
+function Senses.wokeUp(s, data)
+  s.of.woke_up.seen.news = data
+end
+
+-- He got himself something he needed (COA/domain/senses/GotSupplies).
+function Senses.gotSupplies(s, data)
+  s.of.got_supplies.seen.news = data
 end
 
 -- What he heard lately on a TV or a radio: { source, channel, lines }, or nil.

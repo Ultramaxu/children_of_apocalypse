@@ -37,12 +37,14 @@ these values, so tuning them does not break the tests.)
 | `bloodMin` / `bloodStep` / `bloodLots` | 0.15 / 0.15 / 0.5 | Blood on you (0 to 1, over the whole body) that he notices; news again with this much more; "a lot". The debug panel shows it. |
 | `drunkTipsy` / `drunkVery` | 30 / 50 | Your intoxication (0 to 100) that he calls tipsy, and drunk. |
 | `thunderMemoryMs` / `coldBelow` / `weatherAgainHours` | 20000 / 3 / 6 | A clap is worth a remark this long; cold below this (°C); news again after this many game hours without. |
-| `tiredPerHour` / `restPerHourBed` / `restPerHourGround` | 5 / 8 / 5 | [Tiredness](home-life.md#getting-tired) (0 to 100): each game hour awake adds this; each one asleep takes this off, in a bed or on the ground. |
+| `tiredPerHour` / `restPerHourBed` / `restPerHourSeat` / `restPerHourGround` | 5 / 8 / 6 / 5 | [Tiredness](home-life.md#getting-tired) (0 to 100): each game hour awake adds this; each one asleep takes this off, in a bed, on a chair or couch, or on the ground. |
 | `tiredAt` / `needAgainHours` | 70 / 4 | This tired, he says so; says a need again after this many game hours. |
+| `sickFromMealHours` | 6 | Feeling sick, he blames what he ate up to this many game hours before. |
 | `wakeHour` | 7 | He gets up at this hour. |
 | `noiseVolume` / `noiseAgainMs` | 0.7 / 300000 | Asleep, a TV or radio this loud (0 to 1) within `hearBroadcastTiles` wakes him, at most this often. |
 | `hurtWakesTiles` | 15 | Asleep, you getting hurt this close wakes him. |
 | `clearingKills` / `clearingGapMs` / `clearingUsedTo` | 3 / 60000 / 4 | You clear zombies out: this many kills, with no longer than this between two. From this many times on he is used to it. |
+| `wokeUpMinHours` | 0.5 | Waking up by himself after this many game hours asleep, he may say something about it. |
 | `musingEveryHours` | 3 | A thought of his own crosses his mind this often (game hours). |
 | `hearBroadcastTiles` / `broadcastLines` | 8 / 5 | He follows a TV or a radio from this close, and may remark on it every this many lines. |
 | `broadcastKeepLines` / `broadcastKeepMs` | 8 / 180000 | The last lines he heard, and for how long, that the mind knows (at least `broadcastLines`). |
@@ -76,6 +78,9 @@ these values, so tuning them does not break the tests.)
 | `freeTimeEveryHours` | 2 | With nothing to do at home, his mind may choose at most this often (game hours; an LLM call). |
 | `tvZapMs` | 20000 | Watching TV with nothing on, he looks for another channel this often. |
 | `tvSeatTiles` | 6 | Watching TV, he takes a seat at most this far from it, else he sits on the floor. |
+| `refillBelow` / `supplyAgainHours` | 0.3 / 2 | At home, all his bottles this empty (0 to 1), he goes and [fills them](feeding.md#helping-himself-at-home); for water, or for food, by himself at most this often (game hours). |
+| `foodToTake` | 2 | Hungry with nothing on him, he takes up to this many things to eat. |
+| `fillReachTiles` / `fillSettleMs` / `fillGiveUpMs` | 2 / 1500 / 60000 | At the tap: he fills from this close; is done this long after his hands stop; gives up after this long. |
 | `preferBoost` | 3 | A favoured activity's odds, times this. |
 | `obedience` / `lowHope` / `lowHopeObedienceDrop` | 0.85 / 30 / 0.2 | Keeps a house rule this often; less by this when hope is under this. |
 | `lateMaxMinutes` | 60 | Breaking bedtime, up to this much later. |
@@ -90,7 +95,9 @@ In `shared/COA/domain/ChildBody.lua`.
 | `enabled` | `true` | Child-sized; `false` draws an adult-sized child. |
 | `size` | 0.78 | The whole body next to an adult's, clothes included. |
 | `bones` | `Bip01_Head` 1.15 | Extra scale by bone, with all that is attached to it. |
-| `seatHeight` / `bedHeight` | 0.24 / 0.29 | How high a chair's seat and a bed are (a standing adult's hips: 0.505). Higher if the child sinks into them, lower if there is a gap. |
+| `seatHeight` / `bedHeight` | 0.24 / 0.29 | How high a chair's seat and a bed are (a standing adult's hips: 0.505). Higher if the child sinks into them, lower if there is a gap. `bedHeight` is a low bed; the next two lift the child for the others. |
+| `mattress` | 0.72 | How high most beds are, in tiles, and any bed not in `mattresses`. |
+| `mattresses` | | The other beds' heights, by tileset: first sprite, last sprite, height. |
 | `looks` | `boy`, `girl` | Hair styles, skin, voice, starting clothes and body mesh (`mesh`, optional) for each; one of each list is picked. |
 
 Size and heights apply when a child is spawned or loaded; looks when spawned.

@@ -62,6 +62,7 @@ Base.config = {
   eatPortion = 1,           -- ...this much of the food (1: all of it)...
   drinkPortion = 0.5,       -- ...this much of the container...
   consumeCooldownMs = 60000,-- ...at most this often, each
+  sickFromMealHours = 6,    -- feeling sick, he blames what he ate up to this many game hours before
   -- First aid (COA/domain/behaviors/Care)
   treatTiles = 2.2,         -- he bandages the player from this close...
   treatReachTiles = 3.5,    -- ...goes on while they stay within this...
@@ -106,9 +107,11 @@ Base.config = {
   wakeHour = 7,             -- up at this hour of the day
   tiredPerHour = 5,         -- each game hour awake tires him this much...
   restPerHourBed = 8,       -- ...and each one asleep takes this much off, in a bed...
+  restPerHourSeat = 6,      -- ...on a chair or a couch...
   restPerHourGround = 5,    -- ...or on the ground
   tiredAt = 70,             -- from this on he says he is tired
   needAgainHours = 4,       -- hungry, thirsty or tired still: said again after this many game hours
+  wokeUpMinHours = 0.5,     -- waking up by himself is worth a word after this many game hours asleep
   musingEveryHours = 3,     -- a thought of his own crosses his mind this often (game hours)
   hearBroadcastTiles = 8,   -- he follows what a TV or a radio says from this close...
   broadcastLines = 5,       -- ...and may remark on it every this many lines
@@ -130,10 +133,16 @@ Base.config = {
                      chance = { calm = 0.9, uneasy = 0.7 } },
     own_needs = { quietMs = 5000, cooldownMs = 90000, keepMs = 600000,
                   chance = { calm = 1, uneasy = 0.8 } },
+    feeling_sick = { quietMs = 5000, cooldownMs = 90000, keepMs = 600000,
+                     chance = { calm = 1, uneasy = 1, scared = 0.6 } },
     weather = { minor = true, quietMs = 1500, cooldownMs = 90000, keepMs = 60000,
                 chance = { calm = 0.5, uneasy = 0.6, scared = 0.3 } },
     musing = { minor = true, quietMs = 5000, cooldownMs = 90000, keepMs = 600000,
                chance = { calm = 0.7 } },
+    woke_up = { minor = true, quietMs = 3000, cooldownMs = 90000, keepMs = 300000,
+                chance = { calm = 1, uneasy = 0.5 } },
+    got_supplies = { minor = true, quietMs = 3000, cooldownMs = 90000, keepMs = 60000,
+                     chance = { calm = 0.5, uneasy = 0.2 } },
     heard_broadcast = { minor = true, quietMs = 0, cooldownMs = 90000, keepMs = 60000,
                         chance = { calm = 0.6, uneasy = 0.4 } },
     belongings = { quietMs = 3000, cooldownMs = 0, keepMs = 300000,
@@ -157,6 +166,7 @@ Base.LINES = {
   zombiesMany = { "There's so many of them...", "That's a lot of zombies." },
   playerHurt = { "Are you okay?!", "You're bleeding!" },
   childHurt = { "Ow! It hurts!", "Ow..." },
+  sicknessHurts = { "I feel really bad...", "I don't feel good at all." }, -- being sick costs him health
   playerBitten = { "Is that... a bite?", "Did one of them bite you?!" },
   playerBack = { "You came back!", "You were gone so long." },
   fightOver = { "Is it over?", "Are they gone?" }, -- safe again after zombies
@@ -166,7 +176,15 @@ Base.LINES = {
   tooLoud = { "It's too loud! I was sleeping.", "Can you turn that down? I can't sleep." }, -- a TV or a radio woke him
   noFood = { "I don't have anything to eat.", "There's nothing to eat." },
   noDrink = { "I don't have anything to drink.", "I've got nothing to drink." },
-  rotten = { "Ew, it's gone bad.", "I'm not eating that, it's rotten." },
+  -- What he carries, and will not have (COA/domain/Pantry)
+  bad_rotten = { "Ew, it's gone bad.", "I'm not eating that, it's rotten." },
+  bad_raw = { "This is raw!", "I can't eat that raw. Can you cook it?" },
+  bad_closed = { "I can't open this.", "Can you open this for me?" },
+  bad_frozen = { "It's frozen solid.", "It's like a rock. It has to thaw first." },
+  bad_burnt = { "It's all burnt.", "I'm not eating that, it's black." },
+  bad_poison = { "That's poison!", "I'm not touching that. It's poison." },
+  bad_tainted = { "This water's gross.", "I'm not drinking that. It'd make me sick." },
+  bad_inedible = { "You can't eat that like this.", "I can't just eat that." },
   caught = { "I wasn't doing anything!", "Uh... it's not what it looks like.", "Just five more minutes?" },
   nothingOn = { "There's nothing on.", "Every channel is boring.", "Ugh. Nothing on TV." },
   -- He looked for something for the player, and no mind to tell it ({item}, {container})
@@ -199,6 +217,25 @@ Base.LINES = {
   ownNeeds_hungry_uneasy = { "My tummy hurts. I'm hungry.", "When do we eat?" },
   ownNeeds_tired_calm = { "I'm tired.", "Can we sleep soon?" },
   ownNeeds_tired_uneasy = { "Can we stop somewhere? I'm tired.", "I can't keep my eyes open..." },
+  feelingSick_queasy_calm = { "My tummy feels funny.", "I don't feel so good." },
+  feelingSick_queasy_uneasy = { "I feel a bit sick.", "My stomach hurts." },
+  feelingSick_queasy_scared = { "I feel sick...", "My tummy..." },
+  feelingSick_sick_calm = { "I think I'm going to throw up.", "I feel sick. Can we sit down?" },
+  feelingSick_sick_uneasy = { "I'm really sick.", "Can we stop? I'm sick." },
+  feelingSick_sick_scared = { "I'm sick... don't leave me.", "I'm going to throw up." },
+  feelingSick_awful_calm = { "I feel awful.", "Everything hurts. I'm so sick." },
+  feelingSick_awful_uneasy = { "I need help. I'm so sick.", "I can't... I feel awful." },
+  feelingSick_awful_scared = { "Am I dying?", "Help me..." },
+  wokeUp_bed_calm = { "Mmh... I'm up.", "I had a weird dream.", "Is there breakfast?" },
+  wokeUp_bed_uneasy = { "Did I miss anything?", "Is everything okay?" },
+  wokeUp_seat_calm = { "Ow. My neck.", "I slept sitting up." },
+  wokeUp_seat_uneasy = { "How long was I asleep?", "I didn't mean to fall asleep." },
+  wokeUp_ground_calm = { "The floor is so hard.", "My back hurts." },
+  wokeUp_ground_uneasy = { "Are we still safe here?", "I'm cold. Did you sleep?" },
+  gotSupplies_got = { "I got some.", "Okay, I've got some now." }, -- told to see to his water himself...
+  gotSupplies_none = { "There isn't any.", "There's nothing left." },
+  gotSupplies_got_calm = { "I helped myself.", "There. All set." }, -- ...or of his own accord
+  gotSupplies_got_uneasy = { "I took some. Just in case.", "We should save some." },
   heardBroadcast_tv_calm = { "I like this one.", "Is this a rerun?" },
   heardBroadcast_tv_uneasy = { "Can they hear the TV from outside?", "Maybe turn it down a little." },
   heardBroadcast_radio_calm = { "Who's that talking?", "Do you think they can hear us too?" },
@@ -289,6 +326,10 @@ end
 -- (e.g. injuries). The basic child does not.
 function Base:beforeTree(c, w) end
 
+-- After the tree each tick: what came of it (e.g. he has just woken up). The basic
+-- child has nothing to tell.
+function Base:afterTree(c, w) end
+
 -- Which mood rules apply. The basic child: none rise his alert (it only decays),
 -- and he does not tire (he never sleeps).
 Base.MOOD_RULES = { sightings = false, damage = false, hardship = false, thunder = false, tires = false }
@@ -359,41 +400,51 @@ function Base:decide(c, w)
   if not intent.posture then intent.posture = self:posture(c, w) end
   if intent.posture ~= "sit" and intent.posture ~= "sleep" then c.stance = intent.posture else c.stance = "stand" end
   c.sleeping = intent.posture == "sleep" and (intent.on and intent.on.kind or "ground") or nil -- what he sleeps on
+  self:afterTree(c, w)
   self:needs(c, w, intent)
   return intent
 end
 
--- Eating and drinking. w.child.pantry = { foods = { { id, name, rotten } },
--- drinks = { { id, name } } } (what he carries). Thirst first; one at a time;
+-- Eating and drinking. w.child.pantry = { foods = { { id, name, bad } },
+-- drinks = { { id, name, bad } } } (what he carries). Thirst first; one at a time;
 -- each at most every consumeCooldownMs. Told to (Child:eatNow), now (that
--- one, if told which), or he says he has nothing. Never rotten food; not while panicked (unless told).
+-- one, if told which), or he says he has nothing. Never
+-- what is bad for him (COA/domain/Pantry): he says why, unasked once for each.
+-- Not while panicked (unless told).
 function Base:needs(c, w, intent)
   local want, wantItem = c.wantNow, c.wantItem
   c.wantNow, c.wantItem = nil, nil
   local p = w.child.pantry
   if not p then return end
   if not want and self:isPanicked(c, w) then return end
-  c.nextConsume = c.nextConsume or {}
+  c.nextConsume, c.refused = c.nextConsume or {}, c.refused or {}
   local cfg = c.cfg
   local function try(kind, list, level, at, portion, none)
     local told = want == kind
     if not told and ((level or 0) < at or w.now < (c.nextConsume[kind] or 0)) then return false end
-    local pick, rotten
+    local pick, no
     for _, item in ipairs(list or {}) do
       if told and wantItem and item.id ~= wantItem then -- told to have another one
-      elseif item.rotten then rotten = true elseif not pick then pick = item end
+      elseif not item.bad then pick = pick or item
+      elseif told or not c.refused[item.id] then no = no or item end
     end
     c.nextConsume[kind] = w.now + cfg.consumeCooldownMs
     if pick then
       intent.consume = { kind = kind, id = pick.id, portion = portion }
+      if kind == "eat" then c.lastMeal = { name = pick.name, hours = w.hours } end
       return true
     end
-    if rotten or told then intent.say = intent.say or Lines.pick(c, rotten and "rotten" or none) end
+    if no then c.refused[no.id] = true end
+    if no or told then intent.say = intent.say or Lines.pick(c, no and "bad_" .. no.bad or none) end
     return false
   end
   if try("drink", p.drinks, w.child.thirst, cfg.drinkAtThirst, cfg.drinkPortion, "noDrink") then return end
   try("eat", p.foods, w.child.hunger, cfg.eatAtHunger, cfg.eatPortion, "noFood")
 end
+
+-- Is that something he does for his own needs (cautious_smart: Supplies)? The basic
+-- child does nothing for them by himself.
+function Base:isSupply(name) return false end
 
 -- Posture. Following: the player's stance. Staying: whatever he was in.
 function Base:posture(c, w)

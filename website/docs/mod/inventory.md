@@ -16,7 +16,8 @@ right-click next to the child and pick **Theo's things** (or Maya's).
 - **Left: what they wear**, head to feet. The main places show a `-` when
   there is nothing there.
 - **Right: what they carry**, food and drink first, then the rest. *in bag*
-  marks what is in the backpack; *rotten* and *torn* what is no good.
+  marks what is in the backpack; *rotten*, *raw*, *closed*, *tainted
+  water* and the like what they will not eat or drink; *torn* what is no good.
 - **Bottom: the load**, out of what a child can carry.
 
 | To | Do |

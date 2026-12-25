@@ -13,7 +13,7 @@ windows, seats, beds and TVs are read from the game.)
 |---|---|
 | A zombie about (heard, seen, or he is very scared) | Hides in the house, crouched. |
 | You talk to him | Comes to you, and [stays beside you](#when-you-talk-to-him). |
-| Night (from his bedtime, 21:00, to 7:00), or [too tired](#getting-tired) to stay up | Goes to the nearest bed on his floor and sleeps in it (with none, on the floor). |
+| Night (from his bedtime, 21:00, to 7:00), or [too tired](#getting-tired) to stay up | Goes to the nearest bed on his floor and sleeps in it. With no bed in the house, on a chair or a couch; with none, on the floor. |
 | Otherwise | Does one thing after another, 1 to 3 minutes each. |
 
 The things he does by day, and how often (weights: a higher one comes up more):
@@ -27,13 +27,16 @@ The things he does by day, and how often (weights: a higher one comes up more):
 | **tv** | 15 | Sits in front of a TV, on a chair or couch if one is there, turns it on and finds a channel with something on (it needs power). |
 | **see_player** | 20 | Comes to see what you are up to, and stays with you a while. [Near the house](#just-outside-the-house) too. |
 
+Before these come his own needs: his bottles nearly empty, or hungry with
+nothing left, he goes and [helps himself](feeding.md#helping-himself-at-home).
+
 Something the house has no place for is skipped. Fleeing still comes first:
 a zombie close interrupts whatever he is doing.
 
 ## Getting tired
 
-He tires while he is up and recovers while he sleeps, faster in a bed than on the
-floor. The child panel shows it as **Energy**. A normal day and a night in bed
+He tires while he is up and recovers while he sleeps, fastest in a bed, slowest on the
+floor, with a chair or a couch in between. The child panel shows it as **Energy**. A normal day and a night in bed
 keep him going; otherwise:
 
 - Up too long, he says so, and again every few hours.
@@ -83,6 +86,8 @@ in. With a zombie about he runs home and hides. "Stay inside" is a
 Talk to him, and what he does at home can come from that: "why don't you read
 something?", "go play in the bedroom", "put on PawsTV, but quiet", "turn that
 off", "take a nap", "come and see what I'm doing". He goes at once, and keeps at it for 3 to 6 minutes.
+"Take a nap in the living room" puts him on the couch there, if the room has no bed.
+With no bed in the house he naps on a chair or a couch, and with none, on the floor.
 
 Every couple of game hours, with nothing to do, he also **chooses for himself**,
 from what he remembers. Promise him some TV, and that may well be what he does
@@ -118,11 +123,13 @@ refuse; only if he agrees does it become a rule, saved with the game:
 | "Stay away from the windows at night." | Forbids **window** at night. |
 | "No harmonica, it draws them." | Forbids **harmonica**, always (he does not play one yet). |
 | "Stay inside." | Forbids **see_player**, always: he no longer goes to see what you are up to, nor comes out to talk. |
+| "Ask before you take food." | Forbids **get_food**, always: he does not go through the cupboards when hungry. **get_water** is the same for the tap. |
 | "Read something in the afternoon." | Favours **read** from 14:00 to 17:00 (three times the odds). |
 | "Bed by nine." | Bedtime **21:00**. |
 | "You can watch TV tonight." | Drops that rule. |
 
-A rule can name an activity (roam, window, sit, read, tv, see_player, harmonica), a room,
+A rule can name an activity (roam, window, sit, read, tv, see_player, harmonica,
+get_water, get_food), a room,
 both, and hours (or none, for always). Only what fits that shape is enforced;
 anything else he will remember and talk about, but not keep by himself.
 
