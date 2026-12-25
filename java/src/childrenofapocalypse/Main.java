@@ -47,6 +47,7 @@ public class Main {
                 LuaManager.exposer.exposeGlobalFunctions(new ChildBodies());
                 LuaManager.exposer.exposeGlobalFunctions(new BodyMeshes());
                 LuaManager.exposer.exposeGlobalFunctions(new LookCapture());
+                LuaManager.exposer.exposeGlobalFunctions(new Mom());
                 System.out.println("[COA-Java] Lua globals exposed into the current Lua env");
             } else {
                 System.out.println("[COA-Java] Lua not up yet, ZombieBuddy will expose the globals later");

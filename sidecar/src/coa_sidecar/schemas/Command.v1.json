@@ -58,6 +58,10 @@
       "then": {"properties": {"args": {"$ref": "#/$defs/set_name"}}}
     },
     {
+      "if": {"properties": {"action": {"const": "set_mom"}}},
+      "then": {"properties": {"args": {"$ref": "#/$defs/set_mom"}}}
+    },
+    {
       "if": {"properties": {"action": {"const": "set_home"}}},
       "then": {"properties": {"args": {"$ref": "#/$defs/set_home"}}}
     },
@@ -156,6 +160,17 @@
       }
     },
     "set_name": {"type": "object", "required": ["name"], "properties": {"name": {"type": "string"}}},
+    "set_mom": {
+      "description": "Who the child's mom is, as far as the child has told (COA/domain/Mom.lua has the same words). What is left out is up to the game.",
+      "type": "object",
+      "properties": {
+        "name": {"type": "string", "maxLength": 30},
+        "hair": {"enum": ["short", "short curly", "curly", "long", "long curly", "braided"]},
+        "hair_color": {"enum": ["brown", "black", "blonde", "red", "grey"]},
+        "top": {"enum": ["jacket", "hoodie", "sweater", "shirt", "t-shirt", "dress"]},
+        "top_color": {"enum": ["red", "orange", "yellow", "green", "blue", "purple", "pink", "brown", "black", "white", "grey"]}
+      }
+    },
     "set_home": {
       "type": "object",
       "required": ["name", "x", "y", "z"],

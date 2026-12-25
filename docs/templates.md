@@ -144,6 +144,7 @@ game day, and what it had so far is saved with his mood.
 | ...both together | at most -10 a day |
 | Reading, or a show or a tape on TV (`Spirits:pastime`) | +2 per game hour, at most +10 a day |
 | A talk with the player, or what he hears on TV or the radio | -5 to +10, the mind's rating (`change_hope`); at most +20 and -20 a day |
+| The player comforts him (`comforts`): a hug, wiping his tears, a pat on the head | +4, +3, +2; at most +10 a day (every template) |
 
 - Asleep he sees nothing, so nothing wears it down.
 - The news (`newsChannels`) lifts nothing by itself; the mind may rate it.
@@ -165,7 +166,50 @@ game day, and what it had so far is saved with his mood.
 - High spirits show only while he is calm: uneasy or scared, the fear comes
   first.
 - With no mind online only the ratings are missing.
-- basic: it changes only by the mind's ratings and the debug panel.
+- basic: it changes only by the mind's ratings, comfort and the debug panel.
+
+### Crying (cautious_smart), and comfort (every child)
+
+`cautious_smart/Crying.lua`. In the tree it comes after danger, first aid and
+errands, and before his orders.
+
+- Every game hour a chance of it (`cryChance`): 35% low, 4% mid, never high. The
+  roll waits until nothing is wrong: calm, no zombie about, not talking, walking or
+  doing what he was told to; orders to follow (the player within `followStart`), stay,
+  sit or none.
+- It lasts 20 to 45 s, hands over his face, with a sob every 9 s. Following he stands;
+  otherwise he sits, on the seat he was on or on the ground.
+- It ends at once with a zombie about, when he is scared, with new orders, or when the
+  player he follows walks on. Then not again for 3 game hours (`cryAgainHours`).
+- The mind hears of it (`crying`, small talk) and sees it in his state.
+
+Comforted (`Child:comfort`, from `COA_Comfort.lua`) he gains hope, and may stop crying:
+a hug always does it, wiping the tears 70% of the time, a pat 40%. For a hug he gets
+up, stands still and hugs back (`Care`). The mind hears of it (`comforted`); with none
+online he says a line, at most every 20 s (`comfortLineMs`).
+
+### His mom (cautious_smart)
+
+One zombie is the child's mom. Who she is, is in `COA/domain/Mom.lua`; `COA/app/MomService.lua`
+finds her a house, makes her there and follows her; `cautious_smart/Mother.lua` is what he
+does about her.
+
+- **Who**: `mom_wanted` asks the mind (three times at most in a game session, a minute apart), which answers `set_mom`
+  from his memories. With no mind online, or no answer, the dice decide for a new child; for one from
+  an earlier save the game waits, as he may have told of her.
+- **Where**: a residential building nobody has been in, 150 to 400 tiles from the player (else
+  up to 1500). She is made once the game has loaded all of it.
+- **What keeps her**: the game forgets its zombies when they are unloaded, but not players who
+  died and rose (`ReanimatedPlayers`, `reanimated.bin` in the save). She is made as one of
+  those, in real clothes, with a mark in her mod data that her corpse keeps (`Mom.java`).
+- **What he knows** (`Mom.lead`, the state's `mom`): her name, her looks, and the way to her house. That she
+  has turned, or died, is not in it until he has seen it.
+- **Seeing her** (`momSightTiles`, a clear line, awake): in the tree, below a hurt-flight and above
+  fights and fleeing, he stands frozen for `momFreezeMs`. A wound or a zombie within
+  `momBreakTiles` ends it; new orders don't. Then `saw_mom`.
+- **Hope**: -30 seeing her turned, -50 seeing her dead (`Hope.lose`: no part of a day's limits).
+  Once each. He cries as soon as it is safe (`grieves`).
+- basic: she exists, and he does not know her when he sees her.
 
 ## What he notices, and his tone (every child)
 

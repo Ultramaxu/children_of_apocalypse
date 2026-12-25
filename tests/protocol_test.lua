@@ -51,7 +51,7 @@ local FAKED = { "COA", "Events", "getSpecificPlayer", "getTimestampMs", "getGame
                 "ZombRandFloat", "isGamePaused", "coaBridgeStart", "coaBridgePush", "coaBridgeNextCommand",
                 "coaBridgeMindOnline", "coaMapNotes", "coaMapMark", "print" }
 local MODULES = { "COA/adapters/PZBody", "COA/adapters/PZWorld", "COA/adapters/PZStore", "COA/adapters/PZInventory",
-                  "COA/adapters/PZNotice", "COA/adapters/PZHouse", "COA_Child", "COA_Bridge", "COA_Places" }
+                  "COA/adapters/PZNotice", "COA/adapters/PZHouse", "COA/adapters/PZMom", "COA_Child", "COA_Bridge", "COA_Places" }
 
 local function noList() return { size = function() return 0 end } end
 
@@ -135,6 +135,9 @@ local function inGame(fn)
       return { watchTransfers = nothing, limitLoad = nothing, things = function() return things end }
     end },
     PZHouse = { new = function() return { spots = nothing } end },
+    PZMom = { new = function()
+      return { ready = function() return true end, houses = function() return { { x = 10, y = 300, x2 = 20, y2 = 310 } } end, spot = nothing }
+    end },
     PZNotice = { box = function(text) table.insert(game.boxes, text) end, hint = function(text) table.insert(game.hints, text) end },
   } }, { __index = globals.COA })
   for _, name in ipairs(MODULES) do package.loaded[name] = name:find("adapters", 1, true) and true or nil end
@@ -234,7 +237,23 @@ local function everyEvent(game)
   service.child:decide(snap)
   service:passNews(snap)
   service:checkSenses(snap)                        -- treated_player
+  service.child.news = { { type = "crying", data = {} } }
+  service:passNews(snap)                           -- crying
+  C.mom:tick(1000, 14, 20)                         -- mom_wanted
+  C.setMom({ name = "Dana", hair = "curly", hair_color = "brown", top = "jacket", top_color = "green" })
+  C.mom:tick(2000, 14, 20)                         -- (a house for her, in the next status)
+  service.child.news = { { type = "saw_mom", data = { seen = "turned" } } }
+  service:passNews(snap)                           -- saw_mom, turned
+  service.child.news = { { type = "saw_mom", data = { seen = "dead", how = "killed", by_player = true } } }
   service.lastSnap = snap                          -- (first_aid in the next status)
+  service.child.crying = { untilAt = math.huge }
+  B.emit("heartbeat", C.status())                  -- in tears, and knowing where mom's house is
+  service:passNews(snap)                           -- saw_mom, dead
+  service:comfort("hug")                           -- comforted: he stops
+  service.child.crying = nil
+  service:comfort("pat")
+  snap.now = snap.now + cfg.comfortLineMs
+  service:comfort("pat")                           -- ...and with nothing the matter
   snap.player.blood = cfg.bloodLots
   settle("player_bloody")                          -- player_bloody
   snap.player.drunk = cfg.drunkVery
@@ -385,6 +404,16 @@ describe("protocol: commands", function()
     end)
   end)
 
+  it("who the mom is, in the words the game knows", function()
+    local Mom = require "COA/domain/Mom"
+    local args = Json.decode(readFile(SCHEMAS .. "Command.v1.json"))["$defs"].set_mom.properties
+    local function sorted(list) table.sort(list); return list end
+    eq(args.name.maxLength, Mom.MAX_NAME)
+    for key, known in pairs({ hair = Mom.HAIR, hair_color = Mom.HAIR_COLORS, top = Mom.TOPS, top_color = Mom.COLORS }) do
+      eq(sorted(args[key].enum), keys(known), key)
+    end
+  end)
+
   it("every line the mind may ask him for is one he has", function()
     local asked = 0
     for _, json in ipairs(lines(readFile(EXAMPLES .. "commands.jsonl"))) do
@@ -448,6 +477,27 @@ describe("protocol: his hope", function()
       eq({ COA.Child.status().hope, COA.Child.status().spirits }, { 0, "low" })
       COA.Child.setHope(100)
       eq({ COA.Child.status().hope, COA.Child.status().spirits }, { 100, "high" })
+    end)
+  end)
+end)
+
+describe("protocol: crying and comfort, from the panels", function()
+  it("the debug panel makes him cry, the player's hug reaches him, and the status says so", function()
+    inGame(function(game)
+      local C = COA.Child
+      C.comfort("hug") -- no child: nothing, and no error
+      C.cry()
+      C.spawn("girl")
+      C.comfort("hug") -- before his first tick
+      eq(C.lastError, nil)
+      eq({ C.status().crying, C.service:mood().hope }, { nil, 50 })
+      C.service.child.crying = { untilAt = math.huge }
+      eq(C.status().crying, true)
+      C.service.lastSnap = { now = 0, hours = 30 }
+      C.comfort("hug")
+      eq({ C.status().crying, C.service:mood().hope }, { nil, 50 + C.service.child.cfg.comforts.hug.hope })
+      C.cry()
+      eq(C.service.child.toCry, true)
     end)
   end)
 end)

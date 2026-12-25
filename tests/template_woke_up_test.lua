@@ -25,7 +25,7 @@ local function setup(o)
                     zombies = {}, places = Places.withHome(Places.empty(), HOME),
                     home = { rooms = {}, windows = {}, tvs = {}, seats = o.seats or {}, beds = o.beds or {} } } }
   g.c = Child.new({ template = Templates.cautious_smart, random = function() return 0 end, mood = { tired = o.tired or 50 },
-                    config = { homeActivities = { { name = "read", weight = 1 } } } })
+                    config = { cryChance = { low = 0, mid = 0, high = 0 }, homeActivities = { { name = "read", weight = 1 } } } })
   g.c:order(o.order or { kind = "stay", x = 5, y = 5, z = 0 })
   function g.tick(change)
     for k, v in pairs(change or {}) do

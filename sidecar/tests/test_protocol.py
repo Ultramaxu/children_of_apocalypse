@@ -74,6 +74,9 @@ CALLS = [
 ]
 
 
+MOM = {"name": "Dana", "hair": "curly", "hair_color": "brown", "top": "jacket", "top_color": "green"}
+
+
 class Unreadable(InMemoryStore):
     """One save's memory cannot be read."""
 
@@ -90,11 +93,11 @@ def everything_the_mind_sends():
     hello = [e for e in EVENTS if e["type"] == "hello"][-1]
     http = FakeHttp([{"session": "g1", "events": [event(1, "ping")]},  # it missed the hello: asks for it
                      {"session": "g1", "events": [event(2, "nonsense", data=[1])]},
-                     {"session": "g1", "events": [{**hello, "id": 3}, {**said, "id": 4}]},
-                     {"session": "g1", "events": [event(5 + i, kind, WAKEUP_DATA[kind]) for i, kind in enumerate(WAKEUPS)]},
+                     {"session": "g1", "events": [{**hello, "id": 3}, {**said, "id": 4}, event(5, "mom_wanted")]},
+                     {"session": "g1", "events": [event(6 + i, kind, WAKEUP_DATA[kind]) for i, kind in enumerate(WAKEUPS)]},
                      {"session": "g1", "events": [event(50, "hello", {"child": {"present": False}, "context": {"save_id": "unreadable"}})]}])
     budget = Budget(Limits(events_per_game_hour=0, remarks_per_game_hour=0, calls_per_day=10), store=InMemoryBudgetStore(), today=lambda: "2026-12-20")
-    mind = TalkingMind(FakeLLM((CALLS, "", "done")), persona="Your name is {child_name}.", log=lambda line: None, budget=budget,
+    mind = TalkingMind(FakeLLM((CALLS, "", "done"), ([("describe_mom", MOM)], "", "done")), persona="Your name is {child_name}.", log=lambda line: None, budget=budget,
                        memory=Unreadable())
     runner = Runner(GameLink(http, session="side1", clock_ms=lambda: 0), mind, log=lambda line: None)
     for _ in range(5):

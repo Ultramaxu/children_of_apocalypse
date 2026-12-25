@@ -41,6 +41,7 @@ local ORDERS = {
   { "Give...",   function() if COA.Feed then COA.Feed.openMenu() end end },
   { "Health",    function() if COA.FirstAid then COA.FirstAid.check() end end },
   { "Treat me",  function() if COA.FirstAid then COA.FirstAid.treatMe() end end },
+  { "Comfort...", function() if COA.Comfort then COA.Comfort.openMenu() end end },
   { "Look at this", function() if COA.Look then COA.Look.start() end end },
   { "Looks...",  function() if COA.Looks then COA.Looks.openMenu() end end },
   { "Talk (T)",  function() if COATalkBox then COATalkBox.open() end end },

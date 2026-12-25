@@ -9,6 +9,7 @@
 --   identity = ChildIdentity record  this save's id, the child's sex and name, the save's town
 --   places   = ChildPlaces record    his home and areas to avoid (COA/domain/Places)
 --   rules    = HouseRules record     what the player told him about home (COA/domain/HouseRules)
+--   mom      = ChildMom record       who his mom is, and where (COA/domain/Mom)
 -- }
 -- A record from a newer mod is refused: not read, and never overwritten.
 
@@ -33,6 +34,7 @@ records:register("ChildMood", { current = "coa/v1", migrations = {
 } })
 records:register("ChildPlaces", { current = "coa/v1", migrations = {} })
 records:register("HouseRules", { current = "coa/v1", migrations = {} })
+records:register("ChildMom", { current = "coa/v1", migrations = {} })
 records:register("ChildIdentity", { current = "coa/v1", migrations = {
   -- the loose name and town fields of ModData "COA_Child"
   ["coa/v0"] = { to = "coa/v1", migrate = function(s) return { name = s.name, town = s.town } end },
@@ -92,6 +94,9 @@ function PZStore:savePlaces(places) self:save("places", "ChildPlaces", places) e
 
 function PZStore:loadHouseRules() return self:load("rules", "HouseRules") end
 function PZStore:saveHouseRules(rules) self:save("rules", "HouseRules", rules) end
+
+function PZStore:loadMom() return self:load("mom", "ChildMom") end
+function PZStore:saveMom(mom) self:save("mom", "ChildMom", mom) end
 
 -- The child's identity in this save: { saveId, sex, name, town }. Before records the name
 -- and town were loose fields; they are read as coa/v0.

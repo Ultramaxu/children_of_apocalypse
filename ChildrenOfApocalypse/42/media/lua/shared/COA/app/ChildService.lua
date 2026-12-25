@@ -36,6 +36,8 @@
 --           (he looked for something; with no mind online he says how it went),
 --           got_supplies { what, outcome, room?, container?, items? } (at home, he saw to his water or food: asked to, or
 --           of his own accord, then small talk),
+--           saw_mom { seen = "turned" | "dead", how?, by_player? } (with no mind online he says
+--           a line),
 --           encounter_over { seconds, zombies, kills?, times?, habit? } (safe
 --           again after zombies, and what the player did of it, COA/domain/Clearing;
 --           with no mind online he may remark on it himself)
@@ -45,6 +47,8 @@
 --          take(id, { item.food, ... })  (optional)
 --          the containers of the building he is in (nil: he is in none), and
 --          what is in one he opens (Child.lua: house, looked)
+--   mom:   now() -> his mom, for the snapshot | nil, witnessed("turned" | "dead"), forget(),
+--          newChild()  (optional; COA/app/MomService)
 --   log:   function(message)
 
 require "COA/domain/Child"
@@ -89,6 +93,7 @@ function ChildService.new(ports, opts)
   s.events = ports.events or { emit = function() end }
   s.house = ports.house or { spots = function() return nil end }
   s.mind = ports.mind or { online = function() return false end }
+  s.mom = ports.mom or { now = function() end, witnessed = function() end, forget = function() end, newChild = function() end }
   s.template, s.random = opts.template, opts.random
   s.child = s:newChild()
   s.placesData = nil  -- loaded on first use: at file load, the save's data may not be there yet
@@ -295,6 +300,16 @@ function ChildService:passNews(snap)
       else
         self:sayLine("caught")
       end
+    elseif n.type == "met_mom" then
+      self.mom:witnessed("turned")
+    elseif n.type == "saw_mom" then
+      if n.data.seen == "dead" then self.mom:witnessed("dead") end
+      if self.mind.online() then
+        self.events:emit("saw_mom", n.data)
+      else
+        self:sayLine("sawMom_" .. n.data.seen)
+      end
+      Senses.spoke(self.senses, snap.now)
     elseif n.type == "treated_player" then
       Senses.treated(self.senses, n.data) -- he tells it next tick
     elseif n.type == "woke_up" then
@@ -320,9 +335,9 @@ function ChildService:passNews(snap)
       elseif n.data.outcome == "got" then
         Senses.gotSupplies(self.senses, n.data)
       end
-    elseif n.type == "free_time" then
-      if self.mind.online() then
-        self.events:emit("free_time", { minor = true })
+    elseif n.type == "free_time" or n.type == "crying" then
+      if self.mind.online() then -- (with none, he only sobs)
+        self.events:emit(n.type, { minor = true })
         Senses.spoke(self.senses, snap.now, true)
       end
     elseif n.type == "rule_secret" then
@@ -387,6 +402,32 @@ function ChildService:rateHope(by)
   self.log(string.format("hope: %.1f of %.1f counted, now %.1f", counted, by, self:mood().hope))
 end
 
+-- The player comforts him: how = "hug" | "pat" | "tears" (Child:comfort). The mind hears of
+-- it, or, with none online, he says a line; not for each of several in a row.
+function ChildService:comfort(how)
+  local snap, child = self.lastSnap, self.child
+  if not self.body:exists() or not snap then return end
+  local cried = self:crying()
+  local counted = child:comfort(how, snap)
+  local calmed = cried and not self:crying()
+  self.log(string.format("comforted (%s): hope +%.1f%s", how, counted, calmed and ", stopped crying" or ""))
+  Senses.talked(self.senses, snap.now)
+  if self.comfortedAt and snap.now - self.comfortedAt < child.cfg.comfortLineMs and not calmed then return end
+  self.comfortedAt = snap.now
+  if self.mind.online() then
+    self.events:emit("comforted", { how = how, crying = cried or nil, calmed = calmed or nil })
+  else
+    self:sayLine("comforted_" .. how)
+  end
+end
+
+function ChildService:crying() return self.child.crying ~= nil end
+
+-- Cry, now (the debug panel; Child:cry).
+function ChildService:cry()
+  if self.body:exists() then self.child:cry() end
+end
+
 -- His hope, by hand (the debug panel).
 function ChildService:setHope(hope)
   if self.body:exists() then self.child:setHope(hope) end
@@ -415,6 +456,7 @@ function ChildService:forget()
   self.store:saveOrders({ kind = "none" })
   self.store:saveMood(nil)
   self.savedOrders = nil
+  self.mom:forget()
   self:startAfresh()
 end
 
@@ -424,6 +466,8 @@ function ChildService:spawn(sex)
   sex = ChildBody.sexOr(sex)
   if not self.body:spawnNearPlayer(sex) then return end
   self.store:saveSex(sex)
+  self.mom:forget() -- the last child's, if one was lost
+  self.mom:newChild()
   self.events:emit("child_spawned", { child_sex = sex })
   self.child = self:newChild()
   self:order({ kind = "follow" })
@@ -504,6 +548,7 @@ function ChildService:tick()
   end
   snap.places = self:places()
   snap.houseRules = self:houseRules()
+  snap.mom = self.mom:now()
   local home = snap.places.home
   snap.home = home and self.world.homeLayout and self.world:homeLayout(home) or nil
   if self.child:wantsHouse() then

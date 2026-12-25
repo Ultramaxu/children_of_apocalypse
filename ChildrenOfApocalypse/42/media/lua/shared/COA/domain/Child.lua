@@ -26,7 +26,7 @@
 --                hearing,                           -- tiles he hears through walls
 --                health,                            -- 0..100
 --                wounds,                            -- his, like the player's
---                cared,                             -- the player checks or treats him now
+--                cared,                             -- the player checks or treats him now; "hug": hugs him
 --                room,                              -- the room he is in (lower case), nil outside
 --                hunger, thirst,                    -- the game's, 0..1 (0: full)
 --                pantry = nil | { foods = { { id, name, bad } }, drinks = { { id, name, bad } }, -- bad: COA/domain/Pantry
@@ -55,6 +55,10 @@
 --                                                    -- and where to stand for each; what: "Fridge"
 --     looked = nil | { id, items },                  -- in the container of the last intent.look (COA/domain/Finding)
 --     heard = { { text, x, y, z, source, channel, volume } }, -- on a TV or a radio (COA/domain/senses/Broadcast)
+--     mom = nil | { id, x, y, z, dead, seen, byPlayer, met, mourned }, -- his mom, in the world (COA/app/MomService):
+--                                                    -- alive she is one of the zombies too, with that id; seen: in
+--                                                    -- his line of sight; byPlayer: the player killed her;
+--                                                    -- met, mourned: he has seen her turned, dead, before
 --     zombies = { { id, x, y, z, seen, targetsChild }, ... } } -- living zombies near
 --                                                    -- him; seen: in his line of sight;
 --                                                    -- targetsChild: it is after him
@@ -82,7 +86,7 @@
 --     on      = nil | { kind = "seat" | "bed", x, y, z }, -- sitting or sleeping: on the
 --                 furniture standing there; nil: on the ground
 --     face    = nil | { x, y },                      -- look towards that point
---     anim    = nil | "read",                        -- something to do with his hands
+--     anim    = nil | "read" | "cry" | "hug",        -- something to do with his hands
 --     device  = nil | { kind = "tv", x, y, z, on?, channel?, volume? }, -- work it: on or off (true or
 --                                                    -- false), that channel, that loud (0..1)
 --     look    = nil | id,                            -- open that container (of w.house)
@@ -155,6 +159,17 @@ function Child:rateHope(by, w) return Hope.rate(self.moodData, by, w.now, w.hour
 
 -- His hope, by hand (the debug panel).
 function Child:setHope(hope) Hope.set(self.moodData, hope) end
+
+-- The player comforts him: how = one of cfg.comforts. It gives him hope, and may stop his
+-- crying. Returns how much hope of it counted.
+function Child:comfort(how, w)
+  local does = self.cfg.comforts[how]
+  if self.crying and self.random() < does.calms then self.behavior:cryOver(self, w) end
+  return Hope.comfort(self.moodData, does.hope, w.hours, self.cfg)
+end
+
+-- Cry now, if he can at all, and it is safe to (the debug panel).
+function Child:cry() self.toCry = true end
 
 -- How his hope shows: "low", "mid" or "high" (Base:spirits).
 function Child:spirits() return self.behavior:spirits(self) end

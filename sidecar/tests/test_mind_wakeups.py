@@ -201,7 +201,7 @@ REMARKS = {"belongings": {"given": ["Hat"]}, "player_armed": {"weapon": "Axe"}, 
            "player_wounded": {"where": ["Head"]}, "player_bloody": {"amount": "some"}, "player_drunk": {"level": "tipsy"},
            "treated_player": {"outcome": "done", "where": "Neck"}, "was_treated": {"where": ["Neck"]},
            "own_needs": {"need": "hungry"}, "weather": {"what": "rain"}, "musing": {"about": "world"},
-           "heard_broadcast": {"source": "tv", "lines": ["Hi."]}, "free_time": {}, "woken": {"by": "tv"},
+           "heard_broadcast": {"source": "tv", "lines": ["Hi."]}, "free_time": {}, "crying": {}, "woken": {"by": "tv"},
            "woke_up": {"hours": 8, "on": "bed"}, "got_supplies": {"what": "water", "outcome": "got"},
            "feeling_sick": {"how": "sick"}}
 

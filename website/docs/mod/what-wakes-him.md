@@ -22,6 +22,8 @@ says a line of his own instead, where there is one.
 | **Safe again** | A fight or a flight from zombies is over. See [below](#he-gets-used-to-you-fighting). | "Is it over?", "You're clearing them out again?" (half the time) |
 | **An area to avoid** | He comes into one (once per visit). | "We said we'd stay away from the mall." |
 | **Caught breaking a house rule** | You see him (within 6 tiles). | "I wasn't doing anything!" |
+| **You comfort him** | A hug, a pat, wiping his tears; at most every 20 seconds, unless it stops his crying. See [crying](home-life.md#crying-and-comfort). | "Don't let go yet." |
+| **He sees his mom** | Once, when he can move again; and once more if he sees her dead. See [finding mom](mom.md) (spoilers). | "That was my mom..." |
 | **He looked for something** | He found it, or not. See [looking for things](home-life.md#looking-for-things). | "Found it! Hammer, in the Drawer." |
 
 The mind may also decide nothing needs saying.
@@ -56,6 +58,7 @@ rest waits until he is up.
 | *Small talk:* **you are armed** | A weapon in your hands he does not know, or has not seen for 30 minutes. | 60% / 80% / 30% | "Do you know how to use that?", "Is something out there?", "Please don't miss." |
 | *Small talk:* **your clothes** | You put something on, or took off a hat, a mask or a bag. | 70% / 30% / waits | "You look different." |
 | *Small talk:* **the weather** | Thunder, rain, or cold (below 3 °C where he is), after 6 game hours without. | 50% / 60% / 30% | "I don't like thunder." |
+| *Small talk:* **he cries** | He has just started to. | whenever it happens | None but his sobs. |
 | *Small talk:* **he slept** | He wakes up by himself, in the morning or after a nap of half a game hour or more. He knows how long he slept, and whether in a bed, on a chair or on the floor. | 100% / 50% / waits | "I had a weird dream.", "Ow. My neck.", "My back hurts." |
 | *Small talk:* **he helped himself** | At home, he [got himself water or food](feeding.md#helping-himself-at-home) without being told. | 50% / 20% / waits | "I helped myself." |
 | *Small talk:* **a TV or a radio** | Every 5 lines he hears within 8 tiles. | 60% / 40% / waits | "I like this one.", "Is this a rerun?" |

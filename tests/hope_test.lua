@@ -191,7 +191,7 @@ end
 -- What an hour at home of that does to his hope.
 local function anHourOf(activity, tvs, change)
   local c = Child.new({ template = Templates.cautious_smart, random = function() return 0 end,
-                        config = { homeActivities = { { name = activity, weight = 1 } }, tiredPerHour = 0 } })
+                        config = { cryChance = { low = 0, mid = 0, high = 0 }, homeActivities = { { name = activity, weight = 1 } }, tiredPerHour = 0 } })
   c:order({ kind = "stay", x = 5, y = 5, z = 0 })
   local w = house(30, tvs)
   c:decide(w)

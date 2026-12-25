@@ -132,6 +132,13 @@ Base.config = {
   hopeRatingMax = 10,       -- ...to this...
   hopeTalkMs = 120000,      -- ...for all of a talk (quiet this long, the next is another)...
   hopeRatingsPerDay = 20,   -- ...and this much a day at most, up, and as much down
+  comforts = {              -- what the player can do to comfort him: the hope it gives, and the chance it stops his crying
+    hug = { hope = 4, calms = 1 },
+    tears = { hope = 3, calms = 0.7 },
+    pat = { hope = 2, calms = 0.4 },
+  },
+  hopeComfortPerDay = 10,   -- ...this much hope a day at most
+  comfortLineMs = 20000,    -- he (or his mind) has something to say to it at most this often
   lowHope = 30,             -- his spirits (Hope.spirits): low below this...
   highHope = 60,            -- ...high from this on, mid between
   hopeSmallTalk = { low = 0.3, mid = 1, high = 1.5 }, -- the odds of small talk (the minor reactions), times this
@@ -181,6 +188,8 @@ Base.LINES = {
   zombiesMany = { "There's so many of them...", "That's a lot of zombies." },
   playerHurt = { "Are you okay?!", "You're bleeding!" },
   childHurt = { "Ow! It hurts!", "Ow..." },
+  sawMom_turned = { "That was my mom...", "She didn't know me. She didn't even know me." },
+  sawMom_dead = { "Mom... Mom!", "No. No, no, no. Mom..." },
   sicknessHurts = { "I feel really bad...", "I don't feel good at all." }, -- being sick costs him health
   playerBitten = { "Is that... a bite?", "Did one of them bite you?!" },
   playerBack = { "You came back!", "You were gone so long." },
@@ -264,6 +273,9 @@ Base.LINES = {
   weather_cold_calm = { "I'm cold.", "Brrr." },
   weather_cold_uneasy = { "It's freezing out here.", "Can we go somewhere warm?" },
   weather_cold_scared = { "I'm c-cold...", "I'm shivering." },
+  comforted_hug = { "...Thanks.", "Don't let go yet.", "You're squishing me." },
+  comforted_tears = { "I'm okay. I'm okay.", "Sorry.", "It's nothing." },
+  comforted_pat = { "Hey, my hair!", "I'm not a dog.", "Heh." },
   musing_world_calm = { "Do you think they know they're dead?", "Why did it have to happen here?" },
   musing_before_calm = { "I miss pizza.", "I never thought I'd miss school." },
   musing_player_calm = { "What did you want to be when you were little?", "Were you ever scared of the dark?" },

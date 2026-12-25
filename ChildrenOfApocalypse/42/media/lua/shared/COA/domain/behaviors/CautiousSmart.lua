@@ -17,6 +17,7 @@
 --   ├─ a zombie close?        → flee                (Reflexes)
 --   ├─ first aid              → careNode            (Base: behaviors/Care)
 --   ├─ looking for something? → searchNode          (Base: behaviors/Search)
+--   ├─ crying?                → cryingNode          (Crying)
 --   └─ orders (Base:ordersNode)
 --      ├─ stay → at home?  → homeLifeTree           (HomeLife)
 --      │         otherwise → stay                   (Staying)
@@ -35,6 +36,8 @@ require "COA/domain/behaviors/cautious_smart/HomeLife"
 require "COA/domain/behaviors/cautious_smart/Supplies"
 require "COA/domain/behaviors/cautious_smart/Obedience"
 require "COA/domain/behaviors/cautious_smart/Spirits"
+require "COA/domain/behaviors/cautious_smart/Crying"
+require "COA/domain/behaviors/cautious_smart/Mother"
 local BT = COA.Domain.BT
 local Slept = COA.Domain.Slept
 local Base = COA.Domain.Behaviors.Base
@@ -44,6 +47,8 @@ local CautiousSmart = Base:extend({
   name = "cautious_smart",
   LINES = {
     scared = { "Ahh!", "Get away!", "No no no!", "Stay back!", "It's coming!" },
+    sob = { "*sob*", "*sniff*", "*sniff* ...I'm fine.", "*sob* ...it's nothing." },
+    momFrozen = { "No... no, it's not possible.", "Mom...?", "That's not her. That's not her.", "She was fine. She was fine." },
     help = { "Help!", "Help me!", "It's after me!", "Please, help!", "It sees me!" },
     fightOver = { "Is it over?", "Are they gone?", "Is it safe now?", "Can I come out?" },
     stuckFollowing = { "I can't get through!", "Wait for me!", "I'm stuck!", "Which way?" },
@@ -125,13 +130,26 @@ local CautiousSmart = Base:extend({
       mid = {},
       high = { roam = 1.5, see_player = 2, wander = 1.5, sit = 0.5, window = 0.5, idle = 0.5 },
     },
+    cryChance = { low = 0.35, mid = 0.04, high = 0 }, -- by his spirits: the chance, each game hour, that he cries...
+    cryAgainHours = 3,        -- ...not this soon after the last time (game hours)
+    cryMinMs = 20000,         -- it lasts from this...
+    cryMaxMs = 45000,         -- ...to this...
+    crySobMs = 9000,          -- ...with a sob this often
+    -- His mom, turned (Mother)
+    momSightTiles = 12,       -- he knows her from this close
+    momFreezeMs = 5000,       -- the first time, he stands there this long...
+    momMutterMs = 1800,       -- ...muttering this often...
+    momBreakTiles = 3,        -- ...or until he is hurt, or a zombie is this close
+    momKilledMs = 5000,       -- seen walking this shortly before she is dead: killed before his eyes
+    hopeMomTurned = 30,       -- the hope it takes, once, to see her so...
+    hopeMomDead = 50,         -- ...and, once, to see her dead
     newsChannels = { "Triple-N", "WBLN News" }, -- on TV, these do not lift his spirits
     caughtDistance = 6,       -- the player this close (same floor) sees him break a rule
   },
 })
 
 -- Its parts' methods. A method in two parts (or one of the above) is a mistake.
-for _, partName in ipairs({ "Reflexes", "Following", "Staying", "HomeLife", "Supplies", "Obedience", "Spirits" }) do
+for _, partName in ipairs({ "Reflexes", "Following", "Staying", "HomeLife", "Supplies", "Obedience", "Spirits", "Crying", "Mother" }) do
   for k, v in pairs(Parts[partName]) do
     if rawget(CautiousSmart, k) ~= nil then error("cautious_smart: " .. k .. " is defined twice") end
     CautiousSmart[k] = v
@@ -140,8 +158,8 @@ end
 
 -- The tree --------------------------------------------------------------------
 
--- Reflexes above the orders, most urgent first: hurt-flight, a fight while
--- following, then fleeing (when not following).
+-- Reflexes above the orders, most urgent first: hurt-flight, freezing at the sight of
+-- his mom, a fight while following, then fleeing (when not following).
 function CautiousSmart:buildTree()
   local me = self
   return BT.priority(self.name, {
@@ -149,6 +167,7 @@ function CautiousSmart:buildTree()
       BT.action("bolt",
         function(c, w, intent, st) return me:bolt(c, w, intent, st) end,
         function(c) c.flight = nil end)),
+    self:frozenNode(),
     BT.guard("in a fight while following?", function(c) return c.ord.kind == "follow" and c.fight ~= nil end,
       self:fightTree()),
     BT.guard("a zombie close?", function(c, w) return me:inDanger(c, w) end,
@@ -157,6 +176,7 @@ function CautiousSmart:buildTree()
         function(c) me:fleeOver(c) end)),
     self:careNode(),
     self:searchNode(),
+    self:cryingNode(),
     self:ordersNode(),
   })
 end
@@ -178,7 +198,7 @@ end
 -- With zombies on him he keeps quiet, however low his alert still is; and
 -- asleep he says nothing.
 function CautiousSmart:tone(c, w)
-  if c.fight or c.fleeing or c.flight or c.homeActivity == "sleep" or c.sleeping then return nil end
+  if c.fight or c.fleeing or c.flight or c.shock or c.homeActivity == "sleep" or c.sleeping then return nil end
   return Base.tone(self, c, w)
 end
 
@@ -202,6 +222,7 @@ function CautiousSmart:onOrder(c, o)
   c.pathCheck = nil       -- staying: the move whose path must stay inside the radius
   c.slip = nil            -- the latest crouch roll, while panicked
   c.inCover = nil         -- hide: he has been sent to his cover
+  c.crying = nil          -- { untilAt, sobAt, on } while he cries (Crying)
   c.fight = nil           -- a fight episode while following: { helped }
 end
 
@@ -215,6 +236,7 @@ function CautiousSmart:beforeTree(c, w)
     c.fight = { startedAt = w.now, most = 0 }
   end
   if c.fight then c.fight.most = math.max(c.fight.most or 0, #(w.zombies or {})) end
+  self:noticeMom(c, w)
   self:maybeRunHome(c, w)
   for _, h in ipairs(w.child.hurt or {}) do
     if h.source == "zombie" then

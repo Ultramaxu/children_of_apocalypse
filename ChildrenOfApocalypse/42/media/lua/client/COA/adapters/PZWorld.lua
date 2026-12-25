@@ -354,13 +354,16 @@ end
 
 -- Is the player checking or treating him: his health window open, or an
 -- action on him under way (vanilla's have the patient in otherPlayer)? The
--- window stays known once taken down: then it has no otherPlayer any more.
+-- window stays known once taken down: then it has no otherPlayer any more. Comforting
+-- him (COA_Comfort) counts only for a hug: "hug", once it has begun.
 local function caredFor(npc)
   local window = ISMedicalCheckAction.getHealthWindowForPlayer(npc)
   if window and window:getIsVisible() and window.nested.otherPlayer then return true end
   local mine = ISTimedActionQueue.queues[getSpecificPlayer(0)]
   for _, action in ipairs(mine and mine.queue or {}) do
-    if action.otherPlayer == npc then return true end
+    if action.otherPlayer == npc and (not action.comfort or action.comfort == "hug") then
+      return action.comfort and action.begun and "hug" or true
+    end
   end
   return false
 end

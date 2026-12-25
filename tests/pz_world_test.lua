@@ -284,6 +284,12 @@ describe("PZWorld: first aid", function()
     eq(cared(), false)
     queue[1], queue[2] = { otherPlayer = player }, { otherPlayer = npc }
     eq(cared(), true, "queued")
+    for how, holds in pairs({ hug = true, pat = false, tears = false }) do
+      queue[2] = { otherPlayer = npc, comfort = how }
+      eq(cared(), holds, how .. ", on your way")
+      queue[2].begun = true
+      eq(cared(), holds and "hug", how)
+    end
     queue[2] = nil
     eq(cared(), false, "on someone else")
     local open = true

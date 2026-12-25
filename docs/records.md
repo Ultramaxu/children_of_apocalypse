@@ -56,3 +56,4 @@ Migrations are pure functions of the spec, tested like the rest.
 | `ChildMemory` | sidecar: `~/.local/share/coa-sidecar/saves/<save id>/memory.json` | `coa/v1` | (none yet) `{ facts, episodes, transcript, recent, long_ago, folded, died_at, child_sex }`, each stamped with world hours (`recent`, `long_ago`, `folded` added within v1: optional, read as empty; `child_sex`: `boy` or `girl`, whose memories they are, likewise, read as `boy`) |
 | `ChildPlaces` | game ModData | `coa/v1` | (none yet) `{ home = { name, x, y, z, bounds }, avoid = { { name, x, y, z, radius } } }` |
 | `ChildIdentity` | game ModData | `coa/v1` | v0 (loose `name`, `town` fields) -> v1; adds `saveId`, and `sex` (`boy` or `girl`; optional, a son before the choice) |
+| `ChildMom` | game ModData | `coa/v1` | (none yet) `{ id, body, name, looks, look, house, placed, last, away, lost, dead, met, mourned }` (`COA/domain/Mom.lua`). She herself is in the game's own `reanimated.bin` |

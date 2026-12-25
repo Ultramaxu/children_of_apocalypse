@@ -154,6 +154,29 @@ TOOLS = (
               "required": ["change"], "additionalProperties": False}),
 )
 
+# Who his mom is, asked once (TalkingMind.recall_mom): the words the game knows (COA/domain/Mom.lua).
+MOM_NAME_MAX = 30
+MOM_WORDS = {
+    "hair": ["short", "short curly", "curly", "long", "long curly", "braided"],
+    "hair_color": ["brown", "black", "blonde", "red", "grey"],
+    "top": ["jacket", "hoodie", "sweater", "shirt", "t-shirt", "dress"],
+    "top_color": ["red", "orange", "yellow", "green", "blue", "purple", "pink", "brown", "black", "white", "grey"],
+}
+MOM_TOOL = ToolSpec("describe_mom", "What the memories say of the child's mom: the nearest of the words given. Leave out what they don't say.",
+                    {"type": "object", "properties": {
+                        "name": {"type": "string", "description": "Her first name, not \"Mom\"."},
+                        **{key: {"type": "string", "enum": words} for key, words in MOM_WORDS.items()}},
+                     "required": [], "additionalProperties": False})
+
+
+def mom_told(args: dict) -> dict[str, str]:
+    """What the model says of her, as far as the game knows the words."""
+    told = {key: text.lower() for key, text in text_args(args, tuple(MOM_WORDS)).items()}
+    told = {key: text for key, text in told.items() if text in MOM_WORDS[key]}
+    name = str(args.get("name") or "").strip()[:MOM_NAME_MAX]
+    return {"name": name, **told} if name else told
+
+
 # What one rating of his hope can be (change_hope).
 HOPE_CHANGE_MIN, HOPE_CHANGE_MAX = -5, 10
 
@@ -372,6 +395,19 @@ How to act:
     isn't all you think about.
   Only while you are safe: scared (alert) or with zombies near, the fear comes
   first, whatever your spirits.
+- <game_state> crying (only when you are): you are in tears right now. Speak through
+  them: a few words, broken off, maybe that you are fine when you are not. You need
+  not have a reason, and may not know it. Kind words help; being told off doesn't.
+- <game_state> mom: your mom. name, and looks: her hair and what she was wearing when
+  you last saw her. It is how she is, whatever else you may have said of her. house:
+  where she was staying when it started, from where you are now (direction, how_far).
+  You don't know if she is still there, or how she is. You think of her more than you say. When the
+  player asks about her, or offers to look for her, tell them what you know, so that
+  they could find the house and know her when they see her.
+- <game_state> mom, seen (only once you have seen her): turned, she is one of the biters now;
+  dead, she is dead. You saw it with your own eyes, and nothing makes it untrue. Some
+  days you can talk about it, some days you can't. If you have not seen it and the player
+  tells you so, you may believe them or not; it hurts all the same.
 - <game_state> secrets: house rules you broke when nobody saw. If asked, you
   may own up, or fib, the way a child would.
 """
@@ -382,6 +418,12 @@ adult, {player}. You are given a conversation between them. Write what {name}
 will remember of it: in the first person, as {name}, in two to five short
 sentences. Keep names, promises, plans, what happened and how {name} felt.
 Leave out small talk. Write only the memory."""
+
+# Reading who his mom is out of his memories.
+MOM_SYSTEM = """You keep the memories of {name}, a child surviving a zombie apocalypse with an
+adult, {player}. You are given them. Find what they say about {name}'s mom, her first
+name and what she looks like, and call describe_mom, once. Only what they say: leave
+out the rest, and don't guess. If they contradict each other, the latest is right."""
 
 # Folding the oldest episodes (and the previous long-ago summary) into one.
 LONG_AGO_SYSTEM = """\
@@ -469,6 +511,43 @@ DRUNK_WORDS = {"tipsy": "a bit tipsy", "drunk": "properly drunk"}
 def needs_note(data: dict, player: str) -> str:
     looked = f" {LOOKED_WORDS[data['need']]}" if data.get("looked") else ""
     return f"{NEED_WORDS[data['need']]}{looked} {IF_YOU_LIKE}"
+
+
+CRYING_NOTE = ("You have started to cry. Nothing just happened: it is all of it at once, whatever you miss or are afraid of "
+               "most (your memories). If you speak, it is a few words, through tears.")
+
+# How the player comforts him (COA_Comfort).
+COMFORT_WORDS = {"hug": "{player} hugs you.", "pat": "{player} pats you on the head.",
+                 "tears": "{player} wipes the tears off your face."}
+
+
+def comfort_note(data: dict, player: str) -> str:
+    crying = ""
+    if data.get("crying"):
+        crying = " You were crying, and it helps: you stop." if data.get("calmed") else " You are still crying."
+    return (f"{COMFORT_WORDS[data['how']].format(player=player)}{crying} How you take it is up to you and how you feel "
+            "about them: hold on tight, go stiff, squirm, pretend you didn't need it. Your hope already counts it: don't "
+            f"call change_hope for it. {IF_YOU_LIKE}")
+
+
+# Seeing his mom again (COA/domain/behaviors/cautious_smart/Mother).
+MOM_COUNTED = "Your hope already counts it: don't call change_hope for it."
+
+
+def mom_note(data: dict, player: str) -> str:
+    if data["seen"] == "turned":
+        return ("You have just seen your mom, for the first time since it started. She is one of the biters now, and she didn't "
+                f"know you. You froze, and couldn't do anything but stare; now you can move again. {player} may not know it was "
+                "her. Say what comes out, a few broken words, or nothing. "
+                f"{MOM_COUNTED}")
+    if data["how"] == "found":
+        what = "You have just found your mom's body."
+    elif data.get("by_player"):
+        what = f"{player} has just killed your mom, in front of you."
+    else:
+        what = "Your mom has just been killed, in front of you."
+    return (f"{what} She was one of the biters by then, but she was your mom. She is gone. You may scream, blame someone, say "
+            f"goodbye, or have no words at all: a few words at most. {MOM_COUNTED}")
 
 
 # How sick he feels (COA/domain/Sickness), after "You".
@@ -654,6 +733,10 @@ WAKEUPS: dict[str, Wakeup] = {
         "musing", kind="remark", variant="about"),
     "heard_broadcast": Wakeup(heard_note, "heardBroadcast", kind="remark", variant="source"),
     "free_time": Wakeup(lambda d, player: FREE_TIME, kind="remark"),
+    "crying": Wakeup(lambda d, player: f"{CRYING_NOTE} {IF_YOU_LIKE}", kind="remark"),
+    "comforted": Wakeup(comfort_note, "comforted", kind="talk", variant="how"),
+    # Once in a life: no hourly cap is to swallow it.
+    "saw_mom": Wakeup(mom_note, "sawMom", kind="talk", variant="seen"),
     # The player asked for it: an answer, like talk.
     "search_over": Wakeup(search_note, "searchOver",
                           lambda d: {"item": d["items"][0], "container": d["container"]} if d.get("items") else {},
@@ -802,6 +885,8 @@ class TalkingMind:
             return self.reply(str(data.get("text", "")), data.get("state") or self.status)
         elif kind == "look_at":
             return self.look(data)
+        elif kind == "mom_wanted":
+            return self.recall_mom()
         elif kind in WAKEUPS:
             return self.wake(WAKEUPS[kind], data)
         return []
@@ -931,6 +1016,26 @@ class TalkingMind:
         self.memory.folded += oldest
         self.memory.episodes = episodes[len(oldest):]
         self.persist()
+
+    def recall_mom(self) -> list[Command]:
+        """The game asks who his mom is, once for each child: what he has told of her. The rest is up
+        to the game. No answer: it asks again."""
+        if not self.writable:
+            return []  # his memories are not known (yet)
+        everything = self.memory.block(max_episodes=len(self.memory.episodes), max_facts=len(self.memory.facts))
+        lines = [everything] if everything else []
+        lines += [f"{line.who}: {line.text}" for line in self.memory.transcript]
+        if not lines:
+            return [Command("set_mom")]
+        system = MOM_SYSTEM.format(name=self.child_label(), player=self.player_label())
+        try:
+            reply = self.llm.complete(LlmRequest(system=system, tools=(MOM_TOOL,), turns=(Turn(role="user", text="\n".join(lines)),)))
+        except LlmError as e:
+            self.log(f"mom: could not ask who she is ({e}); the game will ask again")
+            return []
+        self.account(reply.usage, "upkeep")  # who his mom is
+        told = [mom_told(call.args) for call in reply.tool_calls if call.name == MOM_TOOL.name]
+        return [Command("set_mom", told[0] if told else {})]
 
     def persist(self) -> None:
         if self.writable and self.save_id is not None:

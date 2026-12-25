@@ -22,6 +22,7 @@ const sidebars = {
         'mod/orders-and-danger',
         'mod/places',
         'mod/home-life',
+        'mod/mom',
         'mod/feeding',
         'mod/inventory',
         'mod/what-wakes-him',

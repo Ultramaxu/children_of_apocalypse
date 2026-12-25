@@ -15,7 +15,8 @@
 --   the game has with its animations but never uses; where from, and which way
 --   round, is ours (COA/domain/Bed). He walks off only once he is up (getUp).
 -- - Reading is an action of ours: the game's reading animation, and its book's
---   model in his hands. There is no real book.
+--   model in his hands. There is no real book. So are crying and hugging back, with
+--   clips of our own (tools/make_comfort_clips.py; untested in the game).
 -- - Climbing through a window: vanilla's walkAdjWindowOrDoor + ISClimbThroughWindow.
 -- - Bandaging the player is vanilla's ISApplyBandage, with him as the doctor. It
 --   ends by itself when the player moves, and when he is made to walk.
@@ -83,7 +84,7 @@ end
 
 local function forgetState(self)
   self.gait, self.posture, self.on = nil, nil, nil
-  self.seating, self.toGround, self.reading = nil, nil, nil
+  self.seating, self.toGround, self.gesturing = nil, nil, nil
 end
 
 -- Child proportions on or off, as COA/domain/ChildBody.lua says. bed: the one he gets
@@ -407,9 +408,9 @@ function PZBody:walkTo(sq)
   self.walkTarget = { x = sq:getX(), y = sq:getY() }
 end
 
--- Is he on his way somewhere, or at work? Getting on a seat, and reading, are not that.
+-- Is he on his way somewhere, or at work? Getting on a seat, and reading or crying, are not that.
 function PZBody:walking()
-  return not self.seating and not self.reading and self.body:getCharacterActions():size() > 0
+  return not self.seating and not self.gesturing and self.body:getCharacterActions():size() > 0
 end
 
 -- His planned path (Java: coaNpcPath), as { { x, y, z }, ... }. Until the
@@ -431,8 +432,8 @@ end
 -- A new posture, or something else to be on. Getting down is settle's, tick by tick.
 function PZBody:setPosture(posture, on)
   local npc = self.body
-  if self.seating or self.reading then ISTimedActionQueue.clear(npc) end
-  self.seating, self.toGround, self.reading = nil, nil, nil
+  if self.seating or self.gesturing then ISTimedActionQueue.clear(npc) end
+  self.seating, self.toGround, self.gesturing = nil, nil, nil
   npc:setSneaking(posture == "crouch")
   npc:setVariable("COAAsleep", posture == "sleep") -- on the ground: AnimSets/.../COA_sit_asleep.xml
   if posture == "sit" or posture == "sleep" then
@@ -568,24 +569,38 @@ function PZBody:settle(now)
   end
 end
 
--- A book in his hands, once he is down and has nothing else to do; until he stops.
-function PZBody:read(wanted)
-  local npc = self.body
-  if not wanted then
-    if self.reading then ISTimedActionQueue.clear(npc) end
-    self.reading = nil
-    return
-  end
-  if npc:getCharacterActions():size() > 0 or not (onFurniture(npc) or onGround(npc)) then return end
-  local action = ISBaseTimedAction:new(npc)
-  action.stopOnWalk, action.stopOnRun, action.stopOnAim, action.useProgressBar = false, false, false, false
-  function action.isValid() return true end
-  function action.start(a)
+-- What he does with his hands (intent.anim): the game's reading, with its book, or our
+-- clips (media/AnimSets/player/actions).
+local GESTURES = {
+  read = function(a)
     a:setAnimVariable("ReadType", "book")
     a:setActionAnim(CharacterActionAnims.Read)
     a:setOverrideHandModelsString(nil, "Book")
+  end,
+  cry = function(a)
+    a:setActionAnim("COACry")
+    a:setOverrideHandModels(nil, nil)
+  end,
+  hug = function(a)
+    a:setActionAnim("COAHugBack")
+    a:setOverrideHandModels(nil, nil)
+  end,
+}
+
+-- That, or nothing (nil), once he is down, or up, and has nothing else to do; until told otherwise.
+function PZBody:gesture(wanted, posture)
+  local npc = self.body
+  if self.gesturing and self.gesturing ~= wanted then
+    ISTimedActionQueue.clear(npc)
+    self.gesturing = nil
   end
-  self.reading = true
+  if not wanted or npc:getCharacterActions():size() > 0 then return end
+  if (posture == "sit") ~= (onFurniture(npc) ~= nil or onGround(npc)) then return end
+  local action = ISBaseTimedAction:new(npc)
+  action.stopOnWalk, action.stopOnRun, action.stopOnAim, action.useProgressBar = false, false, false, false
+  function action.isValid() return true end
+  action.start = GESTURES[wanted]
+  self.gesturing = wanted
   ISTimedActionQueue.add(action)
 end
 
@@ -804,6 +819,26 @@ end
 
 -- Carry out one intent (see COA/domain/Child.lua). Posture first, so he gets
 -- up before walking off.
+-- The game keeps two people 0.48 tile apart, pushing both a little each frame. In a hug
+-- they are closer, and would slide away together: he is not solid then (nothing else
+-- in the game looks at that), until there is room between them again.
+local ROOM = 0.5
+function PZBody:letClose(hugged)
+  local npc = self.body
+  if hugged then
+    if not self.close then npc:setSolid(false) end
+    self.close = true
+  elseif self.close then
+    local player = getSpecificPlayer(0)
+    if player then
+      local dx, dy = player:getX() - npc:getX(), player:getY() - npc:getY()
+      if dx * dx + dy * dy < ROOM * ROOM - 1e-6 then return end
+    end
+    npc:setSolid(true)
+    self.close = nil
+  end
+end
+
 function PZBody:apply(intent)
   local npc = self.body
   local on = intent.on and string.format("%s %d,%d,%d", intent.on.kind, intent.on.x, intent.on.y, intent.on.z)
@@ -812,7 +847,8 @@ function PZBody:apply(intent)
     self.posture, self.on = intent.posture, on
   end
   self:settle(getTimestampMs())
-  self:read(intent.anim == "read")
+  self:gesture(intent.anim, intent.posture)
+  self:letClose(intent.anim == "hug")
   if intent.gait ~= self.gait then
     if coaNpcSetRunning then coaNpcSetRunning(npc, intent.gait ~= "walk") end
     npc:setSprinting(intent.gait == "sprint")

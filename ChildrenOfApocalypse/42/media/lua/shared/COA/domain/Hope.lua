@@ -4,10 +4,12 @@
 --   update  what he sees wears it down (zombies, dead bodies), what he likes to
 --           do brings it back; by the world's hours (w.hours)
 --   rate    what the mind makes of a talk, or of what is on TV
+--   comfort the player hugs him, say
+--   lose    what happens once in a life (his mom)
 --   spirits what that makes of him: low, mid or high. What it does to him is up to
 --           the behaviours (Base:spirits) and to the mind
--- Each has so much a day at most (m.hopeDay, saved), so that no day alone breaks
--- him or heals him; and a whole talk counts as one rating (m.hopeTalk).
+-- Each, but the last, has so much a day at most (m.hopeDay, saved), so that no day alone
+-- breaks him or heals him; and a whole talk counts as one rating (m.hopeTalk).
 
 COA = COA or {}
 COA.Domain = COA.Domain or {}
@@ -18,20 +20,21 @@ local function clamp(v, min, max) return math.max(min, math.min(max, v)) end
 
 local function move(m, by) m.hope = clamp(m.hope + by, 0, 100) end
 
--- What this day has had so far: seen, done, up and down (ratings). No hours: the
+-- What this day has had so far: seen, done, up and down (ratings), held (comfort). No hours: the
 -- day goes on.
 local function today(m, hours)
   local day = hours and math.floor(hours / 24)
   if not m.hopeDay or (day and m.hopeDay.day ~= day) then
-    m.hopeDay = { day = day, seen = 0, done = 0, up = 0, down = 0 }
+    m.hopeDay = { day = day, seen = 0, done = 0, up = 0, down = 0, held = 0 }
   end
   return m.hopeDay
 end
 
 -- As much of by as the day has left of max for that.
 local function ration(day, what, by, max)
-  by = math.min(by, max - day[what])
-  day[what] = day[what] + by
+  local had = day[what] or 0 -- nil: a day saved before there was such a thing
+  by = math.min(by, max - had)
+  day[what] = had + by
   return by
 end
 
@@ -75,6 +78,16 @@ function Hope.rate(m, by, now, hours, cfg)
   move(m, by)
   return by
 end
+
+-- Comforted, worth that much. Returns what is left of it.
+function Hope.comfort(m, by, hours, cfg)
+  by = ration(today(m, hours), "held", by, cfg.hopeComfortPerDay)
+  move(m, by)
+  return by
+end
+
+-- That much gone at once, whatever the day has had.
+function Hope.lose(m, by) move(m, -by) end
 
 -- Set by hand (the debug panel): the day and the talk start over.
 function Hope.set(m, hope)

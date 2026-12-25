@@ -29,7 +29,7 @@ local function setup(o)
                     zombies = {}, places = Places.withHome(Places.empty(), HOME), houseRules = o.rules,
                     home = { rooms = {}, windows = {}, tvs = {}, seats = {}, beds = {}, water = o.water or { BATH, SINK } } } }
   g.c = Child.new({ template = Templates.cautious_smart, random = o.random or function() return 0 end,
-                    config = { homeActivities = { { name = "read", weight = 1 } } } })
+                    config = { cryChance = { low = 0, mid = 0, high = 0 }, homeActivities = { { name = "read", weight = 1 } } } })
   g.c:order({ kind = "stay", x = 5, y = 5, z = 0 })
   function g.tick(change)
     for k, v in pairs(change or {}) do (OF_CHILD[k] and g.w.child or g.w)[k] = v end

@@ -45,6 +45,7 @@ How much he still believes it will all turn out right, 0 to 100 (a new child has
 | Both together | at most -10 a day |
 | Reading, or a show or a tape on TV | +2 per game hour, at most +10 a day |
 | Talking with you | -5 to +10 for a whole talk, as his mind sees it; at most 20 a day, up or down |
+| A hug, wiping his tears, a pat on the head | +4, +3, +2, at most +10 a day |
 | What he hears on TV or the radio | Rated by his mind in the same way. The news channels give nothing by themselves, and can bring him down. |
 
 How it shows:
@@ -58,11 +59,32 @@ How it shows:
 High hope shows only while he is safe: with zombies near or scared, the fear
 comes first.
 
+What happens to his [mom](mom.md) is not part of any day's limit.
+
 When he is low he no longer picks up a book or turns on the TV by himself, so
 suggest it, or make it a [house rule](#house-rules) ("Read something in the
 afternoon."). Talk to him, and keep him away from the dead.
 
 With the sidecar off, talking changes nothing; the rest works.
+
+## Crying, and comfort
+
+Below 60 hope, he sometimes cries when nothing is wrong: it all catches up with him.
+Between 30 and 60 it is rare (a 4% chance each game hour), below 30 it is often (35%).
+He does it at home or out with you, standing or sitting down, for up to 45 seconds,
+then not again for 3 game hours. Never with a zombie about, and he stops at once if
+one comes, or if you walk off while he follows you.
+
+Right-click next to him and choose **Comfort**, or use the child panel:
+
+| | Hope | Stops his crying |
+|---|---|---|
+| **Hug** | +4 | Always. He gets up for it, and hugs you back. |
+| **Wipe the tears** (only while he cries) | +3 | 70% of the time |
+| **Pat on the head** | +2 | 40% of the time |
+
+All together at most +10 a day. You can do it at any time, not only when he cries,
+but not while he sleeps. His mind hears of it and may say something.
 
 ## Getting tired
 

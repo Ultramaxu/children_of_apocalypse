@@ -6,7 +6,9 @@ now", "Best stay clear of the mall"), and they understand, remember, and act.
 
 Written from scratch. It shares no code or assets with other NPC mods.
 The daughter's body mesh (`GirlBody.x`) is made from the game's own two bodies
-by `tools/make_girl_body.py`, until there is a child's mesh of our own.
+by `tools/make_girl_body.py`, until there is a child's mesh of our own. The clips of
+crying and comforting (`anims_X/Bob/Bob_COA_*.x`) are made from the game's idle clip by
+`tools/make_comfort_clips.py`.
 
 **Reviewing or maintaining it:** start with [Reviewing this code](#reviewing-this-code).
 
@@ -64,19 +66,23 @@ media/lua/shared/COA/domain/   the child's decisions: orders + world snapshot ->
   Finding.lua, behaviors/Search.lua  looking for something in the house
   Television.lua               the TVs: their channels, and what is on
   Templates.lua                templates by name
+  Mom.lua                      the child's mom: who she is, what the child knows of her
 media/lua/shared/COA/app/      ChildService: wires the domain to its ports;
+                               MomService: finds her a house, makes her, follows her;
                                Notices: what the player is told when loading or saving fails
 media/lua/client/COA/adapters/ Project Zomboid side of the ports:
                                PZWorld (reads the game into a snapshot),
                                PZBody (carries out intents), PZStore (ModData),
                                PZInventory (his items: reads them, dresses him),
                                PZHouse (the containers of the house, and what is in them),
+                               PZMom (the child's mom, one zombie),
                                PZNotice (dialogs and passing texts for the player)
 media/lua/client/COA_Child.lua wiring and game events; COA.Child is the API
 media/lua/client/COA_ChildPanel.lua the player's panel (sidebar button): gauges, orders
 media/lua/client/COA_InventoryWindow.lua, COA_Belongings.lua  the inventory window, and
                                giving, taking and dressing
 media/lua/client/COA_FirstAid.lua the child's health window, and asking to be treated
+media/lua/client/COA_Comfort.lua a hug, a pat on the head, wiping the tears
 java/                          what Lua cannot reach (draw, save, input patches)
 tests/                         specs for domain and app, with fake ports
 ```

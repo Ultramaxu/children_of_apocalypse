@@ -53,6 +53,7 @@ these values, so tuning them does not break the tests.)
 | `hopeZombiesPerHour` / `hopeBodiesPerHour` / `hopeSeenPerDay` | 2 / 1 / 10 | [Hope](home-life.md#hope) (0 to 100) lost per game hour with zombies, and with dead bodies, in sight; both together at most this much a game day (cautious_smart). |
 | `hopePastimePerHour` / `hopePastimePerDay` | 2 / 10 | Hope gained per game hour of reading or a show on TV; at most this much a game day (cautious_smart). |
 | `hopeRatingMin` / `hopeRatingMax` / `hopeTalkMs` / `hopeRatingsPerDay` | -5 / 10 / 120000 / 20 | What his mind can make of one talk; quiet this long, the next is another; at most this much a game day, each way. |
+| `comforts` / `hopeComfortPerDay` / `comfortLineMs` | hug 4 and 1, tears 3 and 0.7, pat 2 and 0.4 / 10 / 20000 | Comforting him: the hope it gives, and the chance it stops his crying; at most this much hope a game day; he has something to say to it at most this often. |
 | `lowHope` / `highHope` | 30 / 60 | His spirits: low below the first, high from the second on, mid between. |
 | `hopeSmallTalk` | low 0.3, mid 1, high 1.5 | The chance of his small talk, times this (high: only while he is calm). |
 | `reactions` | see [what wakes him](what-wakes-him.md) | For each thing he notices: `quietMs` (settled this long), `cooldownMs` (this long after his last remark), `keepMs` (worth saying this long), `minor` (small talk: after the rest) and `chance` by tone (none: he waits to be calmer). |
@@ -89,6 +90,12 @@ these values, so tuning them does not break the tests.)
 | `preferBoost` | 3 | A favoured activity's odds, times this. |
 | `obedience` / `lowHopeObedienceDrop` | 0.85 / 0.2 | Keeps a house rule this often; less by this in low spirits. |
 | `hopeOdds` | low: sit and window 3; roam, see_player and wander 0.3; read and tv 0. high: see_player 2; roam and wander 1.5; sit, window and idle 0.5 | By his spirits, the odds of what he does by himself, times this (1 if not listed). A rule that favours it counts instead. |
+| `cryChance` / `cryAgainHours` | low 0.35, mid 0.04, high 0 / 3 | The chance each game hour that he [cries](home-life.md#crying-and-comfort), by his spirits; not this soon after the last time (game hours). |
+| `cryMinMs` / `cryMaxMs` / `crySobMs` | 20000 / 45000 / 9000 | How long he cries, and how often he sobs. |
+| `momSightTiles` | 12 | He knows his [mom](mom.md) from this close (tiles). |
+| `momFreezeMs` / `momMutterMs` / `momBreakTiles` | 5000 / 1800 / 3 | Seeing her, he freezes this long, muttering this often, or until a zombie is this close. |
+| `momKilledMs` | 5000 | Seen walking this shortly before she is dead, she was killed before his eyes. |
+| `hopeMomTurned` / `hopeMomDead` | 30 / 50 | The hope it takes to see her turned, and to see her dead; once each. |
 | `newsChannels` | Triple-N, WBLN News | TV channels that do not lift his spirits. |
 | `lateMaxMinutes` | 60 | Breaking bedtime, up to this much later. |
 | `caughtDistance` | 6 | You see him break a rule from this close. |
