@@ -549,28 +549,42 @@ describe("PZBody: reading", function()
 end)
 
 describe("PZBody: loaded where he sat", function()
-  -- He was saved on a chair: its square is not free. free, blocked: by "dx,dy".
+  -- He was saved on a chair: its square is not free. free, blocked: by "dx,dy". bed: he was in
+  -- a bed, its feet to the south, on its "head" or its "foot". Returns where he is, and the log.
   local function loaded(o)
-    local at = { x = 5.4, y = 5.4 }
+    local at, log = { x = 5.4, y = 5.4 }, {}
     local before = {}
+    local headRow = o.bed == "foot" and -1 or 0
+    -- What stands on that square: half of the bed, or nothing.
+    local function objects(dx, dy)
+      local row = dy - headRow
+      if not o.bed or dx ~= 0 or row < 0 or row > 1 then return list({}) end
+      local grid = { getSpriteGridPosX = always(0), getSpriteGridPosY = always(row), getWidth = always(1), getHeight = always(2) }
+      return list({ { getX = always(5), getY = always(5 + dy), getZ = always(0), getSprite = always({ getSpriteGrid = always(grid) }),
+                      getProperties = always({ has = always(true),
+                        get = function(_, k) return k == "CustomName" and "Bed" or k == "Facing" and "S" or nil end }) } })
+    end
     local function square(dx, dy)
       local key = dx .. "," .. dy
-      local sq = { getX = always(5 + dx), getY = always(5 + dy), getZ = always(0), isFree = always(o.free[key] or false), key = key }
+      local sq = { getX = always(5 + dx), getY = always(5 + dy), getZ = always(0), isFree = always(o.free[key] or false), key = key,
+                   getObjects = always(objects(dx, dy)) }
       sq.isBlockedTo = function(_, other) return (o.blocked or {})[other.key] or false end
       return sq
     end
     local npc = { getCurrentSquare = function() if not o.nowhere then return square(0, 0) end end,
                   setX = function(_, x) at.x = x end, setY = function(_, y) at.y = y end,
                   getHumanVisual = always({ setBeardModel = function() end }), resetModel = function() end }
-    for k, v in pairs({ coaNpcGet = always(npc),
+    for k, v in pairs({ coaNpcGet = always(npc), IsoFlagType = { bed = "bed flag" },
                         getCell = always({ getGridSquare = function(_, x, y) return square(x - 5, y - 5) end }) }) do
       before[k] = _G[k] or false
       _G[k] = v
     end
-    local ok, err = pcall(function() eq((require "COA/adapters/PZBody").new():adoptLoaded("boy"), true) end)
+    local ok, err = pcall(function()
+      eq((require "COA/adapters/PZBody").new(function(line) log[#log + 1] = line end):adoptLoaded("boy"), true)
+    end)
     for k, v in pairs(before) do _G[k] = v or nil end
     if not ok then error(err, 0) end
-    return { at.x, at.y }
+    return { at.x, at.y }, log
   end
 
   it("next to it, not through a wall", function()
@@ -582,6 +596,27 @@ describe("PZBody: loaded where he sat", function()
     eq(loaded({ free = { ["0,0"] = true, ["0,1"] = true } }), { 5.4, 5.4 })
     eq(loaded({ free = {} }), { 5.4, 5.4 })
     eq(loaded({ free = {}, nowhere = true }), { 5.4, 5.4 })
+  end)
+
+  -- A real bedroom: walls behind the head and on one side, a cupboard on the other.
+  it("in a bed, its head boxed in: beside its foot, whichever half he was on", function()
+    eq(loaded({ bed = "head", free = { ["0,-1"] = true, ["1,1"] = true }, blocked = { ["0,-1"] = true } }), { 6.5, 6.5 })
+    eq(loaded({ bed = "foot", free = { ["1,0"] = true } }), { 6.5, 5.5 })
+  end)
+
+  it("in a bed with no room at its sides: next to him, if there is any", function()
+    eq(loaded({ bed = "foot", free = { ["0,1"] = true } }), { 5.5, 6.5 })
+  end)
+
+  it("no room anywhere: the log says so, and only then", function()
+    for _, bed in ipairs({ false, "head" }) do
+      local at, log = loaded({ bed = bed, free = {} })
+      eq({ at, #log }, { { 5.4, 5.4 }, 1 })
+    end
+    for _, o in ipairs({ { free = { ["0,0"] = true } }, { free = { ["0,1"] = true } }, { bed = "head", free = { ["1,1"] = true } } }) do
+      local _, log = loaded(o)
+      eq(log, {})
+    end
   end)
 end)
 

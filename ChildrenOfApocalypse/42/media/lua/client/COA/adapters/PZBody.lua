@@ -194,18 +194,88 @@ function PZBody:changeLooks(o)
   self.body:resetModel()
 end
 
--- Saved on a chair or in a bed, he is back standing inside it: next to it, then.
-local function stepOff(npc)
-  local sq = npc:getCurrentSquare()
-  if not sq or sq:isFree(false) then return end
-  for _, d in ipairs({ { 0, 1 }, { 1, 0 }, { 0, -1 }, { -1, 0 } }) do
-    local n = getCell():getGridSquare(sq:getX() + d[1], sq:getY() + d[2], sq:getZ())
-    if n and n:isFree(false) and not sq:isBlockedTo(n) then
-      npc:setX(n:getX() + 0.5)
-      npc:setY(n:getY() + 0.5)
-      return
+-- The seat or bed standing there, or nil.
+local function furnitureAt(on)
+  local PZWorld = COA.Adapters.PZWorld
+  local sq = getCell():getGridSquare(on.x, on.y, on.z)
+  local objects = sq and sq:getObjects()
+  for i = 0, (objects and objects:size() or 0) - 1 do
+    local name = PZWorld.prop(objects:get(i), "CustomName") or ""
+    local kind = name == "Bed" and "bed" or PZWorld.SEAT_NAMES[name] and "seat"
+    if kind == on.kind then return objects:get(i) end
+  end
+  return nil
+end
+
+-- The piece of a bed standing there, or nil.
+local function bedPieceAt(x, y, z)
+  local sq = getCell():getGridSquare(x, y, z)
+  local objects = sq and sq:getObjects()
+  for i = 0, (objects and objects:size() or 0) - 1 do
+    local props = objects:get(i):getProperties()
+    if props and props:has(IsoFlagType.bed) then return objects:get(i) end
+  end
+  return nil
+end
+
+-- Of the places to get in from, those he can stand at with no wall between it and the
+-- bed.
+local function openSpots(spots, z)
+  local out, cell = {}, getCell()
+  for _, s in ipairs(spots) do
+    local sq, bed = cell:getGridSquare(math.floor(s.x), math.floor(s.y), z), cell:getGridSquare(s.bx, s.by, z)
+    if sq and bed and sq:isFree(false) and not sq:isBlockedTo(bed) then
+      out[#out + 1] = s
     end
   end
+  return out
+end
+
+-- How the bed with that piece lies: { facing, hx, hy, z, head, half, spots }, as COA/domain/Bed
+-- has them; head: its piece there, spots: the open ones. Nil: half of it is gone, it faces
+-- nowhere, or it is of a single piece.
+local function bedLayout(piece)
+  local Bed = COA.Domain.Bed
+  local facing, sprite = COA.Adapters.PZWorld.prop(piece, "Facing"), piece:getSprite()
+  local grid = sprite:getSpriteGrid()
+  if not grid then return nil end
+  local half = { col = grid:getSpriteGridPosX(sprite), row = grid:getSpriteGridPosY(sprite),
+                 cols = grid:getWidth(), rows = grid:getHeight() }
+  local dx, dy = Bed.toHead(facing, half)
+  if not dx then return nil end
+  local hx, hy, z = piece:getX() + dx, piece:getY() + dy, piece:getZ()
+  local head = bedPieceAt(hx, hy, z)
+  if not head then return nil end
+  return { facing = facing, hx = hx, hy = hy, z = z, head = head, half = half,
+           spots = openSpots(Bed.spots(facing, hx, hy), z) }
+end
+
+-- The square to step off to, from sq: beside the bed, where one gets in, or else next to sq.
+local function squareBeside(sq)
+  local x, y, z = sq:getX(), sq:getY(), sq:getZ()
+  local piece = furnitureAt({ kind = "bed", x = x, y = y, z = z })
+  local bed = piece and bedLayout(piece)
+  local spot = bed and bed.spots[1]
+  if spot then return getCell():getGridSquare(math.floor(spot.x), math.floor(spot.y), z) end
+  for _, d in ipairs({ { 0, 1 }, { 1, 0 }, { 0, -1 }, { -1, 0 } }) do
+    local n = getCell():getGridSquare(x + d[1], y + d[2], z)
+    if n and n:isFree(false) and not sq:isBlockedTo(n) then return n end
+  end
+  return nil
+end
+
+-- Saved on a chair or in a bed, he is back standing inside it: next to it, then. Left
+-- inside, he did not get back into bed, and slept on the ground in the middle of it.
+local function stepOff(self, npc)
+  local sq = npc:getCurrentSquare()
+  if not sq or sq:isFree(false) then return end
+  local to = squareBeside(sq)
+  if not to then
+    self.log(string.format("no room to step off what he was on at %d,%d,%d", sq:getX(), sq:getY(), sq:getZ()))
+    return
+  end
+  npc:setX(to:getX() + 0.5)
+  npc:setY(to:getY() + 0.5)
 end
 
 -- A body NpcStore rebuilt from the save (the first registered NPC).
@@ -216,7 +286,7 @@ function PZBody:adoptLoaded(sex)
   if not npc then return false end
   self.body = npc
   forgetState(self)
-  stepOff(npc)
+  stepOff(self, npc)
   giveProportions(self, npc)
   giveMesh(self, npc, COA.Domain.ChildBody.looks[sex])
   npc:getHumanVisual():setBeardModel("") -- a child from before looks may have one
@@ -372,43 +442,6 @@ function PZBody:setPosture(posture, on)
   end
 end
 
--- The seat or bed standing there, or nil.
-local function furnitureAt(on)
-  local PZWorld = COA.Adapters.PZWorld
-  local sq = getCell():getGridSquare(on.x, on.y, on.z)
-  local objects = sq and sq:getObjects()
-  for i = 0, (objects and objects:size() or 0) - 1 do
-    local name = PZWorld.prop(objects:get(i), "CustomName") or ""
-    local kind = name == "Bed" and "bed" or PZWorld.SEAT_NAMES[name] and "seat"
-    if kind == on.kind then return objects:get(i) end
-  end
-  return nil
-end
-
--- The piece of a bed standing there, or nil.
-local function bedPieceAt(x, y, z)
-  local sq = getCell():getGridSquare(x, y, z)
-  local objects = sq and sq:getObjects()
-  for i = 0, (objects and objects:size() or 0) - 1 do
-    local props = objects:get(i):getProperties()
-    if props and props:has(IsoFlagType.bed) then return objects:get(i) end
-  end
-  return nil
-end
-
--- Of the places to get in from, those he can stand at with no wall between it and the
--- bed.
-local function openSpots(spots, z)
-  local out, cell = {}, getCell()
-  for _, s in ipairs(spots) do
-    local sq, bed = cell:getGridSquare(math.floor(s.x), math.floor(s.y), z), cell:getGridSquare(s.bx, s.by, z)
-    if sq and sq:isFree(false) and not sq:isBlockedTo(bed) then
-      out[#out + 1] = s
-    end
-  end
-  return out
-end
-
 -- { x, y, z, x, y, z, ... }, as the game's pathfinder wants it.
 local function flat(spots, z)
   local out = {}
@@ -426,17 +459,9 @@ local STEADY_MS = 200 -- so long turned to the bed before he gets in, as the gam
 -- (COA/domain/Bed). Returns the bed to keep him on (Bed.place), or nil: half of it is
 -- gone, it faces nowhere, or there is no room to stand by it.
 local function getInBed(self, npc, piece)
-  local Bed = COA.Domain.Bed
-  local facing, sprite = COA.Adapters.PZWorld.prop(piece, "Facing"), piece:getSprite()
-  local grid = sprite:getSpriteGrid()
-  local half = { col = grid:getSpriteGridPosX(sprite), row = grid:getSpriteGridPosY(sprite),
-                 cols = grid:getWidth(), rows = grid:getHeight() }
-  local dx, dy = Bed.toHead(facing, half)
-  if not dx then return nil end
-  local hx, hy, z = piece:getX() + dx, piece:getY() + dy, piece:getZ()
-  local head = bedPieceAt(hx, hy, z)
-  local spots = openSpots(Bed.spots(facing, hx, hy), z)
-  if not head or #spots == 0 then return nil end
+  local Bed, bed = COA.Domain.Bed, bedLayout(piece)
+  if not bed or #bed.spots == 0 then return nil end
+  local facing, hx, hy, z, head = bed.facing, bed.hx, bed.hy, bed.z, bed.head
   local action = ISGetOnBedAction:new(npc, head)
   function action.setBeforeSitDirection()
     local way, x, y = Bed.wayIn(facing, hx, hy, npc:getX(), npc:getY())
@@ -459,9 +484,9 @@ local function getInBed(self, npc, piece)
     giveProportions(self, npc, head)
     return false
   end
-  ISTimedActionQueue.add(ISPathFindAction:pathToNearest(npc, flat(spots, z)))
+  ISTimedActionQueue.add(ISPathFindAction:pathToNearest(npc, flat(bed.spots, z)))
   ISTimedActionQueue.add(action)
-  return Bed.place(piece:getX(), piece:getY(), z, half, { x = hx, y = hy }, spots)
+  return Bed.place(piece:getX(), piece:getY(), z, bed.half, { x = hx, y = hy }, bed.spots)
 end
 
 -- Up to that seat or bed, and on it: in a bed he can't lie in, sitting. False: it is
