@@ -1,7 +1,8 @@
 -- COA/domain/behaviors/Care.lua
 -- First aid between him and the player: a part of every behaviour (Base mixes
 -- it in). Two branches, above his orders and below his reflexes:
---   cared for   the player checks or treats him (w.child.cared): he stands still
+--   cared for   the player checks or treats him (w.child.cared): he stands still; "hug":
+--               and hugs back
 --   treating    asked to (Child:treatPlayer), he goes to the player and
 --               bandages a wound (COA/domain/FirstAid): c.treating = {
 --                 part?, any?,   -- which wound (FirstAid.pick)
@@ -29,6 +30,7 @@ function Care:careNode()
     BT.guard("cared for?", function(_, w) return w.child.cared end,
       BT.action("hold still", function(_, w, intent)
         intent.posture = "stand"
+        if w.child.cared == "hug" then intent.anim = "hug" end
         if w.child.walking then intent.move = { kind = "stop" } end
         return BT.RUNNING
       end)),

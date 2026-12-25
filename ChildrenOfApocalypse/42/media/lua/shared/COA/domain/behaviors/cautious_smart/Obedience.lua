@@ -24,7 +24,7 @@ end
 function Obedience:obedience(c)
   local cfg = c.cfg
   local o = cfg.obedience
-  if c.moodData.hope < cfg.lowHope then o = o - cfg.lowHopeObedienceDrop end
+  if self:spirits(c) == "low" then o = o - cfg.lowHopeObedienceDrop end
   return o
 end
 

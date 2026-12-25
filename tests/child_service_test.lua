@@ -233,6 +233,15 @@ describe("ChildService", function()
     eq(s:mood().alert, 70)
   end)
 
+  it("tells his senses how his spirits are", function()
+    local snap = snapshot()
+    local s = ChildService.new({ world = fakeWorld(snap), body = fakeBody({ loaded = true }),
+                                 store = fakeStore({ kind = "stay" }, { alert = 0, hope = 10, hardshipMs = 0 }) })
+    s:adoptLoaded()
+    s:tick()
+    eq({ snap.child.spirits, s:spirits() }, { "low", "low" })
+  end)
+
   it("forgets his mood when he dies", function()
     local world = fakeWorld(snapshot())
     local store = fakeStore({ kind = "stay" }, { alert = 70, hope = 50, hardshipMs = 5 })

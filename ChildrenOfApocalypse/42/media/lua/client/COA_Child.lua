@@ -7,9 +7,11 @@
 --   spawn("boy" | "girl") despawn() follow() stay() sit() hide() goTo(x, y, z) bring() say(text) nextTemplate()
 
 require "COA/app/ChildService"
+require "COA/app/MomService"
 require "COA/app/Notices"
 require "COA/domain/Templates"
 require "COA/domain/Places"
+require "COA/domain/Mom"
 require "COA/domain/HouseRules"
 require "COA/adapters/PZBody"
 require "COA/adapters/PZWorld"
@@ -17,6 +19,7 @@ require "COA/adapters/PZStore"
 require "COA/adapters/PZInventory"
 require "COA/adapters/PZNotice"
 require "COA/adapters/PZHouse"
+require "COA/adapters/PZMom"
 require "COA/domain/Belongings"
 
 COA = COA or {}
@@ -46,21 +49,31 @@ house.grab = function(item)
   world:pantryChanged()
 end
 
+-- Is a mind there to react to what happens? (COA_Bridge, loaded later.)
+local mind = { online = function() return COA.Bridge ~= nil and COA.Bridge.mindOnline() end }
+-- Kahlua has no math.random: the domain gets PZ's generator.
+local function random() return ZombRandFloat(0, 1) end
+
+local moms = COA.Adapters.PZMom.new(body)
+local mom = COA.App.MomService.new({
+  moms = moms,
+  store = store,
+  events = { emit = function(_, type, data) COA.Bridge.emit(type, data) end },
+  mind = mind,
+  log = log,
+}, { random = random })
+
 local service = COA.App.ChildService.new({
   world = world,
   body = body,
   store = store,
   house = house,
+  mom = mom,
   log = log,
-  -- Is a mind there to react to what happens? (COA_Bridge, loaded later.)
-  mind = { online = function() return COA.Bridge ~= nil and COA.Bridge.mindOnline() end },
-}, {
-  template = TEMPLATE,
-  -- Kahlua has no math.random: the domain gets PZ's generator.
-  random = function() return ZombRandFloat(0, 1) end,
-})
+  mind = mind,
+}, { template = TEMPLATE, random = random })
 
-local C = { service = service, body = body, inventory = inventory, lastError = nil }
+local C = { service = service, mom = mom, body = body, inventory = inventory, lastError = nil }
 COA.Child = C
 
 -- What the player gives, takes, puts on and takes off (COA_Belongings, and
@@ -121,6 +134,31 @@ end
 
 -- To sleep, now, at home (the debug panel). What he can't do shows there.
 function C.sleep() try("sleep", function() C.doAtHome({ activity = "sleep" }) end) end
+
+-- What the mind makes of a talk for his hope (the mind's change_hope).
+function C.rateHope(by) try("rateHope", function() service:rateHope(by) end) end
+
+-- The player comforts him (COA_Comfort): "hug" | "pat" | "tears".
+function C.comfort(how) try("comfort", function() service:comfort(how) end) end
+
+-- He cries, now, if it is safe to (the debug panel).
+function C.cry() try("cry", function() service:cry() end) end
+
+-- His hope, 0..100, by hand (the debug panel).
+function C.setHope(hope) try("setHope", function() service:setHope(hope) end) end
+
+-- Who his mom is (the mind's set_mom; COA/domain/Mom: make).
+function C.setMom(told) try("setMom", function() mom:set(told) end) end
+
+-- His mom, about ten tiles from the player, now (the debug panel). What stands in the way shows there.
+function C.spawnMom()
+  try("spawnMom", function()
+    if not moms:ready() then error("the Java half is missing, or older than this") end
+    if not body:exists() then error("there is no child") end
+    local at = moms.nearPlayer()
+    if not at or not mom:spawnAt(at.x, at.y, at.z) then error("nowhere to put her near you") end
+  end)
+end
 
 -- All his wounds gone (the debug panel).
 function C.heal() try("heal", function() body:heal() end) end
@@ -211,6 +249,21 @@ Events.OnTick.Add(function()
   end
 end)
 
+-- His mom: with him, or while he waits for the player to come back (she may be where they are).
+local lastMomError
+Events.OnTick.Add(function()
+  if not moms:ready() or not (body:exists() or body:waiting()) then return end
+  local ok, err = pcall(function()
+    local p = getSpecificPlayer(0)
+    mom:tick(getTimestampMs(), p:getX(), p:getY())
+  end)
+  if not ok and tostring(err) ~= lastMomError then
+    lastMomError = tostring(err)
+    C.lastError = "mom: " .. lastMomError
+    log("ERROR " .. C.lastError)
+  end
+end)
+
 -- The save's town: the spawn region nearest to where the player was the
 -- first time we asked (worked out once per save, kept in the identity
 -- record). Uses getSpawnRegionsAux: getSpawnRegions would announce
@@ -267,7 +320,9 @@ function C.status()
     orders = service:orders(),
     pos = { x = npc:getX(), y = npc:getY(), z = npc:getZ() },
     alert = m.alert,
-    hope = m.hope,
+    hope = math.floor(m.hope + 0.5),
+    spirits = service:spirits(),
+    crying = service:crying() or nil,
   }
   -- The rest is nice to have: a failure must not cost the mind its status.
   pcall(function()
@@ -275,6 +330,7 @@ function C.status()
     status.time = { day = gt:getNightsSurvived() + 1, hour = gt:getHour(), minute = gt:getMinutes() }
     status.world_hours = gt:getWorldAgeHours() -- for the mind's memory (not shown to the model)
   end)
+  pcall(function() status.mom = mom:lead(npc:getX(), npc:getY()) end) -- what he knows of her, no more
   pcall(function() -- his places, and the places the mind can pick from (COA_Places)
     if COA.Places then status.places = COA.Places.forMind() end
   end)
@@ -352,18 +408,22 @@ function C.statusLines()
     lines[#lines + 1] = string.format("pos %.1f, %.1f, %d   dist %.1f", npc:getX(), npc:getY(), math.floor(npc:getZ()), dist)
     lines[#lines + 1] = string.format("%s: orders %s   activity %s", tostring(service.template and service.template.name),
       tostring(service:orders().kind), service.child.treating and "first aid"
-      or service.child.searching and "searching" or tostring(service:homeActivity() or service.child.activity or "-"))
+      or service.child.searching and "searching" or service:crying() and "crying" or tostring(service:homeActivity() or service.child.activity or "-"))
     lines[#lines + 1] = string.format("posture %s   gait %s", tostring(i.posture), tostring(i.gait))
     local m = service:mood()
     lines[#lines + 1] = string.format("health %.2f   state %s   tired %.0f%s", npc:getHealth(), npc:getActionStateName(),
       service:tiredness() or 0, service:asleep() and " (asleep)" or "")
-    lines[#lines + 1] = string.format("alert %.1f (%s)   hope %d   hardship %.1f min (x%.2f)",
-      m.alert, service.senses.tone or "busy", m.hope, m.hardshipMs / 60000, m.efficiency)
+    lines[#lines + 1] = string.format("alert %.1f (%s)   hope %.1f (%s)   hardship %.1f min (x%.2f)",
+      m.alert, service.senses.tone or "busy", m.hope, service:spirits(), m.hardshipMs / 60000, m.efficiency)
+    local day = m.hopeDay or { seen = 0, done = 0, up = 0, down = 0, held = 0 }
+    lines[#lines + 1] = string.format("hope today: seen -%.1f   pastimes +%.1f   talk +%.1f -%.1f   comfort +%.1f",
+      day.seen, day.done, day.up, day.down, day.held or 0)
     local look = world.look
     if look then
       lines[#lines + 1] = string.format("you: %s   blood %.2f   drunk %d   wounds %d   bodies %d", look.seen and "in sight" or "out of sight",
         look.blood, look.drunk, #look.wounds, #(world.dead or {}))
     end
+    lines[#lines + 1] = moms:ready() and COA.Domain.Mom.debugLine(mom:record(), p:getX(), p:getY()) or "mom: needs the mod's new jar"
   end
   if C.lastError then lines[#lines + 1] = "ERROR " .. C.lastError end
   return lines

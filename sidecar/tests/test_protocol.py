@@ -70,8 +70,11 @@ CALLS = [
     ("avoid_area", {"place": "note:1", "name": "the shed", "radius": 15}), ("forget_area", {"name": "the shed"}),
     ("set_house_rule", {"text": "no TV after 10 pm", "kind": "forbid", "activity": "tv", "room": "bedroom", "from": 22, "to": 7}),
     ("set_house_rule", {"text": "in bed by 9:30 pm", "kind": "bedtime", "at": 21.5}),
-    ("drop_house_rule", {"id": "r1"}),
+    ("drop_house_rule", {"id": "r1"}), ("change_hope", {"change": 4}),
 ]
+
+
+MOM = {"name": "Dana", "hair": "curly", "hair_color": "brown", "top": "jacket", "top_color": "green"}
 
 
 class Unreadable(InMemoryStore):
@@ -90,11 +93,11 @@ def everything_the_mind_sends():
     hello = [e for e in EVENTS if e["type"] == "hello"][-1]
     http = FakeHttp([{"session": "g1", "events": [event(1, "ping")]},  # it missed the hello: asks for it
                      {"session": "g1", "events": [event(2, "nonsense", data=[1])]},
-                     {"session": "g1", "events": [{**hello, "id": 3}, {**said, "id": 4}]},
-                     {"session": "g1", "events": [event(5 + i, kind, WAKEUP_DATA[kind]) for i, kind in enumerate(WAKEUPS)]},
+                     {"session": "g1", "events": [{**hello, "id": 3}, {**said, "id": 4}, event(5, "mom_wanted")]},
+                     {"session": "g1", "events": [event(6 + i, kind, WAKEUP_DATA[kind]) for i, kind in enumerate(WAKEUPS)]},
                      {"session": "g1", "events": [event(50, "hello", {"child": {"present": False}, "context": {"save_id": "unreadable"}})]}])
     budget = Budget(Limits(events_per_game_hour=0, remarks_per_game_hour=0, calls_per_day=10), store=InMemoryBudgetStore(), today=lambda: "2026-12-20")
-    mind = TalkingMind(FakeLLM((CALLS, "", "done")), persona="Your name is {child_name}.", log=lambda line: None, budget=budget,
+    mind = TalkingMind(FakeLLM((CALLS, "", "done"), ([("describe_mom", MOM)], "", "done")), persona="Your name is {child_name}.", log=lambda line: None, budget=budget,
                        memory=Unreadable())
     runner = Runner(GameLink(http, session="side1", clock_ms=lambda: 0), mind, log=lambda line: None)
     for _ in range(5):

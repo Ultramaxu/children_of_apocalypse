@@ -46,6 +46,7 @@ local function seating(o, fn)
     shouldBeTurning = function() return g.turning or false end,
     setTargetAndCurrentDirection = function(_, x, y) g.turned = { x, y } end,
     setSitOnFurnitureObject = function(_, v) g.sitsOn = v end,
+    setSolid = function(_, v) g.solid = v end,
     setX = function(_, v) g.at[1] = v end, setY = function(_, v) g.at[2] = v end, setZ = function(_, v) g.at[3] = v end,
   }
   local function action(name, more)
@@ -59,6 +60,7 @@ local function seating(o, fn)
     coaNpcSetProportions = o.java ~= false and function(who, config) g.lifted = { who, config.bedHeight }; return true end or nil,
     coaNpcOffBed = function(who) g.freed, g.rests = who, nil end,
     getTimestampMs = function() return g.now end,
+    getSpecificPlayer = function() return g.player and { getX = function() return g.player[1] end, getY = function() return g.player[2] end } end,
     getCell = always({ getGridSquare = function(_, x, y)
       if o.unloaded then return nil end
       if x == BED.x and y == BED.y - 1 then return { getObjects = always(list(o.half and { other } or { other, head })) } end
@@ -94,7 +96,7 @@ local function seating(o, fn)
       return action("sit down", { forceProgressBar = true })
     end },
     ISBaseTimedAction = { new = function() return action("read", {
-      setAnimVariable = function(_, k, v) g.vars[k] = v end,
+      setAnimVariable = function(_, k, v) g.vars[k] = v end, setOverrideHandModels = function(a, one, two) a.hands = { one or "nothing", two or "nothing" } end,
       setActionAnim = function(a, v) a.anim = v end,
       setOverrideHandModelsString = function(a, one, two) a.hands = { one or "nothing", two } end }) end },
   }
@@ -544,6 +546,80 @@ describe("PZBody: reading", function()
     seating({}, function(g)
       settled(g, read(), "seat")
       eq(g.apply(stand(AWAY)), { "get up", "walk" })
+    end)
+  end)
+end)
+
+describe("PZBody: crying, and hugging back", function()
+  it("where he stands, with nothing in his hands, until he stops; it is not walking", function()
+    for anim, clip in pairs({ cry = "COACry", hug = "COAHugBack" }) do
+      seating({}, function(g, body)
+        local i = { posture = "stand", anim = anim }
+        eq(g.apply(i), { "read" }, "an action of ours")
+        local a = g.queue[1]
+        a:start()
+        eq({ a.anim, a.hands, a.isValid(), body:walking() }, { clip, { "nothing", "nothing" }, true, false })
+        eq(g.apply(i), { "read" }, "one")
+        eq(g.apply(stand()), {})
+      end)
+    end
+  end)
+
+  it("hugged, the game does not push the two apart; nor after it, until there is room", function()
+    seating({}, function(g)
+      g.at, g.player = { 5, 5, 0 }, { 5, 5.9 }
+      g.apply({ posture = "stand", anim = "cry" })
+      eq(g.solid, nil, "as it was")
+      g.apply({ posture = "stand", anim = "hug" })
+      eq(g.solid, false)
+      g.apply({ posture = "stand", anim = "hug" })
+      eq(g.solid, false, "all along, still far or not")
+      g.player = { 5, 5.3 }
+      g.apply(stand())
+      eq(g.solid, false, "let go, still close")
+      g.player = { 5.3, 5.4 }
+      g.apply(stand())
+      eq(g.solid, true, "half a tile")
+      g.solid = nil
+      g.apply(stand())
+      eq(g.solid, nil, "once")
+    end)
+  end)
+
+  it("no player any more: solid again", function()
+    seating({}, function(g)
+      g.apply({ posture = "stand", anim = "hug" })
+      g.apply(stand())
+      eq(g.solid, true)
+    end)
+  end)
+
+  it("told to stop walking as well: again on the next tick", function()
+    seating({}, function(g)
+      local i = { posture = "stand", anim = "cry", move = { kind = "stop" } }
+      g.apply(i)
+      eq(g.apply({ posture = "stand", anim = "cry" }), { "read" })
+    end)
+  end)
+
+  it("from a cry into a hug: the one, then the other", function()
+    seating({}, function(g)
+      g.apply({ posture = "stand", anim = "cry" })
+      g.apply({ posture = "stand", anim = "hug" })
+      eq(#g.queue, 1)
+      g.queue[1]:start()
+      eq(g.queue[1].anim, "COAHugBack")
+    end)
+  end)
+
+  it("sitting, once he is down; on his way up, once he is up", function()
+    seating({}, function(g)
+      eq(g.apply({ posture = "sit", anim = "cry" }), {}, "sitting down")
+      g.rests = "ground"
+      eq(g.apply({ posture = "sit", anim = "cry" }), { "read" })
+      eq(g.apply({ posture = "stand", anim = "hug" }), {}, "getting up")
+      g.rests = nil
+      eq(g.apply({ posture = "stand", anim = "hug" }), { "read" })
     end)
   end)
 end)

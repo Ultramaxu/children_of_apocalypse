@@ -47,7 +47,7 @@ def test_the_request_has_the_persona_the_tools_and_what_was_said_with_the_state(
     assert [t.name for t in request.tools] == ["say", "follow", "stay_here", "hide", "remember",
                                               "set_home", "go_home", "avoid_area", "forget_area",
                                               "set_house_rule", "eat", "drink", "treat_player", "look_for", "do_at_home",
-                                              "drop_house_rule"]
+                                              "drop_house_rule", "change_hope"]
     assert "Are you ok?" in request.turns[-1].text
     assert '"alert": 12' in request.turns[-1].text, "the game state, as JSON"
 

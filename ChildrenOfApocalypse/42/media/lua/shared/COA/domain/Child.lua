@@ -26,13 +26,14 @@
 --                hearing,                           -- tiles he hears through walls
 --                health,                            -- 0..100
 --                wounds,                            -- his, like the player's
---                cared,                             -- the player checks or treats him now
+--                cared,                             -- the player checks or treats him now; "hug": hugs him
 --                room,                              -- the room he is in (lower case), nil outside
 --                hunger, thirst,                    -- the game's, 0..1 (0: full)
 --                pantry = nil | { foods = { { id, name, bad } }, drinks = { { id, name, bad } }, -- bad: COA/domain/Pantry
 --                                 bottles = { { id, name, filled } } }, -- to carry water in; filled: 0..1
 --                sick = nil | 0..4, stench,         -- COA/domain/Sickness
 --                sickness = nil | { how, ate },     -- how sick he feels (Child:feeling)
+--                spirits,                           -- how his hope shows (Child:spirits)
 --                getting = nil | "get_water" | "get_food",      -- what he needs and sees to now (Child:getting)
 --                lookedFor = { thirsty, hungry },           -- true: he went for it in vain
 --                hurt = { { source }, ... },        -- damage this tick: "zombie" | "other"
@@ -54,6 +55,10 @@
 --                                                    -- and where to stand for each; what: "Fridge"
 --     looked = nil | { id, items },                  -- in the container of the last intent.look (COA/domain/Finding)
 --     heard = { { text, x, y, z, source, channel, volume } }, -- on a TV or a radio (COA/domain/senses/Broadcast)
+--     mom = nil | { id, x, y, z, dead, seen, byPlayer, met, mourned }, -- his mom, in the world (COA/app/MomService):
+--                                                    -- alive she is one of the zombies too, with that id; seen: in
+--                                                    -- his line of sight; byPlayer: the player killed her;
+--                                                    -- met, mourned: he has seen her turned, dead, before
 --     zombies = { { id, x, y, z, seen, targetsChild }, ... } } -- living zombies near
 --                                                    -- him; seen: in his line of sight;
 --                                                    -- targetsChild: it is after him
@@ -81,7 +86,7 @@
 --     on      = nil | { kind = "seat" | "bed", x, y, z }, -- sitting or sleeping: on the
 --                 furniture standing there; nil: on the ground
 --     face    = nil | { x, y },                      -- look towards that point
---     anim    = nil | "read",                        -- something to do with his hands
+--     anim    = nil | "read" | "cry" | "hug",        -- something to do with his hands
 --     device  = nil | { kind = "tv", x, y, z, on?, channel?, volume? }, -- work it: on or off (true or
 --                                                    -- false), that channel, that loud (0..1)
 --     look    = nil | id,                            -- open that container (of w.house)
@@ -99,12 +104,14 @@
 
 require "COA/domain/Geo"
 require "COA/domain/Mood"
+require "COA/domain/Hope"
 require "COA/domain/Tiredness"
 require "COA/domain/Clearing"
 require "COA/domain/Sickness"
 require "COA/domain/behaviors/Base"
 local Geo = COA.Domain.Geo
 local Mood = COA.Domain.Mood
+local Hope = COA.Domain.Hope
 local Tiredness = COA.Domain.Tiredness
 local Clearing = COA.Domain.Clearing
 local Sickness = COA.Domain.Sickness
@@ -139,12 +146,33 @@ function Child.new(opts)
   return c
 end
 
--- His mood, to show: { alert, hope, efficiency, hardshipMs }.
+-- His mood, to show: { alert, hope, hopeDay?, efficiency, hardshipMs }.
 function Child:mood()
   local m = self.moodData
-  return { alert = m.alert, hope = m.hope, hardshipMs = m.hardshipMs,
+  return { alert = m.alert, hope = m.hope, hopeDay = m.hopeDay, hardshipMs = m.hardshipMs,
            efficiency = Mood.efficiency(m.hardshipMs) }
 end
+
+-- What the mind makes of a talk, or of what is on TV: his hope, by that much (COA/domain/Hope).
+-- w: the world now (now, hours). Returns how much of it counted.
+function Child:rateHope(by, w) return Hope.rate(self.moodData, by, w.now, w.hours, self.cfg) end
+
+-- His hope, by hand (the debug panel).
+function Child:setHope(hope) Hope.set(self.moodData, hope) end
+
+-- The player comforts him: how = one of cfg.comforts. It gives him hope, and may stop his
+-- crying. Returns how much hope of it counted.
+function Child:comfort(how, w)
+  local does = self.cfg.comforts[how]
+  if self.crying and self.random() < does.calms then self.behavior:cryOver(self, w) end
+  return Hope.comfort(self.moodData, does.hope, w.hours, self.cfg)
+end
+
+-- Cry now, if he can at all, and it is safe to (the debug panel).
+function Child:cry() self.toCry = true end
+
+-- How his hope shows: "low", "mid" or "high" (Base:spirits).
+function Child:spirits() return self.behavior:spirits(self) end
 
 -- How tired he is, 0..100 (COA/domain/Tiredness); nil: not known, or he does not tire.
 function Child:tiredness() return self.tired.level end

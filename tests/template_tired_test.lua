@@ -18,7 +18,7 @@ local NIGHT = CFG.bedtimeHour + 1
 local function child(tired, o)
   o = o or {}
   local c = Child.new({ template = Templates.cautious_smart, mood = { tired = tired }, random = o.random or function() return 0 end,
-                        config = { homeActivities = { { name = "read", weight = 1 } } } })
+                        config = { cryChance = { low = 0, mid = 0, high = 0 }, homeActivities = { { name = "read", weight = 1 } } } })
   c:order(o.order or { kind = "stay", x = 5, y = 5, z = 0 })
   return c
 end

@@ -29,9 +29,11 @@ end
 
 function Staying:pickActivity(c)
   local weights = c.cfg.activityWeights
-  local r, sum = c.random(), 0
+  local total, sum = 0, 0
+  for _, a in ipairs(weights) do total = total + a.weight * self:oddsOf(c, a.name) end
+  local r = c.random() * total
   for _, a in ipairs(weights) do
-    sum = sum + a.weight
+    sum = sum + a.weight * self:oddsOf(c, a.name)
     if r < sum then return a.name end
   end
   return weights[#weights].name

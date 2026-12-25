@@ -24,6 +24,10 @@ local BUTTONS = {
   { "Sit",                    function() COA.Child.sit() end },
   { "Sleep (at home)",        function() COA.Child.sleep() end },
   { "Heal",                   function() COA.Child.heal() end },
+  { "Hope: max",              function() COA.Child.setHope(100) end },
+  { "Hope: zero",             function() COA.Child.setHope(0) end },
+  { "Cry",                    function() COA.Child.cry() end },
+  { "Spawn mom (10 tiles away)", function() COA.Child.spawnMom() end },
   { "Hide (crouch)",          function() COA.Child.hide() end },
   { "Say hello",              function() COA.Child.say("Hi! I'm right here.") end },
   { "Switch template",        function() COA.Child.nextTemplate() end },
@@ -31,7 +35,7 @@ local BUTTONS = {
   { "Despawn",                function() COA.Child.despawn() end },
 }
 
-local PAD, BTN_H, GAP, LINE_H, STATUS_LINES = 10, 24, 4, 18, 11
+local PAD, BTN_H, GAP, LINE_H, STATUS_LINES = 10, 24, 4, 18, 13
 
 function COADebugPanel:createChildren()
   ISCollapsableWindow.createChildren(self)
@@ -64,6 +68,7 @@ function COADebugPanel:render()
   if mark then lines[#lines + 1] = string.format("mark %d, %d, %d", mark[1], mark[2], mark[3]) end
   for _, line in ipairs(lines) do
     local isError = line:sub(1, 5) == "ERROR"
+    self:setWidth(math.max(self.width, getTextManager():MeasureStringX(UIFont.Small, line) + PAD * 2))
     self:drawText(line, PAD, y, 1, isError and 0.4 or 1, isError and 0.4 or 1, 1, UIFont.Small)
     y = y + LINE_H
   end

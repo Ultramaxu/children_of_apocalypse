@@ -17,7 +17,7 @@ opens the **child panel**.
 | **Water** | How much he has drunk: 100% is not thirsty at all. |
 | **Energy** | How rested he is: 100% is wide awake. Below 30% he says he is tired. See [getting tired](home-life.md#getting-tired). |
 | **Alert** | How scared he is right now, 0 to 100 (his own alert or the game's panic, whichever is higher). |
-| **Hope** | His hope (fixed at 50 for now; it lowers his [obedience](home-life.md#obedience) when below 30). |
+| **Hope** | How much he still believes it will turn out all right. Below 30% he is low, from 60% on he is a child again. See [hope](home-life.md#hope). |
 
 ## Buttons
 
@@ -33,6 +33,7 @@ opens the **child panel**.
 | **Give...** | Lists the food and drinks you carry; the one you pick goes to him. See [feeding](feeding.md). |
 | **Health** | You check his wounds: the game's health window, for him. See [first aid](first-aid.md). |
 | **Treat me** | He bandages a wound of yours, if there is a clean bandage. See [first aid](first-aid.md). |
+| **Comfort...** | A hug, a pat on the head, or, when he cries, wiping his tears. Also in the right-click menu next to him. See [crying](home-life.md#crying-and-comfort). |
 | **Look at this** | The panel steps aside; click something in the world and he looks at it, and may say something about it (the mind sees a picture of the 800x800 pixels around your click). Right-click or Esc: never mind. Without the mind he just asks what you mean. |
 | **Looks...** | Changes his haircut, hair color or skin tone, at once: no scissors needed. Also in the right-click menu next to him. |
 | **Talk (T)** | Opens the talk box. See [talking](talking.md). |

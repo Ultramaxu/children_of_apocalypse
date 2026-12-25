@@ -58,6 +58,10 @@
       "then": {"properties": {"args": {"$ref": "#/$defs/set_name"}}}
     },
     {
+      "if": {"properties": {"action": {"const": "set_mom"}}},
+      "then": {"properties": {"args": {"$ref": "#/$defs/set_mom"}}}
+    },
+    {
       "if": {"properties": {"action": {"const": "set_home"}}},
       "then": {"properties": {"args": {"$ref": "#/$defs/set_home"}}}
     },
@@ -80,6 +84,10 @@
     {
       "if": {"properties": {"action": {"const": "drop_house_rule"}}},
       "then": {"properties": {"args": {"$ref": "#/$defs/drop_house_rule"}}}
+    },
+    {
+      "if": {"properties": {"action": {"const": "change_hope"}}},
+      "then": {"properties": {"args": {"$ref": "#/$defs/change_hope"}}}
     },
     {
       "if": {"properties": {"action": {"const": "hello"}}},
@@ -152,6 +160,17 @@
       }
     },
     "set_name": {"type": "object", "required": ["name"], "properties": {"name": {"type": "string"}}},
+    "set_mom": {
+      "description": "Who the child's mom is, as far as the child has told (COA/domain/Mom.lua has the same words). What is left out is up to the game.",
+      "type": "object",
+      "properties": {
+        "name": {"type": "string", "maxLength": 30},
+        "hair": {"enum": ["short", "short curly", "curly", "long", "long curly", "braided"]},
+        "hair_color": {"enum": ["brown", "black", "blonde", "red", "grey"]},
+        "top": {"enum": ["jacket", "hoodie", "sweater", "shirt", "t-shirt", "dress"]},
+        "top_color": {"enum": ["red", "orange", "yellow", "green", "blue", "purple", "pink", "brown", "black", "white", "grey"]}
+      }
+    },
     "set_home": {
       "type": "object",
       "required": ["name", "x", "y", "z"],
@@ -184,6 +203,12 @@
       }
     },
     "drop_house_rule": {"type": "object", "required": ["id"], "properties": {"id": {"type": "string"}}},
+    "change_hope": {
+      "description": "How much of it counts is the game's to say (COA/domain/Hope.lua).",
+      "type": "object",
+      "required": ["by"],
+      "properties": {"by": {"type": "number", "minimum": -5, "maximum": 10}}
+    },
     "memory_trouble": {
       "type": "object",
       "required": ["what", "error"],

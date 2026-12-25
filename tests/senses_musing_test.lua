@@ -41,6 +41,22 @@ describe("senses: his own thoughts", function()
     eq(g.wait(EVERY).data.about, Musing.variants[1], "and over again")
   end)
 
+  it("low in spirits, nothing silly; high, silly things most often", function()
+    local function times(spirits)
+      local g, n = setup(), {}
+      g.w.child.spirits = spirits
+      for _ = 1, 30 do
+        local about = g.wait(EVERY).data.about
+        n[about] = (n[about] or 0) + 1
+      end
+      return n
+    end
+    eq(times("low").silly, nil)
+    eq(times("mid"), times(nil))
+    local n = times("high")
+    for _, about in ipairs(Musing.variants) do truthy(about == "silly" or (n[about] or 0) < n.silly, about) end
+  end)
+
   it("a game loaded later starts with another", function()
     for i, about in ipairs(Musing.variants) do eq(setup(i - 0.5).wait(EVERY).data.about, about) end
   end)

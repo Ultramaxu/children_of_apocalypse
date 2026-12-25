@@ -13,7 +13,7 @@
 --     cooldownMs, -- not this soon after his last remark, on whatever it was
 --     keepMs,     -- when he may not speak yet: how long it stays worth a remark
 --     chance = { calm = 0..1, ... }, -- by tone; none or 0: he waits to be calmer
---     minor } }   -- true: small talk. What matters goes first, and does not wait
+--     minor } }   -- true: small talk, more or less of it with his spirits. What matters goes first, and does not wait
 --                 -- out its cooldown; the mind keeps a call for it (budget.py)
 --
 -- Urgent things, said whatever his alert, are COA/domain/Wakeups.
@@ -118,6 +118,7 @@ function Senses.check(s, w, c)
         local chance = tone and rule.chance[tone] or 0
         if chance > 0 and not tooSoon(s, rule, w.now) then
           sense.accept(st.seen, w)
+          if rule.minor then chance = chance * c.behavior:smallTalk(c, tone) end
           if c.random() < chance then
             data.tone = tone
             return { type = sense.type, data = data, line = lineOf(sense, data, tone), minor = rule.minor }

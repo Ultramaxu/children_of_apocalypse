@@ -26,10 +26,12 @@ local HANDLERS = {
   treat_player = function(a) COA.Child.treatPlayer(a.part) end,
   ["goto"] = function(a) COA.Child.goTo(a.x, a.y, a.z) end,
   set_name = function(a) COA.Child.setName(a.name) end,
+  set_mom = function(a) COA.Child.setMom(a) end, -- who his mom is (the answer to mom_wanted)
   set_home = function(a) COA.Places.setHome(a.name, a.x, a.y, a.z) end,
   go_home = function() COA.Places.goHome() end,
   avoid = function(a) COA.Places.avoid(a.name, a.x, a.y, a.z, a.radius) end,
   unavoid = function(a) COA.Places.unavoid(a.name) end,
+  change_hope = function(a) COA.Child.rateHope(a.by) end,
   -- House rules: { kind, text, activity?, room?, from?, to?, at? } (COA/domain/HouseRules).
   house_rule = function(a) COA.Child.addHouseRule(a) end,
   drop_house_rule = function(a) COA.Child.dropHouseRule(a.id) end,

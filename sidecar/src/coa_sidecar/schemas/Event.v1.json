@@ -138,6 +138,22 @@
       "then": {"properties": {"data": {"$ref": "#/$defs/free_time"}}}
     },
     {
+      "if": {"properties": {"type": {"const": "crying"}}},
+      "then": {"properties": {"data": {"$ref": "#/$defs/crying"}}}
+    },
+    {
+      "if": {"properties": {"type": {"const": "mom_wanted"}}},
+      "then": {"properties": {"data": {"$ref": "#/$defs/mom_wanted"}}}
+    },
+    {
+      "if": {"properties": {"type": {"const": "saw_mom"}}},
+      "then": {"properties": {"data": {"$ref": "#/$defs/saw_mom"}}}
+    },
+    {
+      "if": {"properties": {"type": {"const": "comforted"}}},
+      "then": {"properties": {"data": {"$ref": "#/$defs/comforted"}}}
+    },
+    {
       "if": {"properties": {"type": {"const": "search_over"}}},
       "then": {"properties": {"data": {"$ref": "#/$defs/search_over"}}}
     },
@@ -200,6 +216,23 @@
         "pos": {"type": "object", "properties": {"x": {"type": "number"}, "y": {"type": "number"}, "z": {"type": "number"}}},
         "alert": {"$ref": "#/$defs/measure"},
         "hope": {"$ref": "#/$defs/measure"},
+        "spirits": {"description": "How the child's hope shows.", "enum": ["low", "mid", "high"]},
+        "crying": {"description": "The child is crying; left out otherwise.", "const": true},
+        "mom": {
+          "description": "What the child knows of its mom. Left out until the game knows who she is.",
+          "type": "object",
+          "required": ["name", "looks"],
+          "properties": {
+            "name": {"type": "string"},
+            "looks": {"type": "string"},
+            "house": {
+              "type": "object",
+              "required": ["how_far"],
+              "properties": {"direction": {"type": "string"}, "how_far": {"type": "string"}}
+            },
+            "seen": {"description": "How the child has seen her since; left out before that.", "enum": ["turned", "dead"]}
+          }
+        },
         "time": {
           "type": "object",
           "properties": {"day": {"type": "integer"}, "hour": {"type": "integer"}, "minute": {"type": "integer"}}
@@ -544,6 +577,26 @@
       }
     },
     "free_time": {"type": "object", "properties": {"minor": {"$ref": "#/$defs/minor"}}},
+    "crying": {"type": "object", "properties": {"minor": {"$ref": "#/$defs/minor"}}},
+    "mom_wanted": {"description": "Who is the child's mom? The answer is set_mom.", "type": "object", "properties": {}},
+    "saw_mom": {
+      "type": "object",
+      "required": ["seen"],
+      "properties": {
+        "seen": {"enum": ["turned", "dead"]},
+        "how": {"description": "dead: before the child's eyes, or found so.", "enum": ["killed", "found"]},
+        "by_player": {"description": "dead: the player killed her; left out otherwise.", "const": true}
+      }
+    },
+    "comforted": {
+      "type": "object",
+      "required": ["how"],
+      "properties": {
+        "how": {"enum": ["hug", "pat", "tears"]},
+        "crying": {"description": "The child was crying; left out otherwise.", "const": true},
+        "calmed": {"description": "...and stopped; left out otherwise.", "const": true}
+      }
+    },
     "search_over": {
       "type": "object",
       "required": ["what", "outcome", "looked"],

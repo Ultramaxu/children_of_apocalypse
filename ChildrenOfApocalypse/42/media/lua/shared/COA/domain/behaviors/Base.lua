@@ -25,6 +25,7 @@
 
 require "COA/domain/Geo"
 require "COA/domain/Mood"
+require "COA/domain/Hope"
 require "COA/domain/Tiredness"
 require "COA/domain/Lines"
 require "COA/domain/bt/BT"
@@ -32,6 +33,7 @@ require "COA/domain/behaviors/Care"
 require "COA/domain/behaviors/Search"
 local Geo = COA.Domain.Geo
 local Mood = COA.Domain.Mood
+local Hope = COA.Domain.Hope
 local Tiredness = COA.Domain.Tiredness
 local Lines = COA.Domain.Lines
 local BT = COA.Domain.BT
@@ -120,6 +122,26 @@ Base.config = {
   -- What raises his alert, where the template's MOOD_RULES have it (COA/domain/Mood)
   thunderAlert = 6,         -- a clap of thunder: this much...
   thunderAlertMax = 45,     -- ...up to this
+  -- His hope, 0..100 (COA/domain/Hope): what wears it down, where the template's MOOD_RULES have it...
+  hopeZombiesPerHour = 2,   -- with zombies in sight, this much a game hour...
+  hopeBodiesPerHour = 1,    -- ...with dead bodies in sight, this much more...
+  hopeSeenPerDay = 10,      -- ...both together this much a day at most (24 game hours)
+  hopePastimePerHour = 2,   -- ...and what brings it back: reading or a show on TV, this much a game hour...
+  hopePastimePerDay = 10,   -- ...this much a day at most
+  hopeRatingMin = -5,       -- what his mind makes of a talk, or of what he hears on TV: from this...
+  hopeRatingMax = 10,       -- ...to this...
+  hopeTalkMs = 120000,      -- ...for all of a talk (quiet this long, the next is another)...
+  hopeRatingsPerDay = 20,   -- ...and this much a day at most, up, and as much down
+  comforts = {              -- what the player can do to comfort him: the hope it gives, and the chance it stops his crying
+    hug = { hope = 4, calms = 1 },
+    tears = { hope = 3, calms = 0.7 },
+    pat = { hope = 2, calms = 0.4 },
+  },
+  hopeComfortPerDay = 10,   -- ...this much hope a day at most
+  comfortLineMs = 20000,    -- he (or his mind) has something to say to it at most this often
+  lowHope = 30,             -- his spirits (Hope.spirits): low below this...
+  highHope = 60,            -- ...high from this on, mid between
+  hopeSmallTalk = { low = 0.3, mid = 1, high = 1.5 }, -- the odds of small talk (the minor reactions), times this
   reactions = {
     treated_player = { quietMs = 0, cooldownMs = 0, keepMs = 60000, -- you asked: he answers
                        chance = { calm = 1, uneasy = 1, scared = 1, panicked = 1 } },
@@ -166,6 +188,8 @@ Base.LINES = {
   zombiesMany = { "There's so many of them...", "That's a lot of zombies." },
   playerHurt = { "Are you okay?!", "You're bleeding!" },
   childHurt = { "Ow! It hurts!", "Ow..." },
+  sawMom_turned = { "That was my mom...", "She didn't know me. She didn't even know me." },
+  sawMom_dead = { "Mom... Mom!", "No. No, no, no. Mom..." },
   sicknessHurts = { "I feel really bad...", "I don't feel good at all." }, -- being sick costs him health
   playerBitten = { "Is that... a bite?", "Did one of them bite you?!" },
   playerBack = { "You came back!", "You were gone so long." },
@@ -249,6 +273,9 @@ Base.LINES = {
   weather_cold_calm = { "I'm cold.", "Brrr." },
   weather_cold_uneasy = { "It's freezing out here.", "Can we go somewhere warm?" },
   weather_cold_scared = { "I'm c-cold...", "I'm shivering." },
+  comforted_hug = { "...Thanks.", "Don't let go yet.", "You're squishing me." },
+  comforted_tears = { "I'm okay. I'm okay.", "Sorry.", "It's nothing." },
+  comforted_pat = { "Hey, my hair!", "I'm not a dog.", "Heh." },
   musing_world_calm = { "Do you think they know they're dead?", "Why did it have to happen here?" },
   musing_before_calm = { "I miss pizza.", "I never thought I'd miss school." },
   musing_player_calm = { "What did you want to be when you were little?", "Were you ever scared of the dark?" },
@@ -332,11 +359,24 @@ function Base:afterTree(c, w) end
 
 -- Which mood rules apply. The basic child: none rise his alert (it only decays),
 -- and he does not tire (he never sleeps).
-Base.MOOD_RULES = { sightings = false, damage = false, hardship = false, thunder = false, tires = false }
+Base.MOOD_RULES = { sightings = false, damage = false, hardship = false, thunder = false, tires = false, hope = false }
 
 function Base:updateMood(c, w)
   Mood.update(c.moodData, w, self.MOOD_RULES, c.cfg)
   if self.MOOD_RULES.tires then Tiredness.update(c.tired, w, c.sleeping, c.cfg) end
+end
+
+-- Is he doing something that lifts his spirits? The basic child has no pastimes.
+function Base:pastime(c, w, intent) return false end
+
+-- "low", "mid" or "high" (COA/domain/Hope).
+function Base:spirits(c) return Hope.spirits(c.moodData, c.cfg) end
+
+-- The odds of small talk in that tone, times this. High spirits show only when he is calm.
+function Base:smallTalk(c, tone)
+  local spirits = self:spirits(c)
+  if spirits == "high" and tone ~= "calm" then spirits = "mid" end
+  return c.cfg.hopeSmallTalk[spirits]
 end
 
 -- The orders a behaviour handles, each by the method of the same name.
@@ -400,6 +440,7 @@ function Base:decide(c, w)
   if not intent.posture then intent.posture = self:posture(c, w) end
   if intent.posture ~= "sit" and intent.posture ~= "sleep" then c.stance = intent.posture else c.stance = "stand" end
   c.sleeping = intent.posture == "sleep" and (intent.on and intent.on.kind or "ground") or nil -- what he sleeps on
+  if self.MOOD_RULES.hope then Hope.update(c.moodData, w, self:pastime(c, w, intent), c.cfg) end
   self:afterTree(c, w)
   self:needs(c, w, intent)
   return intent

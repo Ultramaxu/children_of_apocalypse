@@ -1,7 +1,7 @@
 -- COA/domain/Mood.lua
 -- The child's mood (docs/templates.md): alert (panic, 0..100), hardship (time
 -- spent with alert above 50, which wears down how much sightings rattle him),
--- and hope (fixed for now). Pure Lua. Which rules apply is up to the
+-- and hope (what changes it: COA/domain/Hope). Pure Lua. Which rules apply is up to the
 -- behaviour (rules.sightings, rules.damage, rules.hardship, rules.thunder:
 -- the last with numbers from its config); decay always. Dead bodies do not
 -- raise it.
@@ -19,7 +19,7 @@ Mood.DECAY_MS = 10000        -- alert decays every 10 s
 Mood.DAMAGE_ZOMBIE = 85      -- hurt by a zombie: alert at least this
 Mood.DAMAGE_OTHER = 45       -- hurt by anything else: at least this
 Mood.HARDSHIP_ALERT = 50     -- time above this alert counts as hardship
-Mood.HOPE = 50               -- fixed for now
+Mood.HOPE = 50               -- a new child's
 
 local LN2 = 0.6931471805599453
 
@@ -46,12 +46,13 @@ function Mood.efficiency(hardshipMs)
   return math.max(0.8, 1.0 - 0.05 * steps)
 end
 
--- saved: { alert, hope, hardshipMs } (from state()), or nil for a new child.
+-- saved: { alert, hope, hopeDay?, hardshipMs } (from state()), or nil for a new child.
 function Mood.new(saved)
   saved = saved or {}
   return {
     alert = saved.alert or 0,
     hope = saved.hope or Mood.HOPE,
+    hopeDay = saved.hopeDay, -- COA/domain/Hope
     hardshipMs = saved.hardshipMs or 0,
     seenAt = {},   -- zombie id -> when he last saw it
   }
@@ -59,7 +60,7 @@ end
 
 -- What is saved.
 function Mood.state(m)
-  return { alert = m.alert, hope = m.hope, hardshipMs = m.hardshipMs }
+  return { alert = m.alert, hope = m.hope, hopeDay = m.hopeDay, hardshipMs = m.hardshipMs }
 end
 
 local function clamp(v) return math.max(0, math.min(100, v)) end

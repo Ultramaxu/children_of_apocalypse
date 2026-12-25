@@ -377,15 +377,15 @@ describe("cautious_smart home life: house rules", function()
   end)
 
   it("low hope makes him less obedient", function()
-    local r = rules({ kind = "forbid", text = "no TV", activity = "tv" })
+    local r = rules({ kind = "forbid", text = "keep away from the windows", activity = "window" })
     local roll = CFG.obedience - CFG.lowHopeObedienceDrop / 2
-    local c = child({ random = roll, config = only("tv") })
+    local c = child({ random = roll, config = only("window") })
     c:decide(world({ rules = r }))
     eq(c.homeActivity, "idle", "keeps the rule")
-    local d = child({ random = roll, config = only("tv") })
+    local d = child({ random = roll, config = only("window") })
     d.moodData.hope = CFG.lowHope - 1
     d:decide(world({ rules = r }))
-    eq(d.homeActivity, "tv", "breaks it")
+    eq(d.homeActivity, "window", "breaks it")
   end)
 
   it("how willing he is, for the mind: his obedience, lower with low hope", function()
