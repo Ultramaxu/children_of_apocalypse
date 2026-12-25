@@ -182,7 +182,7 @@ describe("mood: hardship", function()
 end)
 
 describe("mood: hope", function()
-  it("is fixed at 50 for now", function()
+  it("a new child has 50 (what changes it: tests/hope_test.lua)", function()
     near(child():mood().hope, 50)
   end)
 end)

@@ -380,6 +380,21 @@ function ChildService:mood()
   return self.child:mood()
 end
 
+-- What the mind makes of a talk, or of what is on TV, for his hope (Child:rateHope).
+function ChildService:rateHope(by)
+  if not self.body:exists() or not self.lastSnap then return end
+  local counted = self.child:rateHope(by, self.lastSnap)
+  self.log(string.format("hope: %.1f of %.1f counted, now %.1f", counted, by, self:mood().hope))
+end
+
+-- His hope, by hand (the debug panel).
+function ChildService:setHope(hope)
+  if self.body:exists() then self.child:setHope(hope) end
+end
+
+-- How his hope shows: "low", "mid" or "high" (Child:spirits).
+function ChildService:spirits() return self.child:spirits() end
+
 -- How tired he is, 0..100, or nil (Child:tiredness), whether he is asleep, and on what:
 -- "bed" | "seat" | "ground", or nil.
 function ChildService:tiredness() return self.child:tiredness() end
@@ -497,6 +512,7 @@ function ChildService:tick()
   end
   snap.child.tired = self.child:tiredness()
   snap.child.sickness = self.child:feeling(snap)
+  snap.child.spirits = self.child:spirits()
   snap.child.getting, snap.child.lookedFor = self.child:getting(), self.child.lookedFor
   snap.looked, self.looked = self.looked, nil
   self.lastSnap = snap

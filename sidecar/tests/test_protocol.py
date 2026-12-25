@@ -70,7 +70,7 @@ CALLS = [
     ("avoid_area", {"place": "note:1", "name": "the shed", "radius": 15}), ("forget_area", {"name": "the shed"}),
     ("set_house_rule", {"text": "no TV after 10 pm", "kind": "forbid", "activity": "tv", "room": "bedroom", "from": 22, "to": 7}),
     ("set_house_rule", {"text": "in bed by 9:30 pm", "kind": "bedtime", "at": 21.5}),
-    ("drop_house_rule", {"id": "r1"}),
+    ("drop_house_rule", {"id": "r1"}), ("change_hope", {"change": 4}),
 ]
 
 

@@ -38,6 +38,7 @@ just talk; these are what your words can turn into:
 | "Eat something." / "Have a drink." | **eat** or **drink** some of what he carries. See [feeding](feeding.md). |
 | "I'm looking for a hammer." / "Any food in here?" | **look for it** in the building, and tell you where it is. See [looking for things](home-life.md#looking-for-things). |
 | "Put on some TV." / "Turn that off." / "Go read something." | **do something at home**. See [home life](home-life.md#doing-what-you-ask-or-what-he-wants). |
+| A kind word, a promise, bad news. | Gain or lose **hope**. See [hope](home-life.md#hope). |
 | "Can you bandage my hand?" | **treat** a wound of yours. See [first aid](first-aid.md). |
 
 He may **refuse or argue**, in character. How readily he goes along depends on
@@ -46,7 +47,7 @@ his [willingness](home-life.md#obedience).
 ## What he knows when you talk
 
 Each line you say goes with the game's state, which he lets colour what he
-says without reciting it: the time, his orders, how scared he is, his health,
+says without reciting it: the time, his orders, how scared he is, how much hope he has, his health,
 food and water, whether he is outside, zombies near, how far you are, his
 home, areas to avoid and the places he knows, what he is doing at home and what
 else there is to do (the TV channels with something on too), what he just heard

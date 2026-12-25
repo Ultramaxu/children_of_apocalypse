@@ -82,6 +82,10 @@
       "then": {"properties": {"args": {"$ref": "#/$defs/drop_house_rule"}}}
     },
     {
+      "if": {"properties": {"action": {"const": "change_hope"}}},
+      "then": {"properties": {"args": {"$ref": "#/$defs/change_hope"}}}
+    },
+    {
       "if": {"properties": {"action": {"const": "hello"}}},
       "then": {"properties": {"args": {"$ref": "#/$defs/nothing"}}}
     },
@@ -184,6 +188,12 @@
       }
     },
     "drop_house_rule": {"type": "object", "required": ["id"], "properties": {"id": {"type": "string"}}},
+    "change_hope": {
+      "description": "How much of it counts is the game's to say (COA/domain/Hope.lua).",
+      "type": "object",
+      "required": ["by"],
+      "properties": {"by": {"type": "number", "minimum": -5, "maximum": 10}}
+    },
     "memory_trouble": {
       "type": "object",
       "required": ["what", "error"],

@@ -20,7 +20,8 @@
 -- He sits on the house's seats and sleeps in its beds, else on a seat with a back
 -- (intent.on); with none, on the ground.
 -- House rules (COA/domain/HouseRules) forbid or favour activities and set
--- his bedtime; whether he keeps them is Obedience's.
+-- his bedtime; whether he keeps them is Obedience's. The odds change with his
+-- spirits (Spirits).
 
 require "COA/domain/Geo"
 require "COA/domain/Places"
@@ -333,7 +334,7 @@ function HomeLife:homeOptions(c, w)
       local room = target and target.room or w.child.room
       local rule = HouseRules.forbidding(rules, a.name, room, hour)
       if not rule or not self:keeps(c, rule) then
-        local weight = a.weight * (HouseRules.prefers(rules, a.name, hour) and c.cfg.preferBoost or 1)
+        local weight = a.weight * (HouseRules.prefers(rules, a.name, hour) and c.cfg.preferBoost or self:oddsOf(c, a.name))
         options[#options + 1] = { name = a.name, target = target, weight = weight, breaking = rule }
       end
     end

@@ -5,7 +5,7 @@
 --
 -- ModData "COA_Child" = {
 --   orders   = ChildOrders record    his orders
---   mood     = ChildMood record      alert, hope, hardship, clearings (COA/domain/Clearing)
+--   mood     = ChildMood record      alert, hope (and its day: COA/domain/Hope), hardship, clearings (COA/domain/Clearing)
 --   identity = ChildIdentity record  this save's id, the child's sex and name, the save's town
 --   places   = ChildPlaces record    his home and areas to avoid (COA/domain/Places)
 --   rules    = HouseRules record     what the player told him about home (COA/domain/HouseRules)

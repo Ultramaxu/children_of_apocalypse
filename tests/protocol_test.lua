@@ -281,9 +281,9 @@ local function everyEvent(game)
   snap.home, snap.places, snap.child.x, snap.child.y = HOUSE, service:places(), 5.5, 5.5
   service:changePlaces(COA.Domain.Places.withHome(service:places(), HOME))
   snap.places = service:places()
-  child.sleeping, child.tired.level = "bed", 60
-  B.emit("heartbeat", C.status())                  -- at home, with the TV just heard, searching, and asleep
-  child.sleeping = nil
+  child.sleeping, child.tired.level, child.moodData.hope = "bed", 60, 20
+  B.emit("heartbeat", C.status())                  -- at home, with the TV just heard, searching, asleep, and low on hope
+  child.sleeping, child.moodData.hope = nil, 50
   child:lookFor({ what = "a hammer", words = { "hammer" } })
   snap.child.panic, child.moodData.alert = 0, 0
   child:decide(snap)                               -- in no building the faked engine knows
@@ -428,6 +428,26 @@ describe("protocol: commands", function()
       end
       eq(#game.hints, 2)
       truthy(game.hints[1] ~= game.hints[2], "two texts")
+    end)
+  end)
+end)
+
+describe("protocol: his hope", function()
+  it("the mind's rating of a talk changes it, and the debug panel sets it", function()
+    inGame(function(game)
+      command(game, "change_hope", { by = 4 }) -- no child: nothing, and no error
+      COA.Child.setHope(100)
+      COA.Child.spawn("girl")
+      command(game, "change_hope", { by = 4 }) -- before his first tick
+      eq({ COA.Child.service:mood().hope, COA.Child.lastError }, { 50, nil })
+      COA.Child.service.lastSnap = { now = 0, hours = 30 }
+      command(game, "change_hope", { by = 4 })
+      eq(COA.Child.status().hope, 54)
+      eq(COA.Child.status().spirits, "mid")
+      COA.Child.setHope(0)
+      eq({ COA.Child.status().hope, COA.Child.status().spirits }, { 0, "low" })
+      COA.Child.setHope(100)
+      eq({ COA.Child.status().hope, COA.Child.status().spirits }, { 100, "high" })
     end)
   end)
 end)

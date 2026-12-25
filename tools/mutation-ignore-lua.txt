@@ -72,3 +72,5 @@ COA/domain/behaviors/cautious_smart/Staying.lua | return c.activity == "sleep" o
 COA/domain/senses/OwnNeeds.lua | tired = (ch.tired or 0) >= cfg.tiredAt, | '0' -> '1'  # of 100
 # Only which is greater counts.
 COA/domain/Sickness.lua | Sickness.WORSE = { queasy = 1, sick = 2, awful = 3 } | '3' -> '4'
+# A rating of 0 is 0 either way.
+COA/domain/Hope.lua | if by > 0 then | '>' -> '>='  # nothing up is nothing down

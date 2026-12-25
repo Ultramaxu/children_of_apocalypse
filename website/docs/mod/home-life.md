@@ -33,6 +33,37 @@ nothing left, he goes and [helps himself](feeding.md#helping-himself-at-home).
 Something the house has no place for is skipped. Fleeing still comes first:
 a zombie close interrupts whatever he is doing.
 
+## Hope
+
+How much he still believes it will all turn out right, 0 to 100 (a new child has
+50). It changes slowly:
+
+| What | Hope |
+|---|---|
+| Zombies in sight | -2 per game hour |
+| Dead bodies in sight | -1 per game hour. He says nothing about them. |
+| Both together | at most -10 a day |
+| Reading, or a show or a tape on TV | +2 per game hour, at most +10 a day |
+| Talking with you | -5 to +10 for a whole talk, as his mind sees it; at most 20 a day, up or down |
+| What he hears on TV or the radio | Rated by his mind in the same way. The news channels give nothing by themselves, and can bring him down. |
+
+How it shows:
+
+| Hope | He |
+|---|---|
+| **Below 30: low** | Short, flat answers and little small talk. By himself he mostly sits or looks out of the window, and he keeps your rules less often. |
+| **30 to 60: mid** | Gets by. Quiet, a bit worried, a small joke now and then. |
+| **60 and up: high** | Is a child again: curious, silly, full of questions. He is up and about the house, and comes to see what you are up to more often. |
+
+High hope shows only while he is safe: with zombies near or scared, the fear
+comes first.
+
+When he is low he no longer picks up a book or turns on the TV by himself, so
+suggest it, or make it a [house rule](#house-rules) ("Read something in the
+afternoon."). Talk to him, and keep him away from the dead.
+
+With the sidecar off, talking changes nothing; the rest works.
+
 ## Getting tired
 
 He tires while he is up and recovers while he sleeps, fastest in a bed, slowest on the

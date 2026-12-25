@@ -130,7 +130,42 @@ every tick from what happens, and behaviour reads it. Rules are per template.
   whole game. It wears down how much a sighting rattles him (efficiency):
   0.95 after 5 minutes, then -0.05 per further 10 minutes, down to 0.8.
   For now it never recovers.
-- **Hope**: shown, fixed for now; its rules come later.
+- **Hope**, 0 to 100, 50 for a new child: see below.
+
+### Hope (cautious_smart)
+
+`COA/domain/Hope.lua`; the numbers are the template's config. A day is a
+game day, and what it had so far is saved with his mood.
+
+| What happens | Hope |
+|---|---|
+| Zombies he sees | -2 per game hour, however many |
+| Dead bodies he sees | -1 per game hour, however many |
+| ...both together | at most -10 a day |
+| Reading, or a show or a tape on TV (`Spirits:pastime`) | +2 per game hour, at most +10 a day |
+| A talk with the player, or what he hears on TV or the radio | -5 to +10, the mind's rating (`change_hope`); at most +20 and -20 a day |
+
+- Asleep he sees nothing, so nothing wears it down.
+- The news (`newsChannels`) lifts nothing by itself; the mind may rate it.
+- Ratings less than 2 minutes apart are of one talk: together they stay
+  within -5 to +10. The game has the last word, whatever the mind sends.
+- Dead bodies do so silently: he still does not remark on them.
+- It shows as his **spirits** (`Hope.spirits`), which the mind is told too
+  (`spirits`):
+
+| Spirits | Hope | By himself | Small talk (`hopeSmallTalk`) | The mind |
+|---|---|---|---|---|
+| low | below 30 (`lowHope`) | mostly sits or looks out of a window; neither reads nor watches TV | x0.3, nothing silly | sad and withdrawn, never about harming himself |
+| mid | 30 to 60 | the usual odds | x1 | quiet, a bit worried, a rare joke: the persona as written |
+| high | 60 (`highHope`) and up | roams, and comes to see the player, more; sits around less | x1.5, silly things most often | a child again: curious, silly, playful |
+
+- The odds of what he does by himself: `hopeOdds`. Low, he still does what he is
+  told to, and a house rule that favours it gets him to it; he also keeps rules
+  less (`lowHopeObedienceDrop`).
+- High spirits show only while he is calm: uneasy or scared, the fear comes
+  first.
+- With no mind online only the ratings are missing.
+- basic: it changes only by the mind's ratings and the debug panel.
 
 ## What he notices, and his tone (every child)
 

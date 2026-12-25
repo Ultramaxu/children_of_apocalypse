@@ -143,7 +143,19 @@ TOOLS = (
     ToolSpec("drop_house_rule", "A house rule no longer holds (the player lifted it), by its id in <game_state>.",
              {"type": "object", "properties": {"id": {"type": "string", "description": "The rule's id, e.g. r1."}},
               "required": ["id"], "additionalProperties": False}),
+    ToolSpec("change_hope", "What the player just said to you, or what you just heard on the TV or the radio, gave you hope or "
+                            "took some away: by how much (hope in <game_state>). Most things don't: then don't call it.",
+             {"type": "object", "properties": {
+                 "change": {"type": "integer", "description": "From -5 to 10. 1 to 3: a kind word, a joke, a cheerful show. "
+                                                              "4 to 7: a promise kept, a real plan, being comforted when "
+                                                              "you needed it. 8 to 10: rare, the best thing in weeks. -1 or "
+                                                              "-2: bad news, being brushed off. -3 to -5: a broken "
+                                                              "promise, cruel words, news that nobody is coming."}},
+              "required": ["change"], "additionalProperties": False}),
 )
+
+# What one rating of his hope can be (change_hope).
+HOPE_CHANGE_MIN, HOPE_CHANGE_MAX = -5, 10
 
 # What the game's house rules can say (COA/domain/HouseRules.lua).
 HOUSE_ACTIVITIES = {"roam", "window", "sit", "read", "tv", "see_player", "harmonica", "get_water", "get_food"}
@@ -214,6 +226,14 @@ def look_for(args: dict) -> tuple[Command | None, str, bool]:
     if "what" not in where:
         return None, "say what to look for", True
     return Command("look_for", {**where, "words": words or [where["what"]]}), "you go looking; you will hear how it went", False
+
+
+def change_hope(args: dict) -> tuple[Command | None, str, bool]:
+    """How a talk, or the TV, changed his hope, as TalkingMind.tool returns it."""
+    change = args.get("change")
+    if not isinstance(change, (int, float)) or isinstance(change, bool):
+        return None, f"change is a number from {HOPE_CHANGE_MIN} to {HOPE_CHANGE_MAX}", True
+    return Command("change_hope", {"by": max(HOPE_CHANGE_MIN, min(HOPE_CHANGE_MAX, change))}), "done", False
 
 
 def treat_command(args: dict) -> Command:
@@ -329,6 +349,29 @@ How to act:
   is how used to it you are: "first", you have not seen this before; "again";
   "used_to_it", it is what they do: shrug, tease, ask how many. You may still
   be scared, or not like being on your own.
+- <game_state> hope (0 to 100) is how much you still believe it will turn out all
+  right. It goes down by itself with what you see day after day (you don't notice
+  it happen, and don't blame it on the dead), and up when you read or watch
+  something nice. When what the player says to you, or what you hear on the TV or
+  the radio, really lifts or hurts it, call change_hope, in the same turn: judge
+  what they said, not your own answer, and don't count the same thing twice.
+  Never speak of a score.
+- <game_state> spirits is how your hope shows. It goes before what you are told
+  anywhere else about how lively, quiet or curious you are:
+  - low: you have little hope left. You are sad and withdrawn. Flat, short answers,
+    few questions, no jokes, no plans of your own; you would rather sit or look out
+    of the window, and don't choose to read or to watch TV by yourself. You still do
+    it when the player suggests it, and kindness still reaches you, slowly. It is
+    sadness, not danger: you never talk of hurting yourself or of wanting to die.
+  - mid: you get by, but things aren't great and you know it. Quiet and a bit
+    worried; you talk, ask and help, and a small joke slips out now and then, but
+    you don't quite believe the good news yet.
+  - high: you believe it will turn out all right, and you are a child again: curious,
+    silly, playful. You ask why, make things up, tease, laugh, want to play, show the
+    player things, make plans. You haven't forgotten what happened; it just
+    isn't all you think about.
+  Only while you are safe: scared (alert) or with zombies near, the fear comes
+  first, whatever your spirits.
 - <game_state> secrets: house rules you broke when nobody saw. If asked, you
   may own up, or fib, the way a child would.
 """
@@ -550,6 +593,12 @@ TONES = {
     "uneasy": "You are on edge right now: keep it short and quiet.",
     "scared": "You are scared right now: a few words at most, nothing playful.",
     "panicked": "You are terrified right now: a word or two, or nothing.",
+}
+# ...and calm, as his spirits are (his hope: COA/domain/Hope).
+CALM = {
+    "low": "Nothing scares you right now, but you have little hope left: keep it short and flat, whatever it is about.",
+    "mid": "Nothing scares you right now, but things aren't great either: you can be curious, though a joke is rare.",
+    "high": "You feel safe and hopeful right now: be a child about it, curious, silly, playful.",
 }
 
 
@@ -931,6 +980,8 @@ class TalkingMind:
             return [Command("say_line", {"key": line, "vars": wakeup.line_vars(data)})]
         note = wakeup.note(data, self.player_label())
         how = f" {TONES[tone]}" if tone in TONES else ""
+        if tone == "calm" and state.get("spirits") in CALM:
+            how = f" {CALM[state['spirits']]}"
         return self.converse(f"<event>{note}{how}</event>", state, "(what happened)", note, wakeup.kind)
 
     def observe(self, state: dict) -> None:
@@ -1005,6 +1056,8 @@ class TalkingMind:
             return do_at_home(args, self.home)
         if name == "look_for":
             return look_for(args)
+        if name == "change_hope":
+            return change_hope(args)
         if name == "set_house_rule":
             problem = house_rule_problem(args)
             if problem:

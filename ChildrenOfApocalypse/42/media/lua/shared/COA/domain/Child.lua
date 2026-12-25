@@ -33,6 +33,7 @@
 --                                 bottles = { { id, name, filled } } }, -- to carry water in; filled: 0..1
 --                sick = nil | 0..4, stench,         -- COA/domain/Sickness
 --                sickness = nil | { how, ate },     -- how sick he feels (Child:feeling)
+--                spirits,                           -- how his hope shows (Child:spirits)
 --                getting = nil | "get_water" | "get_food",      -- what he needs and sees to now (Child:getting)
 --                lookedFor = { thirsty, hungry },           -- true: he went for it in vain
 --                hurt = { { source }, ... },        -- damage this tick: "zombie" | "other"
@@ -99,12 +100,14 @@
 
 require "COA/domain/Geo"
 require "COA/domain/Mood"
+require "COA/domain/Hope"
 require "COA/domain/Tiredness"
 require "COA/domain/Clearing"
 require "COA/domain/Sickness"
 require "COA/domain/behaviors/Base"
 local Geo = COA.Domain.Geo
 local Mood = COA.Domain.Mood
+local Hope = COA.Domain.Hope
 local Tiredness = COA.Domain.Tiredness
 local Clearing = COA.Domain.Clearing
 local Sickness = COA.Domain.Sickness
@@ -139,12 +142,22 @@ function Child.new(opts)
   return c
 end
 
--- His mood, to show: { alert, hope, efficiency, hardshipMs }.
+-- His mood, to show: { alert, hope, hopeDay?, efficiency, hardshipMs }.
 function Child:mood()
   local m = self.moodData
-  return { alert = m.alert, hope = m.hope, hardshipMs = m.hardshipMs,
+  return { alert = m.alert, hope = m.hope, hopeDay = m.hopeDay, hardshipMs = m.hardshipMs,
            efficiency = Mood.efficiency(m.hardshipMs) }
 end
+
+-- What the mind makes of a talk, or of what is on TV: his hope, by that much (COA/domain/Hope).
+-- w: the world now (now, hours). Returns how much of it counted.
+function Child:rateHope(by, w) return Hope.rate(self.moodData, by, w.now, w.hours, self.cfg) end
+
+-- His hope, by hand (the debug panel).
+function Child:setHope(hope) Hope.set(self.moodData, hope) end
+
+-- How his hope shows: "low", "mid" or "high" (Base:spirits).
+function Child:spirits() return self.behavior:spirits(self) end
 
 -- How tired he is, 0..100 (COA/domain/Tiredness); nil: not known, or he does not tire.
 function Child:tiredness() return self.tired.level end

@@ -24,6 +24,8 @@ local BUTTONS = {
   { "Sit",                    function() COA.Child.sit() end },
   { "Sleep (at home)",        function() COA.Child.sleep() end },
   { "Heal",                   function() COA.Child.heal() end },
+  { "Hope: max",              function() COA.Child.setHope(100) end },
+  { "Hope: zero",             function() COA.Child.setHope(0) end },
   { "Hide (crouch)",          function() COA.Child.hide() end },
   { "Say hello",              function() COA.Child.say("Hi! I'm right here.") end },
   { "Switch template",        function() COA.Child.nextTemplate() end },
@@ -31,7 +33,7 @@ local BUTTONS = {
   { "Despawn",                function() COA.Child.despawn() end },
 }
 
-local PAD, BTN_H, GAP, LINE_H, STATUS_LINES = 10, 24, 4, 18, 11
+local PAD, BTN_H, GAP, LINE_H, STATUS_LINES = 10, 24, 4, 18, 12
 
 function COADebugPanel:createChildren()
   ISCollapsableWindow.createChildren(self)

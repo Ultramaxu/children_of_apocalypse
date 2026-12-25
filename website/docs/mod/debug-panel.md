@@ -17,6 +17,7 @@ Right-click anywhere in the world and choose **COA debug panel**.
 | **Sit** / **Hide (crouch)** | His orders. |
 | **Sleep (at home)** | Sends him to one of the beds in his home (none: a chair or a couch, else the floor), at any hour, tired or not. By day he sleeps 3 to 6 minutes. Away from home nothing happens, and the last error says why. Press it again for another try, maybe in another bed. |
 | **Heal** | All his wounds are gone, and sickness, hunger and thirst with them. |
+| **Hope: max** / **Hope: zero** | Sets his hope to 100 or 0 at once, and starts the day's limits over. |
 | **Say hello** | He says a line (checks his speech bubble). |
 | **Switch template** | cautious_smart / basic, keeping his orders and mood. |
 | **Ping mind** | Sends a ping to the sidecar (the echo mind answers "pong"). |
@@ -29,7 +30,8 @@ pos 10214.5, 9733.5, 0   dist 2.1
 cautious_smart: orders follow   activity -
 posture stand   gait walk
 health 1.00   state idle   tired 35
-alert 12.3 (calm)   hope 50   hardship 0.0 min (x1.00)
+alert 12.3 (calm)   hope 50.0 (mid)   hardship 0.0 min (x1.00)
+hope today: seen -2.0   pastimes +1.5   talk +4.0 -0.0
 you: in sight   blood 0.00   drunk 0   wounds 0   bodies 0
 mind: online
 llm: events 1/4, remarks 0/2 this game hour, calls 37/unlimited today
@@ -39,6 +41,9 @@ llm cost: $0.0842 today, $0.0310 this session
 - **tired**: 0 (rested) to 100, and whether he is asleep. The child panel shows it
   the other way round, as Energy.
 - **alert**: with the tone of his remarks (`busy`: none now, in a fight or asleep).
+- **hope**: with how it shows: `low`, `mid` or `high`. See [hope](home-life.md#hope).
+- **hope today**: what this game day took and gave: zombies and dead bodies seen,
+  reading and TV, and what his mind made of your talks.
 - **you**: how you look to him: whether there is a clear line between you, the
   blood on you (0 to 1), how drunk you are (0 to 100), your open wounds (seen or
   not), and the dead bodies near him.

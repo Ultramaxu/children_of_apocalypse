@@ -17,7 +17,7 @@ opens the **child panel**.
 | **Water** | How much he has drunk: 100% is not thirsty at all. |
 | **Energy** | How rested he is: 100% is wide awake. Below 30% he says he is tired. See [getting tired](home-life.md#getting-tired). |
 | **Alert** | How scared he is right now, 0 to 100 (his own alert or the game's panic, whichever is higher). |
-| **Hope** | His hope (fixed at 50 for now; it lowers his [obedience](home-life.md#obedience) when below 30). |
+| **Hope** | How much he still believes it will turn out all right. Below 30% he is low, from 60% on he is a child again. See [hope](home-life.md#hope). |
 
 ## Buttons
 

@@ -67,7 +67,7 @@ nothing in between. When he waits, he speaks once he is calmer, or forgets it
 after a while (a minute for most small talk, 2 to 10 for the rest).
 
 After a remark, or something urgent, he makes no other for 90 seconds (your
-gifts and treating you aside). What matters goes before **small talk**, and does not wait
+gifts and treating you aside). Low on [hope](home-life.md#hope) he makes much less small talk; with a lot of it, and calm, more. What matters goes before **small talk**, and does not wait
 because of it.
 
 **Thunder** also raises his alert, by 6 for each clap, up to 45: uneasy, never

@@ -8,6 +8,7 @@
 --   HomeLife    staying at home: activities, sleep, hiding in the house
 --   Supplies    at home: filling his bottles, getting food
 --   Obedience   keeping house rules, being caught, secrets
+--   Spirits     what lifts his spirits, and what he does by himself with them
 --
 -- His tree (buildTree), most urgent first:
 --   priority
@@ -33,6 +34,7 @@ require "COA/domain/behaviors/cautious_smart/Staying"
 require "COA/domain/behaviors/cautious_smart/HomeLife"
 require "COA/domain/behaviors/cautious_smart/Supplies"
 require "COA/domain/behaviors/cautious_smart/Obedience"
+require "COA/domain/behaviors/cautious_smart/Spirits"
 local BT = COA.Domain.BT
 local Slept = COA.Domain.Slept
 local Base = COA.Domain.Behaviors.Base
@@ -116,14 +118,20 @@ local CautiousSmart = Base:extend({
     supplyAgainHours = 2,     -- he goes for water, or for food, by himself at most this often (game hours)
     preferBoost = 3,          -- an activity a house rule favours: odds times this
     obedience = 0.85,         -- chance he keeps a house rule, each time it matters...
-    lowHope = 30,             -- ...less, with hope below this...
-    lowHopeObedienceDrop = 0.2, -- ...by this much
+    lowHopeObedienceDrop = 0.2, -- ...less by this much in low spirits (hope below lowHope)
+    hopeOdds = {              -- by his spirits: the odds of what he does by himself, times this (else 1)
+      low = { sit = 3, window = 3, roam = 0.3, see_player = 0.3, wander = 0.3,
+              read = 0, tv = 0 }, -- only told to, or by a house rule that favours it
+      mid = {},
+      high = { roam = 1.5, see_player = 2, wander = 1.5, sit = 0.5, window = 0.5, idle = 0.5 },
+    },
+    newsChannels = { "Triple-N", "WBLN News" }, -- on TV, these do not lift his spirits
     caughtDistance = 6,       -- the player this close (same floor) sees him break a rule
   },
 })
 
 -- Its parts' methods. A method in two parts (or one of the above) is a mistake.
-for _, partName in ipairs({ "Reflexes", "Following", "Staying", "HomeLife", "Supplies", "Obedience" }) do
+for _, partName in ipairs({ "Reflexes", "Following", "Staying", "HomeLife", "Supplies", "Obedience", "Spirits" }) do
   for k, v in pairs(Parts[partName]) do
     if rawget(CautiousSmart, k) ~= nil then error("cautious_smart: " .. k .. " is defined twice") end
     CautiousSmart[k] = v
@@ -175,9 +183,10 @@ function CautiousSmart:tone(c, w)
 end
 
 -- Sightings, damage and thunder raise his alert, hardship wears him down, and
--- being up tires him.
--- Dead bodies do not: they are nothing to him (the mind has their number, in the status).
-CautiousSmart.MOOD_RULES = { sightings = true, damage = true, hardship = true, thunder = true, tires = true }
+-- being up tires him. What he sees and does changes his hope.
+-- Dead bodies raise no alert: they are nothing to him, he would say (the mind has their
+-- number, in the status). They only wear down his hope.
+CautiousSmart.MOOD_RULES = { sightings = true, damage = true, hardship = true, thunder = true, tires = true, hope = true }
 
 function CautiousSmart:onOrder(c, o)
   Base.onOrder(self, c, o)

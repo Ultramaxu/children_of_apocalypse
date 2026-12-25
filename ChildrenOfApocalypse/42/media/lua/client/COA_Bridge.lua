@@ -30,6 +30,7 @@ local HANDLERS = {
   go_home = function() COA.Places.goHome() end,
   avoid = function(a) COA.Places.avoid(a.name, a.x, a.y, a.z, a.radius) end,
   unavoid = function(a) COA.Places.unavoid(a.name) end,
+  change_hope = function(a) COA.Child.rateHope(a.by) end,
   -- House rules: { kind, text, activity?, room?, from?, to?, at? } (COA/domain/HouseRules).
   house_rule = function(a) COA.Child.addHouseRule(a) end,
   drop_house_rule = function(a) COA.Child.dropHouseRule(a.id) end,

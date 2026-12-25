@@ -200,6 +200,7 @@
         "pos": {"type": "object", "properties": {"x": {"type": "number"}, "y": {"type": "number"}, "z": {"type": "number"}}},
         "alert": {"$ref": "#/$defs/measure"},
         "hope": {"$ref": "#/$defs/measure"},
+        "spirits": {"description": "How the child's hope shows.", "enum": ["low", "mid", "high"]},
         "time": {
           "type": "object",
           "properties": {"day": {"type": "integer"}, "hour": {"type": "integer"}, "minute": {"type": "integer"}}

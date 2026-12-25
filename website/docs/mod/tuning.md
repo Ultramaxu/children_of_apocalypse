@@ -50,6 +50,11 @@ these values, so tuning them does not break the tests.)
 | `broadcastKeepLines` / `broadcastKeepMs` | 8 / 180000 | The last lines he heard, and for how long, that the mind knows (at least `broadcastLines`). |
 | `searchLookMs` | 2500 | Looking for something: he looks into each container this long. |
 | `thunderAlert` / `thunderAlertMax` | 6 / 45 | Each clap raises his alert by this, up to this (cautious_smart). |
+| `hopeZombiesPerHour` / `hopeBodiesPerHour` / `hopeSeenPerDay` | 2 / 1 / 10 | [Hope](home-life.md#hope) (0 to 100) lost per game hour with zombies, and with dead bodies, in sight; both together at most this much a game day (cautious_smart). |
+| `hopePastimePerHour` / `hopePastimePerDay` | 2 / 10 | Hope gained per game hour of reading or a show on TV; at most this much a game day (cautious_smart). |
+| `hopeRatingMin` / `hopeRatingMax` / `hopeTalkMs` / `hopeRatingsPerDay` | -5 / 10 / 120000 / 20 | What his mind can make of one talk; quiet this long, the next is another; at most this much a game day, each way. |
+| `lowHope` / `highHope` | 30 / 60 | His spirits: low below the first, high from the second on, mid between. |
+| `hopeSmallTalk` | low 0.3, mid 1, high 1.5 | The chance of his small talk, times this (high: only while he is calm). |
 | `reactions` | see [what wakes him](what-wakes-him.md) | For each thing he notices: `quietMs` (settled this long), `cooldownMs` (this long after his last remark), `keepMs` (worth saying this long), `minor` (small talk: after the rest) and `chance` by tone (none: he waits to be calmer). |
 
 ## cautious_smart (CautiousSmart.lua)
@@ -82,7 +87,9 @@ these values, so tuning them does not break the tests.)
 | `foodToTake` | 2 | Hungry with nothing on him, he takes up to this many things to eat. |
 | `fillReachTiles` / `fillSettleMs` / `fillGiveUpMs` | 2 / 1500 / 60000 | At the tap: he fills from this close; is done this long after his hands stop; gives up after this long. |
 | `preferBoost` | 3 | A favoured activity's odds, times this. |
-| `obedience` / `lowHope` / `lowHopeObedienceDrop` | 0.85 / 30 / 0.2 | Keeps a house rule this often; less by this when hope is under this. |
+| `obedience` / `lowHopeObedienceDrop` | 0.85 / 0.2 | Keeps a house rule this often; less by this in low spirits. |
+| `hopeOdds` | low: sit and window 3; roam, see_player and wander 0.3; read and tv 0. high: see_player 2; roam and wander 1.5; sit, window and idle 0.5 | By his spirits, the odds of what he does by himself, times this (1 if not listed). A rule that favours it counts instead. |
+| `newsChannels` | Triple-N, WBLN News | TV channels that do not lift his spirits. |
 | `lateMaxMinutes` | 60 | Breaking bedtime, up to this much later. |
 | `caughtDistance` | 6 | You see him break a rule from this close. |
 

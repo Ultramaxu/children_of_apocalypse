@@ -122,6 +122,12 @@ end
 -- To sleep, now, at home (the debug panel). What he can't do shows there.
 function C.sleep() try("sleep", function() C.doAtHome({ activity = "sleep" }) end) end
 
+-- What the mind makes of a talk for his hope (the mind's change_hope).
+function C.rateHope(by) try("rateHope", function() service:rateHope(by) end) end
+
+-- His hope, 0..100, by hand (the debug panel).
+function C.setHope(hope) try("setHope", function() service:setHope(hope) end) end
+
 -- All his wounds gone (the debug panel).
 function C.heal() try("heal", function() body:heal() end) end
 
@@ -267,7 +273,8 @@ function C.status()
     orders = service:orders(),
     pos = { x = npc:getX(), y = npc:getY(), z = npc:getZ() },
     alert = m.alert,
-    hope = m.hope,
+    hope = math.floor(m.hope + 0.5),
+    spirits = service:spirits(),
   }
   -- The rest is nice to have: a failure must not cost the mind its status.
   pcall(function()
@@ -357,8 +364,11 @@ function C.statusLines()
     local m = service:mood()
     lines[#lines + 1] = string.format("health %.2f   state %s   tired %.0f%s", npc:getHealth(), npc:getActionStateName(),
       service:tiredness() or 0, service:asleep() and " (asleep)" or "")
-    lines[#lines + 1] = string.format("alert %.1f (%s)   hope %d   hardship %.1f min (x%.2f)",
-      m.alert, service.senses.tone or "busy", m.hope, m.hardshipMs / 60000, m.efficiency)
+    lines[#lines + 1] = string.format("alert %.1f (%s)   hope %.1f (%s)   hardship %.1f min (x%.2f)",
+      m.alert, service.senses.tone or "busy", m.hope, service:spirits(), m.hardshipMs / 60000, m.efficiency)
+    local day = m.hopeDay or { seen = 0, done = 0, up = 0, down = 0 }
+    lines[#lines + 1] = string.format("hope today: seen -%.1f   pastimes +%.1f   talk +%.1f -%.1f",
+      day.seen, day.done, day.up, day.down)
     local look = world.look
     if look then
       lines[#lines + 1] = string.format("you: %s   blood %.2f   drunk %d   wounds %d   bodies %d", look.seen and "in sight" or "out of sight",
